@@ -88,9 +88,14 @@
                     <strong>选择下载日期</strong>
                     <small>点击起止日期或使用快捷范围</small>
                   </div>
-                  <span class="bulk-range-count">
-                    {{ selectedMonthCount }} / {{ maxMonths }} 个月
-                  </span>
+                  <div class="bulk-range-badges">
+                    <span v-if="selectedDayCount > 0" class="bulk-count-badge">
+                      {{ downloadType === 'aiStory' ? `至多 ${selectedDayCount} 张` : `共 ${selectedDayCount} 张` }}
+                    </span>
+                    <span class="bulk-range-count">
+                      {{ selectedMonthCount }} / {{ maxMonths }} 个月
+                    </span>
+                  </div>
                 </div>
 
                 <div class="bulk-calendar">
@@ -155,10 +160,13 @@
                       </div>
                     </div>
 
-                    <div class="bulk-date-presets">
-                      <button type="button" @click="applyPreset(7)">7天</button>
-                      <button type="button" @click="applyPreset(30)">30天</button>
-                      <button type="button" @click="applyPreset(60)">60天</button>
+                    <div class="bulk-presets-group">
+                      <span class="bulk-presets-hint">从今天往前数</span>
+                      <div class="bulk-date-presets">
+                        <button type="button" title="从今天往前数 7 天（含今天）" @click="applyPreset(7)">近 7 天</button>
+                        <button type="button" title="从今天往前数 30 天（含今天）" @click="applyPreset(30)">近 30 天</button>
+                        <button type="button" title="从今天往前数 60 天（含今天）" @click="applyPreset(60)">近 60 天</button>
+                      </div>
                     </div>
                   </div>
 
@@ -282,7 +290,12 @@
 
               <div class="bulk-action-bar">
                 <span class="bulk-limit">
-                  最多跨 {{ maxMonths }} 个自然月 · 自动清理文件名非法字符
+                  <template v-if="selectedDayCount > 0">
+                    已选 <strong>{{ selectedDayCount }}</strong> 张
+                  </template>
+                  <template v-else>
+                    请先选择起止日期 · 最多跨 {{ maxMonths }} 个自然月
+                  </template>
                 </span>
                 <button
                   type="button"
@@ -440,6 +453,13 @@ const busy = computed(() => [
 const selectedMonthCount = computed(() => {
   if (!startDate.value || !endDate.value) return 0
   return monthDistance(startDate.value, endDate.value) + 1
+})
+
+const selectedDayCount = computed(() => {
+  if (!startDate.value || !endDate.value || startDate.value > endDate.value) return 0
+  const from = new Date(`${startDate.value}T12:00:00`)
+  const to = new Date(`${endDate.value}T12:00:00`)
+  return Math.round((to - from) / 86400000) + 1
 })
 
 const todayString = formatDate(new Date())
@@ -1171,7 +1191,7 @@ onBeforeUnmount(() => {
   stroke-linejoin: round;
 }
 
-/* Modal & Dialog: default fits desktop without scrollbar */
+/* Modal & Dialog */
 .bulk-dialog-mask {
   position: fixed;
   inset: 0;
@@ -1185,7 +1205,7 @@ onBeforeUnmount(() => {
 }
 
 .bulk-dialog {
-  width: min(100%, 740px);
+  width: min(100%, 750px);
   max-height: calc(100dvh - 28px);
   overflow: hidden;
   display: flex;
@@ -1243,17 +1263,20 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+/* Middle scrollable area: desktop fits without scrollbar; mobile scrolls cleanly inside without overlapping footer */
 .bulk-config,
 .bulk-progress {
   padding: 0 22px 14px;
   flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Main two-column card */
 .bulk-range-card {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   column-gap: 16px;
   row-gap: 10px;
   align-items: stretch;
@@ -1332,7 +1355,7 @@ onBeforeUnmount(() => {
   opacity: 0.78;
 }
 
-/* Left column: date heading + compact calendar */
+/* Left column: date heading + calendar */
 .bulk-range-heading {
   grid-column: 1;
   grid-row: 2;
@@ -1340,6 +1363,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .bulk-range-heading > div {
@@ -1357,6 +1381,22 @@ onBeforeUnmount(() => {
 .bulk-range-heading small {
   color: #8b939b;
   font-size: 11px;
+}
+
+.bulk-range-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bulk-count-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #355847;
+  background: rgba(67, 118, 90, 0.12);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .bulk-range-count {
@@ -1474,7 +1514,7 @@ onBeforeUnmount(() => {
 
 .bulk-calendar-footer-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: 8px;
@@ -1511,18 +1551,32 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
+.bulk-presets-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.bulk-presets-hint {
+  color: #8c939b;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
 .bulk-date-presets {
   display: flex;
   gap: 4px;
 }
 
 .bulk-date-presets button {
-  padding: 4px 8px;
+  padding: 4px 7px;
   border: 1px solid #dfe5e9;
   border-radius: 7px;
   color: #5f6f7b;
   background: rgba(255, 255, 255, 0.8);
   font-size: 11px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -1537,7 +1591,7 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-/* Right column: settings / AI story aligned with left column */
+/* Right column: settings / AI story */
 .bulk-settings-panel {
   grid-column: 2;
   grid-row: 2 / 4;
@@ -1767,6 +1821,12 @@ onBeforeUnmount(() => {
 .bulk-limit {
   color: #828990;
   font-size: 11px;
+  line-height: 1.45;
+}
+
+.bulk-limit strong {
+  color: #303941;
+  font-weight: 700;
 }
 
 .bulk-error {
@@ -2001,7 +2061,7 @@ onBeforeUnmount(() => {
   padding: 10px 22px 12px;
   border-top: 1px solid rgba(0, 0, 0, 0.06);
   color: #8f959c;
-  background: rgba(245, 246, 246, 0.65);
+  background: rgba(245, 246, 246, 0.92);
   font-size: 11px;
   flex-shrink: 0;
 }
@@ -2077,7 +2137,8 @@ onBeforeUnmount(() => {
   .bulk-calendar-header strong,
   .bulk-calendar-selection strong,
   .bulk-settings-heading strong,
-  .bulk-ai-info-item strong {
+  .bulk-ai-info-item strong,
+  .bulk-limit strong {
     color: #edf0f2;
   }
 
@@ -2088,7 +2149,8 @@ onBeforeUnmount(() => {
   .bulk-settings-heading small,
   .bulk-ai-info-item small,
   .bulk-quality-copy small,
-  .bulk-limit {
+  .bulk-limit,
+  .bulk-presets-hint {
     color: #a5adb4;
   }
 
@@ -2106,6 +2168,11 @@ onBeforeUnmount(() => {
   .bulk-settings-content {
     background: rgba(40, 45, 49, 0.72);
     border-color: #41494f;
+  }
+
+  .bulk-count-badge {
+    color: #a7d4bc;
+    background: rgba(67, 118, 90, 0.28);
   }
 
   .bulk-range-count {
@@ -2200,7 +2267,7 @@ onBeforeUnmount(() => {
   }
 
   .bulk-dialog-footer {
-    background: rgba(20, 22, 24, 0.35);
+    background: rgba(25, 27, 30, 0.96);
     border-color: #41484e;
   }
 
@@ -2222,13 +2289,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Allow scrolling only on small width or low height screens */
-@media (max-width: 680px), (max-height: 700px) {
-  .bulk-dialog {
-    overflow-y: auto;
-  }
-}
-
+/* Mobile & narrow viewport adjustments */
 @media (max-width: 680px) {
   .bulk-dialog-mask {
     padding: 10px;
@@ -2237,13 +2298,27 @@ onBeforeUnmount(() => {
 
   .bulk-dialog {
     width: 100%;
-    max-height: 92dvh;
+    max-height: 88dvh;
     border-radius: 18px 18px 12px 12px;
+  }
+
+  .bulk-dialog-header {
+    padding: 16px 16px 10px;
+  }
+
+  .bulk-config,
+  .bulk-progress {
+    padding: 0 16px 14px;
+  }
+
+  .bulk-dialog-footer {
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .bulk-range-card {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 10px;
+    padding: 12px;
   }
 
   .bulk-download-mode,
@@ -2259,9 +2334,23 @@ onBeforeUnmount(() => {
     align-items: stretch;
   }
 
+  .bulk-presets-group {
+    align-items: flex-start;
+  }
+
+  .bulk-date-presets {
+    width: 100%;
+  }
+
+  .bulk-date-presets button {
+    flex: 1;
+    text-align: center;
+  }
+
   .bulk-action-bar {
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
   }
 
   .bulk-primary {
