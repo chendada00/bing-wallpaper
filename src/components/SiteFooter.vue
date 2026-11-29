@@ -1,5 +1,6 @@
 
 <template>
+  <WallpaperGuideModal :visible="guideVisible" mode="install" @close="guideVisible = false" />
   <footer class="site-footer">
     <div class="footer-inner">
 
@@ -114,6 +115,14 @@
           ↑ 顶部
         </a>
 
+        <button
+          type="button"
+          class="back-top wallpaper-guide-trigger"
+          @click="guideVisible = true"
+        >
+          插件下载
+        </button>
+
       </div>
 
       <!-- 第二行：备案与版权 -->
@@ -141,7 +150,11 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
+import WallpaperGuideModal from './WallpaperGuideModal.vue'
+
 const currentYear = new Date().getFullYear()
+const guideVisible = ref(false)
 </script>
 
 <style scoped>
@@ -301,6 +314,14 @@ const currentYear = new Date().getFullYear()
 
   white-space: nowrap;
   transition: all 0.2s ease;
+}
+
+.wallpaper-guide-trigger {
+  appearance: none;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  border: 0;
 }
 
 .back-top:hover {
@@ -608,6 +629,7 @@ const currentYear = new Date().getFullYear()
     padding: 5px 9px;
     font-size: 11px;
   }
+
 
   .gc-trigger {
     min-height: 30px;
