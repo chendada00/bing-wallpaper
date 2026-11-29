@@ -234,7 +234,7 @@
     <WallpaperGuideModal
       :visible="guideVisible"
       :mode="guideMode"
-      @close="guideVisible = false"
+      @close="closeGuide"
     />
   </article>
 </template>
@@ -254,7 +254,8 @@ import {
   applyWallpaperWithDetection,
   canSetDesktopWallpaper,
   getHelperState,
-  getDesktopPlatform
+  getDesktopPlatform,
+  resetHelperState
 } from '../utils/wallpaper'
 
 const props = defineProps({
@@ -375,6 +376,18 @@ async function applyWallpaper() {
   guideMode.value = guideShownOnce.value ? 'troubleshoot' : 'install'
   guideShownOnce.value = true
   guideVisible.value = true
+}
+
+/**
+ * 关掉引导。
+ *
+ * 用户很可能就是在这个弹窗里装完助手的，所以清掉「没装」的结论，
+ * 下一次点击重新探测一次，装好了就能直接用。
+ */
+function closeGuide() {
+  guideVisible.value = false
+  guideShownOnce.value = false
+  resetHelperState()
 }
 
 function markApplied() {

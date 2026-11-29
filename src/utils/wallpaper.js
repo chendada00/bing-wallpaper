@@ -196,56 +196,71 @@ export function setWallpaperFromItem(item) {
  * 浏览器出于安全原因，不允许网页查询「某个协议有没有注册」，
  * 调起失败也不会报错，只能靠侧信道推断。
  *
- * 这里用的是「用户手势」判断：
+ * 这里用「页面失焦」作为唯一判据：
  *
- *   点击按钮会消耗一次手势（transient activation）。
- *   如果本机没有程序接管这个协议，浏览器什么都不做，
- *   手势会一直保留下来；
- *   如果协议被接走了，无论后面弹不弹确认框，
- *   这次手势都会被消耗掉。
+ *   协议被本机程序接管 → 浏览器会先弹一次确认框，或者直接启动程序，
+ *   两种情况都会把焦点从页面上拿走，页面会收到 blur 或
+ *   visibilitychange（切到别的窗口）。
  *
- * 所以在调用后 1.5 秒检查 navigator.userActivation.isActive：
- *   还有手势 → 说明调用被忽略了，即没有安装
- *   手势没了 → 说明确实交给了某个程序处理
+ *   协议没被接管 → 浏览器什么都不做，页面始终保有焦点。
  *
- * 这个判断比看 blur 更可靠：它不依赖窗口焦点，
- * 而且「弹了确认框但用户还没点」也会被判为已安装，不会误报。
+ * 之前用 navigator.userActivation.isActive 判断，实测不可靠：
+ * 页面刚加载的一段时间里它可能一直是 true，而且拉起外部程序时
+ * 手势也不会立刻消耗，导致装了助手也总被判成「没装」。
+ *
+ * 另外还有一种情况：调用协议时页面本来就没有焦点（用户先切到了
+ * 别的窗口）。这种探测没有意义，不能据此断定没装。
  * =========================================================
  */
 
-const PROBE_TIMEOUT = 1500
+const PROBE_TIMEOUT = 1600
+
+/**
+ * 「确认没装」这个结论的有效期。
+ *
+ * 用户很可能在弹窗里装完助手后直接回来再点一次，不刷新页面。
+ * 如果一直缓存 missing，就会永远弹引导。
+ * 所以隔一段时间允许重新探测一次。
+ */
+const MISSING_CACHE_TTL = 20000
 
 // 已知的探测结果：'installed' | 'missing' | 'unknown'
 let helperState = 'unknown'
 
+// 判定为 missing 的时间点
+let missingAt = 0
+
 export function getHelperState() {
+  if (
+    helperState === 'missing' &&
+    Date.now() - missingAt > MISSING_CACHE_TTL
+  ) {
+    return 'unknown'
+  }
+
   return helperState
 }
 
 export function markHelperInstalled() {
   helperState = 'installed'
+  missingAt = 0
 }
 
 export function markHelperMissing() {
   helperState = 'missing'
+  missingAt = Date.now()
 }
 
 /**
- * 浏览器是否支持用 userActivation 判断协议是否被接管。
+ * 允许外部在用户装完助手后重置状态，下一次点击重新探测。
  */
-function supportsUserActivation() {
-  return Boolean(
-    typeof navigator !== 'undefined' &&
-    navigator.userActivation &&
-    typeof navigator.userActivation.isActive === 'boolean'
-  )
+export function resetHelperState() {
+  helperState = 'unknown'
+  missingAt = 0
 }
 
 /**
  * 探测壁纸助手是否已安装。
- *
- * 必须在用户点击的事件处理里调用（需要一次用户手势），
- * 否则一定返回 false。
  *
  * @param {object} options
  * @param {string} [options.url] 用来测试的协议链接，不传则用一个空请求
@@ -253,43 +268,71 @@ function supportsUserActivation() {
  */
 export function detectWallpaperHelper({ url } = {}) {
   if (!canSetDesktopWallpaper()) {
-    helperState = 'missing'
+    markHelperMissing()
     return Promise.resolve(false)
   }
 
-  // 老浏览器没有 userActivation，无法判断，直接当作失败，
-  // 让界面给出安装引导（用户装过的话点一下就会成功）
-  if (!supportsUserActivation()) {
-    invokeWallpaperProtocol(url || `${PROTOCOL}://probe`)
-    return Promise.resolve(false)
-  }
-
-  const hadGesture = navigator.userActivation.isActive
-
-  invokeWallpaperProtocol(url || `${PROTOCOL}://probe`)
+  // 页面此刻是否还有焦点。没有焦点时任何结论都不可信。
+  const hadFocus = document.hasFocus() && !document.hidden
 
   return new Promise((resolve) => {
-    window.setTimeout(() => {
-      // 调用前本来就没有手势（比如是代码触发的），结果不可信，
-      // 不写缓存，但仍然按「没装」给引导，避免静默失败
-      const stillActive = navigator.userActivation.isActive
+    let settled = false
 
-      const installed = hadGesture ? !stillActive : false
+    function finish(installed) {
+      if (settled) {
+        return
+      }
 
-      if (hadGesture) {
-        helperState = installed ? 'installed' : 'missing'
+      settled = true
+
+      window.removeEventListener('blur', onBlur)
+      document.removeEventListener('visibilitychange', onHidden)
+
+      window.clearTimeout(timer)
+
+      // 只有页面本来有焦点时，结论才可信，才写入缓存
+      if (hadFocus) {
+        if (installed) {
+          markHelperInstalled()
+        } else {
+          markHelperMissing()
+        }
       }
 
       resolve(installed)
+    }
+
+    function onBlur() {
+      finish(true)
+    }
+
+    function onHidden() {
+      if (document.hidden) {
+        finish(true)
+      }
+    }
+
+    const timer = window.setTimeout(() => {
+      // 超时都没失焦。页面本来有焦点 → 确实没有程序接管这个协议。
+      // 页面本来无焦点 → 无法判断，按「已安装」放行，
+      // 让用户真正去点一次（真装了就会成功，没装再走引导）。
+      finish(!hadFocus)
     }, PROBE_TIMEOUT)
+
+    window.addEventListener('blur', onBlur)
+    document.addEventListener('visibilitychange', onHidden)
+
+    invokeWallpaperProtocol(url || `${PROTOCOL}://probe`)
   })
 }
 
 /**
  * 带探测的设置壁纸。
  *
- * 已经确认装过就直接调用；不确定时先探测，
- * 探不到就返回 'missing'，由界面弹出安装引导。
+ * 策略：
+ *   已确认装过 → 直接调用
+ *   已确认没装（且在有效期内）→ 返回 missing，由界面弹引导
+ *   不确定     → 先调用，同时探测；探不到失焦也按成功处理
  *
  * @param {object} item
  * @returns {Promise<'applied'|'missing'|'error'>}
@@ -301,16 +344,18 @@ export async function applyWallpaperWithDetection(item) {
     return 'error'
   }
 
-  if (helperState === 'installed') {
+  const state = getHelperState()
+
+  if (state === 'installed') {
     invokeWallpaperProtocol(url)
     return 'applied'
   }
 
-  const installed = await detectWallpaperHelper({ url })
-
-  if (installed) {
-    return 'applied'
+  if (state === 'missing') {
+    return 'missing'
   }
 
-  return 'missing'
+  const installed = await detectWallpaperHelper({ url })
+
+  return installed ? 'applied' : 'missing'
 }

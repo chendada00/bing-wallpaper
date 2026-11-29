@@ -54,7 +54,7 @@
         <WallpaperGuideModal
           :visible="guideVisible"
           :mode="guideMode"
-          @close="guideVisible = false"
+          @close="closeWallpaperGuide"
         />
 
         <!-- =====================================================
@@ -407,7 +407,8 @@ import {
 import {
   applyWallpaperWithDetection,
   canSetDesktopWallpaper,
-  getHelperState
+  getHelperState,
+  resetHelperState
 } from '../utils/wallpaper'
 
 import AiStoryPanel from './AiStoryPanel.vue'
@@ -504,8 +505,8 @@ const wallpaperApplied = ref(false)
 // 正在探测 / 正在设置
 const wallpaperChecking = ref(false)
 
-// 本轮会话已确认没装助手
-const wallpaperNeedsHelper = ref(getHelperState() === 'missing')
+// 已经确认过本机没装助手（用于显示提示入口）
+const wallpaperNeedsHelper = ref(false)
 
 // 引导弹窗
 const guideVisible = ref(false)
@@ -555,6 +556,18 @@ function handleWallpaperFailure() {
   }
 
   guideVisible.value = true
+}
+
+/**
+ * 关掉引导后清掉「没装」的结论，
+ * 让用户装完助手回来点一次就能重新探测。
+ */
+function closeWallpaperGuide() {
+  guideVisible.value = false
+  resetHelperState()
+
+  // 清掉提示，避免顶部一直挂着「需要安装」
+  wallpaperNeedsHelper.value = false
 }
 
 function markWallpaperApplied() {
@@ -1259,7 +1272,7 @@ function handleKeydown(event) {
 
     // 引导弹窗开着时，先关弹窗，不要连查看器一起关掉
     if (guideVisible.value) {
-      guideVisible.value = false
+      closeWallpaperGuide()
       return
     }
 
