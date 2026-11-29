@@ -174,168 +174,201 @@ export function buildWallpaperUrlForItem(item) {
 }
 
 /**
- * 一键设置壁纸。
+ * 一键设置壁纸（旧接口）。
  *
+ * @deprecated 用 applyWallpaperNow()，它会顺带更新「已安装」证据。
  * @param {object} item 壁纸数据
  * @returns {boolean} 是否成功发起协议调用
  */
 export function setWallpaperFromItem(item) {
-  const url = buildWallpaperUrlForItem(item)
-
-  if (!url) {
-    return false
-  }
-
-  return invokeWallpaperProtocol(url)
+  return applyWallpaperNow(item) === 'applied'
 }
 
 /*
  * =========================================================
  * 协议是否已安装
  *
- * 浏览器出于安全原因，不允许网页查询「某个协议有没有注册」，
- * 调起失败也不会报错，只能靠侧信道推断。
+ * 浏览器不允许网页查询「某个自定义协议有没有注册」，也没有任何 API
+ * 能查一个本机程序在不在。只能靠调起协议后的副作用去推断，而这条路
+ * 有三个绕不开的坑：
  *
- * 这里用「页面失焦」作为唯一判据：
+ *   1. 用户勾过「始终允许打开 bingwp://」之后，浏览器调起程序是静默的，
+ *      助手本身没有窗口，页面既不会 blur 也不会 hidden ——
+ *      「装了」和「没装」在页面里表现完全一样。
  *
- *   协议被本机程序接管 → 浏览器会先弹一次确认框，或者直接启动程序，
- *   两种情况都会把焦点从页面上拿走，页面会收到 blur 或
- *   visibilitychange（切到别的窗口）。
+ *   2. 没装时调起协议，Chrome / Edge 会弹出它自己的确认框
+ *      「获取打开此'bingwp'链接的应用 … 浏览 Microsoft Store」。
+ *      这是浏览器的 UI，网页关不掉、也读不到。
  *
- *   协议没被接管 → 浏览器什么都不做，页面始终保有焦点。
+ *   3. 每一次「静默探测」本身就是一次协议调用，等于主动给没装的人
+ *      弹一次商店窗口。
  *
- * 之前用 navigator.userActivation.isActive 判断，实测不可靠：
- * 页面刚加载的一段时间里它可能一直是 true，而且拉起外部程序时
- * 手势也不会立刻消耗，导致装了助手也总被判成「没装」。
+ * 所以静默探测既不可靠、又有副作用，不能再拿它当判据。
  *
- * 另外还有一种情况：调用协议时页面本来就没有焦点（用户先切到了
- * 别的窗口）。这种探测没有意义，不能据此断定没装。
+ * ---------------------------------------------------------
+ * v3：信任优先，结论写进 localStorage
+ *
+ *   installed → 直接调起协议，一次点击就生效
+ *   missing   → 只给安装引导，不调用协议（不会再弹商店）
+ *   unknown   → 先弹一次引导，让用户自己选：
+ *               装过 → 「已装过？直接设置壁纸」
+ *               没装 → 「下载 Windows 版助手」
+ *
+ * 为什么「已安装」不再设有效期：
+ *   早先给过 10 分钟 TTL，并且「页面切走 2 秒再回来」就作废，本意是
+ *   抓住「装完又卸载」。但现实里没人会为了卸载助手特意离开页面再回来，
+ *   代价却是——装好的正常用户每隔几分钟就被弹一次「已装过？直接设置」
+ *   的确认层，每次都要多点一下，比「万一真卸载了会看到一次浏览器的
+ *   商店弹窗」难受得多。
+ *   现在结论持久化：装过一次就永久直连，刷新、换页、隔天点都是直接生效；
+ *   卸载检测降到最低优先级 —— 真卸载了，用户从页脚 / 官网重新装一次即可。
+ *
+ * 为什么点了「下载」就算装过：
+ *   点下载基本等于「我要装」，装完回来第一次点击就能直接生效，
+ *   不必再被引导问一遍。
  * =========================================================
  */
 
-const PROBE_TIMEOUT = 1600
+// 「装过助手」的持久化标记，存在 localStorage 里，不会随刷新丢失
+const STORAGE_KEY = 'bingwp:helper-installed'
 
 /**
- * 「确认没装」这个结论的有效期。
- *
- * 用户很可能在弹窗里装完助手后直接回来再点一次，不刷新页面。
- * 如果一直缓存 missing，就会永远弹引导。
- * 所以隔一段时间允许重新探测一次。
+ * 「确认没装」结论的有效期。
+ * 只用于用户明确告诉过我们「没装」之后的一小段时间，之后重新判断。
  */
-const MISSING_CACHE_TTL = 20000
+const MISSING_TTL = 20 * 1000
 
-// 已知的探测结果：'installed' | 'missing' | 'unknown'
+// 本次页面加载内的判定结果：'installed' | 'missing' | 'unknown'
 let helperState = 'unknown'
 
-// 判定为 missing 的时间点
-let missingAt = 0
+// 当前结论是什么时候得出的
+let stateAt = 0
 
-export function getHelperState() {
-  if (
-    helperState === 'missing' &&
-    Date.now() - missingAt > MISSING_CACHE_TTL
-  ) {
-    return 'unknown'
+/**
+ * 读持久化标记：这台浏览器是不是装过助手（装过一次就一直算装过）。
+ */
+function readInstalledFlag() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return false
   }
 
-  return helperState
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === '1'
+  } catch (error) {
+    // 隐私模式下 localStorage 可能被禁用，那就退回「不确定」
+    return false
+  }
+}
+
+function writeInstalledFlag(installed) {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return
+  }
+
+  try {
+    if (installed) {
+      window.localStorage.setItem(STORAGE_KEY, '1')
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY)
+    }
+  } catch (error) {
+    // 存不进去就算了，顶多下次多问一句
+  }
+}
+
+export function getHelperState() {
+  // 「确认没装」只在短时间内有效，过期后重新判断
+  if (helperState === 'missing') {
+    if (Date.now() - stateAt <= MISSING_TTL) {
+      return 'missing'
+    }
+
+    helperState = 'unknown'
+    stateAt = 0
+  }
+
+  if (helperState === 'installed' || readInstalledFlag()) {
+    return 'installed'
+  }
+
+  return 'unknown'
 }
 
 export function markHelperInstalled() {
   helperState = 'installed'
-  missingAt = 0
+  stateAt = Date.now()
+
+  writeInstalledFlag(true)
 }
 
+/**
+ * 用户明确表示「没装」，或者设置失败需要引导时调用。
+ * 会同时清掉持久化标记，否则下次又直接调协议去撞商店弹窗。
+ */
 export function markHelperMissing() {
   helperState = 'missing'
-  missingAt = Date.now()
+  stateAt = Date.now()
+
+  writeInstalledFlag(false)
 }
 
 /**
- * 允许外部在用户装完助手后重置状态，下一次点击重新探测。
- */
-export function resetHelperState() {
-  helperState = 'unknown'
-  missingAt = 0
-}
-
-/**
- * 探测壁纸助手是否已安装。
+ * 清掉本次页面内的结论，让下次点击重新判断。
  *
- * @param {object} options
- * @param {string} [options.url] 用来测试的协议链接，不传则用一个空请求
- * @returns {Promise<boolean>}
+ * 注意：默认不动 localStorage —— 关掉引导不代表「没装」，
+ * 反复清掉才会回到「装好了还总弹窗」的老问题。
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.forget] 是否连持久化标记一起忘掉
  */
-export function detectWallpaperHelper({ url } = {}) {
-  if (!canSetDesktopWallpaper()) {
-    markHelperMissing()
-    return Promise.resolve(false)
+export function resetHelperState({ forget = false } = {}) {
+  helperState = 'unknown'
+  stateAt = 0
+
+  if (forget) {
+    writeInstalledFlag(false)
+  }
+}
+
+/**
+ * 直接调用协议设置壁纸，不做任何探测。
+ *
+ * 只有两种情况会走到这里：
+ *   1. 已经确认装过助手（含持久化标记，刷新、隔天都算装过）；
+ *   2. 用户自己在引导里点了「已装过，直接设置壁纸」。
+ *
+ * @param {object} item 壁纸数据
+ * @returns {'applied'|'error'}
+ */
+export function applyWallpaperNow(item) {
+  const url = buildWallpaperUrlForItem(item)
+
+  if (!url) {
+    return 'error'
   }
 
-  // 页面此刻是否还有焦点。没有焦点时任何结论都不可信。
-  const hadFocus = document.hasFocus() && !document.hidden
+  if (!invokeWallpaperProtocol(url)) {
+    return 'error'
+  }
 
-  return new Promise((resolve) => {
-    let settled = false
+  markHelperInstalled()
 
-    function finish(installed) {
-      if (settled) {
-        return
-      }
-
-      settled = true
-
-      window.removeEventListener('blur', onBlur)
-      document.removeEventListener('visibilitychange', onHidden)
-
-      window.clearTimeout(timer)
-
-      // 只有页面本来有焦点时，结论才可信，才写入缓存
-      if (hadFocus) {
-        if (installed) {
-          markHelperInstalled()
-        } else {
-          markHelperMissing()
-        }
-      }
-
-      resolve(installed)
-    }
-
-    function onBlur() {
-      finish(true)
-    }
-
-    function onHidden() {
-      if (document.hidden) {
-        finish(true)
-      }
-    }
-
-    const timer = window.setTimeout(() => {
-      // 超时都没失焦。页面本来有焦点 → 确实没有程序接管这个协议。
-      // 页面本来无焦点 → 无法判断，按「已安装」放行，
-      // 让用户真正去点一次（真装了就会成功，没装再走引导）。
-      finish(!hadFocus)
-    }, PROBE_TIMEOUT)
-
-    window.addEventListener('blur', onBlur)
-    document.addEventListener('visibilitychange', onHidden)
-
-    invokeWallpaperProtocol(url || `${PROTOCOL}://probe`)
-  })
+  return 'applied'
 }
 
 /**
- * 带探测的设置壁纸。
+ * 带判定的一键设置壁纸。
  *
- * 策略：
- *   已确认装过 → 直接调用
- *   已确认没装（且在有效期内）→ 返回 missing，由界面弹引导
- *   不确定     → 先调用，同时探测；探不到失焦也按成功处理
+ * 优先级：装过就直接调起，不打扰；只有「这台浏览器从没装过」时
+ * 才交给界面去问一句 —— 没装时调用协议就会弹出浏览器的商店窗口，
+ * 那个弹窗网页关不掉也读不到，只能从源头上避免。
  *
- * @param {object} item
- * @returns {Promise<'applied'|'missing'|'error'>}
+ * @param {object} item 壁纸数据
+ * @returns {Promise<'applied'|'confirm'|'missing'|'error'>}
+ *   applied 已调起协议
+ *   confirm 本浏览器从没记录过安装，没有调用任何协议
+ *   missing 确认没装，直接给安装引导
+ *   error   壁纸数据里没有可用图片地址
  */
 export async function applyWallpaperWithDetection(item) {
   const url = buildWallpaperUrlForItem(item)
@@ -346,16 +379,16 @@ export async function applyWallpaperWithDetection(item) {
 
   const state = getHelperState()
 
+  // 装过（本次会话或历史记录）：直接调起，一次点击就生效
   if (state === 'installed') {
-    invokeWallpaperProtocol(url)
-    return 'applied'
+    return applyWallpaperNow(item)
   }
 
+  // 确认没装：不碰协议，免得弹商店
   if (state === 'missing') {
     return 'missing'
   }
 
-  const installed = await detectWallpaperHelper({ url })
-
-  return installed ? 'applied' : 'missing'
+  // 从没记录过：先弹一次引导，让用户选「下载」还是「已装过」
+  return 'confirm'
 }

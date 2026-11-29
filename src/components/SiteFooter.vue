@@ -118,9 +118,11 @@
         <button
           type="button"
           class="back-top wallpaper-guide-trigger"
+          title="下载壁纸助手，一键换桌面壁纸"
           @click="guideVisible = true"
         >
-          插件下载
+          <span class="wallpaper-guide-trigger-icon" aria-hidden="true">⬇</span>
+          <span>插件下载</span>
         </button>
 
       </div>
@@ -316,12 +318,92 @@ const guideVisible = ref(false)
   transition: all 0.2s ease;
 }
 
+/* 插件下载：页脚里唯一需要用户动手的入口，做成实心高亮，
+   和旁边灰色的「顶部」区分开 */
 .wallpaper-guide-trigger {
   appearance: none;
+
+  gap: 5px;
+
+  padding: 5px 12px 5px 10px;
+
+  border: 1px solid rgba(59, 130, 246, 0.38);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(219, 234, 254, 0.96),
+      rgba(237, 233, 254, 0.96)
+    );
+
+  color: #1d4ed8;
+
   font-family: inherit;
   font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+
+  box-shadow:
+    0 5px 16px -9px rgba(59, 130, 246, 0.8);
+
   cursor: pointer;
-  border: 0;
+
+  animation: guide-trigger-pulse 3.2s ease-in-out infinite;
+}
+
+/* 下载小图标单独做成圆形，比纯文字更像「可点」 */
+.wallpaper-guide-trigger-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 15px;
+  height: 15px;
+
+  border-radius: 50%;
+
+  background: rgba(59, 130, 246, 0.16);
+
+  color: #1d4ed8;
+
+  font-size: 10px;
+  line-height: 1;
+
+  transition: background 0.2s ease;
+}
+
+.wallpaper-guide-trigger:hover {
+  border-color: rgba(59, 130, 246, 0.6);
+
+  background:
+    linear-gradient(
+      135deg,
+      #dbeafe,
+      #ede9fe
+    );
+
+  color: #1e3a8a;
+
+  animation: none;
+}
+
+.wallpaper-guide-trigger:hover .wallpaper-guide-trigger-icon {
+  background: rgba(59, 130, 246, 0.28);
+}
+
+@keyframes guide-trigger-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 5px 16px -9px rgba(59, 130, 246, 0.8),
+      0 0 0 0 rgba(59, 130, 246, 0.22);
+  }
+
+  50% {
+    box-shadow:
+      0 5px 16px -9px rgba(59, 130, 246, 0.8),
+      0 0 0 4px rgba(59, 130, 246, 0);
+  }
 }
 
 .back-top:hover {
@@ -726,6 +808,26 @@ const guideVisible = ref(false)
 
   .back-top {
     background: rgba(255, 255, 255, 0.09);
+  }
+
+  /* 深色下换成半透明蓝紫，保持「高亮但不过分」 */
+  .wallpaper-guide-trigger {
+    border-color: rgba(147, 197, 253, 0.45);
+
+    background:
+      linear-gradient(
+        135deg,
+        rgba(96, 165, 250, 0.26),
+        rgba(129, 140, 248, 0.26)
+      );
+
+    color: #dbeafe;
+  }
+
+  .wallpaper-guide-trigger-icon {
+    background: rgba(147, 197, 253, 0.2);
+
+    color: #dbeafe;
   }
 
   .gc-panel {

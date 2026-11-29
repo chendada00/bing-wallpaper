@@ -202,6 +202,14 @@
             </span>
           </a>
 
+          <!-- 刚提交给本地助手后，在这两个按钮中间补一句兜底说明 -->
+          <span
+            v-if="wallpaperHintVisible"
+            class="card-wallpaper-hint"
+          >
+            没生效？点右下角插件下载重新安装即可
+          </span>
+
           <button
             v-if="wallpaperSupported"
             type="button"
@@ -230,11 +238,13 @@
       </span>
     </div>
 
-    <!-- 未安装助手时的引导 -->
+    <!-- 未安装 / 情况不明时的引导 -->
     <WallpaperGuideModal
       :visible="guideVisible"
       :mode="guideMode"
+      :show-apply="true"
       @close="closeGuide"
+      @apply="applyWallpaperFromGuide"
     />
   </article>
 </template>
@@ -251,11 +261,10 @@ import AiStoryPanel from './AiStoryPanel.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 
 import {
+  applyWallpaperNow,
   applyWallpaperWithDetection,
   canSetDesktopWallpaper,
-  getHelperState,
-  getDesktopPlatform,
-  resetHelperState
+  getDesktopPlatform
 } from '../utils/wallpaper'
 
 const props = defineProps({
@@ -298,8 +307,10 @@ const imageLoaded = ref(false)
 // 桌面壁纸
 //
 // 通过 bingwp:// 协议交给本机安装的壁纸助手，桌面端才显示按钮。
-// 如果本机没装助手，浏览器只会静默失败，所以第一次点击时
-// 先探测一下协议，探不到就弹出安装引导。
+//
+// 浏览器查不到「协议有没有注册」，而且没装时调协议会弹出系统的
+// 「去 Microsoft Store 找应用」窗口。所以不再静默探测：
+// 有「已安装」证据就直接调起，没有就先弹引导让用户自己确认。
 // ================================
 
 const wallpaperSupported = canSetDesktopWallpaper()
@@ -309,15 +320,17 @@ const wallpaperApplied = ref(false)
 // 正在探测 / 正在设置，防止连点重复弹窗
 const wallpaperChecking = ref(false)
 
-// 未安装时的引导弹窗
+// 未安装助手时的引导弹窗
 const guideVisible = ref(false)
 
 const guideMode = ref('install')
 
-// 本轮已经弹过引导；再点还是失败就切到排查模式
-const guideShownOnce = ref(false)
+// 「已设置」之后在卡片底部留一行兜底提示，几秒后自己收起
+const wallpaperHintVisible = ref(false)
 
 let wallpaperTimer = null
+
+let wallpaperHintTimer = null
 
 const platformLabel = computed(() => {
   return getDesktopPlatform() === 'macos' ? 'macOS' : 'Windows'
@@ -350,13 +363,6 @@ async function applyWallpaper() {
     return
   }
 
-  // 本轮会话已经确认装过了，直接调用，不需要再探测
-  if (getHelperState() === 'installed') {
-    applyWallpaperWithDetection(props.item)
-    markApplied()
-    return
-  }
-
   wallpaperChecking.value = true
 
   let result = 'error'
@@ -367,27 +373,47 @@ async function applyWallpaper() {
     wallpaperChecking.value = false
   }
 
+  // 装过（本页确认过或这台浏览器装过）直接调起，一次点击生效
   if (result === 'applied') {
     markApplied()
     return
   }
 
-  // 第一次判为没装，第二次开始切到「排查」文案
-  guideMode.value = guideShownOnce.value ? 'troubleshoot' : 'install'
-  guideShownOnce.value = true
+  // 只有「这台浏览器从没装过」才弹引导，不悄悄调协议 ——
+  // 没装时那一下就会把浏览器的「去 Microsoft Store 找应用」弹窗顶出来。
+  openWallpaperGuide()
+}
+
+/**
+ * 打开安装引导。
+ *
+ * 引导里会多给一个「已装过，直接设置壁纸」入口，
+ * 装过但本页还没确认过的用户点一下就能直接生效。
+ */
+function openWallpaperGuide() {
+  guideMode.value = 'install'
   guideVisible.value = true
+}
+
+/**
+ * 用户在引导里点了「已装过，直接设置壁纸」：这时才真正调起协议。
+ */
+function applyWallpaperFromGuide() {
+  guideVisible.value = false
+
+  if (applyWallpaperNow(props.item) === 'applied') {
+    markApplied()
+  }
 }
 
 /**
  * 关掉引导。
  *
- * 用户很可能就是在这个弹窗里装完助手的，所以清掉「没装」的结论，
- * 下一次点击重新探测一次，装好了就能直接用。
+ * 只收起弹窗，不动「装过没有」的结论：用户很可能只是先看一眼，
+ * 或者正在这个弹窗里下载安装包。反复清结论会让装好的人再被问一遍。
  */
 function closeGuide() {
   guideVisible.value = false
-  guideShownOnce.value = false
-  resetHelperState()
 }
 
 function markApplied() {
@@ -401,6 +427,18 @@ function markApplied() {
     wallpaperApplied.value = false
     wallpaperTimer = null
   }, 4000)
+
+  // 底部兜底提示留久一点，够看完再收
+  wallpaperHintVisible.value = true
+
+  if (wallpaperHintTimer) {
+    clearTimeout(wallpaperHintTimer)
+  }
+
+  wallpaperHintTimer = window.setTimeout(() => {
+    wallpaperHintVisible.value = false
+    wallpaperHintTimer = null
+  }, 12000)
 }
 
 // ================================
@@ -457,6 +495,11 @@ onBeforeUnmount(() => {
   if (wallpaperTimer) {
     clearTimeout(wallpaperTimer)
     wallpaperTimer = null
+  }
+
+  if (wallpaperHintTimer) {
+    clearTimeout(wallpaperHintTimer)
+    wallpaperHintTimer = null
   }
 })
 
@@ -1182,6 +1225,29 @@ watch(
 .wallpaper-card:hover .arrow {
   transform:
     translate(2px, -2px);
+}
+
+/* 「查看高清」和「设为壁纸」之间的兜底提示：
+   占住中间的空隙，不改变这一行的高度，按钮位置也不会动 */
+.card-wallpaper-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  margin: 0 8px 0 6px;
+  text-align: right;
+
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.4;
+
+  color: rgba(255, 255, 255, 0.6);
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  text-shadow:
+    0 1px 6px rgba(0, 0, 0, 0.45);
 }
 
 

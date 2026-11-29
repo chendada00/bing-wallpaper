@@ -50,11 +50,13 @@
           />
         </FloatingToolbar>
 
-        <!-- 未安装助手时的引导 -->
+        <!-- 未安装 / 情况不明时的引导 -->
         <WallpaperGuideModal
           :visible="guideVisible"
           :mode="guideMode"
+          :show-apply="true"
           @close="closeWallpaperGuide"
+          @apply="applyWallpaperFromGuide"
         />
 
         <!-- =====================================================
@@ -405,10 +407,9 @@ import {
 } from '../utils/image'
 
 import {
+  applyWallpaperNow,
   applyWallpaperWithDetection,
-  canSetDesktopWallpaper,
-  getHelperState,
-  resetHelperState
+  canSetDesktopWallpaper
 } from '../utils/wallpaper'
 
 import AiStoryPanel from './AiStoryPanel.vue'
@@ -520,13 +521,6 @@ async function applyDesktopWallpaper() {
     return
   }
 
-  // 已经确认装过，直接调用
-  if (getHelperState() === 'installed') {
-    applyWallpaperWithDetection(props.item)
-    markWallpaperApplied()
-    return
-  }
-
   wallpaperChecking.value = true
 
   let result = 'error'
@@ -537,34 +531,40 @@ async function applyDesktopWallpaper() {
     wallpaperChecking.value = false
   }
 
+  // 装过（本页确认过或这台浏览器装过）直接调起，一次点击生效
   if (result === 'applied') {
     wallpaperNeedsHelper.value = false
     markWallpaperApplied()
     return
   }
 
-  // 没装或设置失败，都给出引导（第二次开始是排查模式）
+  // 只有「这台浏览器从没装过」才给引导（不会再弹商店窗口）
   handleWallpaperFailure()
 }
 
 function handleWallpaperFailure() {
-  if (wallpaperNeedsHelper.value) {
-    guideMode.value = 'troubleshoot'
-  } else {
-    wallpaperNeedsHelper.value = true
-    guideMode.value = 'install'
-  }
-
+  wallpaperNeedsHelper.value = true
+  guideMode.value = 'install'
   guideVisible.value = true
 }
 
 /**
- * 关掉引导后清掉「没装」的结论，
- * 让用户装完助手回来点一次就能重新探测。
+ * 用户在引导里点了「已装过，直接设置壁纸」：这时才真正调起协议。
+ */
+function applyWallpaperFromGuide() {
+  guideVisible.value = false
+
+  if (applyWallpaperNow(props.item) === 'applied') {
+    wallpaperNeedsHelper.value = false
+    markWallpaperApplied()
+  }
+}
+
+/**
+ * 关掉引导：只收起弹窗，不动「装过没有」的结论。
  */
 function closeWallpaperGuide() {
   guideVisible.value = false
-  resetHelperState()
 
   // 清掉提示，避免顶部一直挂着「需要安装」
   wallpaperNeedsHelper.value = false
