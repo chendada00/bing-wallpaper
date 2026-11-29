@@ -58,6 +58,7 @@ desktop.ini
 # ================================
 coverage/
 .nyc_output/
+.tmp-shot/
 
 # ================================
 # Local configuration

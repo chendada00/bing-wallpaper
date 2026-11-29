@@ -202,6 +202,25 @@
             </span>
           </a>
 
+          <button
+            v-if="wallpaperSupported"
+            type="button"
+            class="card-wallpaper-button"
+            :class="{ 'is-applied': wallpaperApplied }"
+            :aria-label="`把这张壁纸设为桌面壁纸`"
+            :title="wallpaperTitle"
+            :disabled="wallpaperChecking"
+            @click.stop.prevent="applyWallpaper"
+          >
+            <span aria-hidden="true">
+              {{ wallpaperButtonIcon }}
+            </span>
+
+            <span class="card-wallpaper-label">
+              {{ wallpaperButtonLabel }}
+            </span>
+          </button>
+
         </div>
       </div>
 
@@ -210,6 +229,13 @@
         {{ statusText }}
       </span>
     </div>
+
+    <!-- 未安装助手时的引导 -->
+    <WallpaperGuideModal
+      :visible="guideVisible"
+      :mode="guideMode"
+      @close="guideVisible = false"
+    />
   </article>
 </template>
 
@@ -222,6 +248,14 @@ import {
   onBeforeUnmount
 } from 'vue'
 import AiStoryPanel from './AiStoryPanel.vue'
+import WallpaperGuideModal from './WallpaperGuideModal.vue'
+
+import {
+  applyWallpaperWithDetection,
+  canSetDesktopWallpaper,
+  getHelperState,
+  getDesktopPlatform
+} from '../utils/wallpaper'
 
 const props = defineProps({
   isLatest: {
@@ -258,6 +292,103 @@ const emit = defineEmits([
 ])
 
 const imageLoaded = ref(false)
+
+// ================================
+// 桌面壁纸
+//
+// 通过 bingwp:// 协议交给本机安装的壁纸助手，桌面端才显示按钮。
+// 如果本机没装助手，浏览器只会静默失败，所以第一次点击时
+// 先探测一下协议，探不到就弹出安装引导。
+// ================================
+
+const wallpaperSupported = canSetDesktopWallpaper()
+
+const wallpaperApplied = ref(false)
+
+// 正在探测 / 正在设置，防止连点重复弹窗
+const wallpaperChecking = ref(false)
+
+// 未安装时的引导弹窗
+const guideVisible = ref(false)
+
+const guideMode = ref('install')
+
+// 本轮已经弹过引导；再点还是失败就切到排查模式
+const guideShownOnce = ref(false)
+
+let wallpaperTimer = null
+
+const platformLabel = computed(() => {
+  return getDesktopPlatform() === 'macos' ? 'macOS' : 'Windows'
+})
+
+const wallpaperTitle = computed(() => {
+  if (wallpaperChecking.value) {
+    return '正在设置…'
+  }
+
+  if (wallpaperApplied.value) {
+    return '已设为壁纸'
+  }
+
+  return `设为桌面壁纸（需要安装 ${platformLabel.value} 版壁纸助手）`
+})
+
+const wallpaperButtonIcon = computed(() => {
+  if (wallpaperChecking.value) return '…'
+  return wallpaperApplied.value ? '✓' : '⛰'
+})
+
+const wallpaperButtonLabel = computed(() => {
+  if (wallpaperChecking.value) return '设置中'
+  return wallpaperApplied.value ? '已设置' : '设为壁纸'
+})
+
+async function applyWallpaper() {
+  if (wallpaperChecking.value) {
+    return
+  }
+
+  // 本轮会话已经确认装过了，直接调用，不需要再探测
+  if (getHelperState() === 'installed') {
+    applyWallpaperWithDetection(props.item)
+    markApplied()
+    return
+  }
+
+  wallpaperChecking.value = true
+
+  let result = 'error'
+
+  try {
+    result = await applyWallpaperWithDetection(props.item)
+  } finally {
+    wallpaperChecking.value = false
+  }
+
+  if (result === 'applied') {
+    markApplied()
+    return
+  }
+
+  // 第一次判为没装，第二次开始切到「排查」文案
+  guideMode.value = guideShownOnce.value ? 'troubleshoot' : 'install'
+  guideShownOnce.value = true
+  guideVisible.value = true
+}
+
+function markApplied() {
+  wallpaperApplied.value = true
+
+  if (wallpaperTimer) {
+    clearTimeout(wallpaperTimer)
+  }
+
+  wallpaperTimer = window.setTimeout(() => {
+    wallpaperApplied.value = false
+    wallpaperTimer = null
+  }, 4000)
+}
 
 // ================================
 // Card Viewport Entrance Animation
@@ -309,6 +440,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cardObserver?.disconnect()
   cardObserver = null
+
+  if (wallpaperTimer) {
+    clearTimeout(wallpaperTimer)
+    wallpaperTimer = null
+  }
 })
 
 const HUE_DEFINITIONS = [
@@ -1554,6 +1690,69 @@ watch(
   color: inherit;
 
   text-decoration: none;
+}
+
+/* 设为壁纸：与「查看高清」同一行，靠右对齐 */
+.card-wallpaper-button {
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 4px;
+
+  margin-left: auto;
+
+  padding: 3px 7px;
+
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--accent-color, #fff) 32%,
+      transparent
+    );
+
+  border-radius: 7px;
+
+  color: inherit;
+
+  background: rgba(255, 255, 255, 0.08);
+
+  font-family: inherit;
+
+  font-size: 10px;
+
+  font-weight: 600;
+
+  line-height: 1.2;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.card-wallpaper-button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.card-wallpaper-button.is-applied {
+  border-color: rgba(140, 235, 180, 0.55);
+
+  color: #a6f2c5;
+}
+
+.card-wallpaper-button:disabled {
+  opacity: 0.55;
+
+  cursor: progress;
+}
+
+/* 窄屏只留图标，避免挤压标题 */
+@media (max-width: 480px) {
+  .card-wallpaper-label {
+    display: none;
+  }
 }
 
 

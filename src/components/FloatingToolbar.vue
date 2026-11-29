@@ -26,6 +26,38 @@ const props = defineProps({
   downloadTotal: {
     type: Number,
     default: 0
+  },
+
+  /**
+   * 是否显示「设为壁纸」。只在桌面端、且当前壁纸可设置时为 true。
+   */
+  canSetWallpaper: {
+    type: Boolean,
+    default: false
+  },
+
+  /**
+   * 壁纸已提交给本地程序后置为 true，按钮显示成功状态。
+   */
+  wallpaperApplied: {
+    type: Boolean,
+    default: false
+  },
+
+  /**
+   * 正在探测本机是否安装了壁纸助手。
+   */
+  wallpaperBusy: {
+    type: Boolean,
+    default: false
+  },
+
+  /**
+   * 本轮已经确认本机没装助手，按钮旁边给一个「如何安装」入口。
+   */
+  wallpaperNeedsHelper: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -473,6 +505,62 @@ onBeforeUnmount(() => {
             <span>分享链接</span>
           </button>
 
+          <div class="floating-action-row">
+            <button
+              v-if="props.canSetWallpaper"
+              type="button"
+              class="floating-action floating-action-wallpaper"
+              :class="{ 'is-applied': props.wallpaperApplied }"
+              @click="handleAction('wallpaper')"
+            >
+              <span class="floating-action-icon">
+                {{
+                  props.wallpaperBusy
+                    ? '…'
+                    : props.wallpaperApplied
+                      ? '✓'
+                      : '⛰'
+                }}
+              </span>
+              <span>
+                {{
+                  props.wallpaperBusy
+                    ? '正在设置…'
+                    : props.wallpaperApplied
+                      ? '已设为壁纸'
+                      : '设为桌面壁纸'
+                }}
+              </span>
+            </button>
+
+            <!-- 没装助手时给一个显眼的问号入口 -->
+            <button
+              v-if="props.canSetWallpaper && props.wallpaperNeedsHelper"
+              type="button"
+              class="floating-action-help"
+              title="如何安装壁纸助手"
+              aria-label="如何安装壁纸助手"
+              @click="handleAction('wallpaper-help')"
+            >
+              ?
+            </button>
+          </div>
+
+          <!-- 首次使用提示：只在确认未安装时出现 -->
+          <p
+            v-if="props.canSetWallpaper && props.wallpaperNeedsHelper"
+            class="floating-wallpaper-hint"
+          >
+            要切换桌面壁纸，需要先装一个 2.6 MB 的小程序。
+            <button
+              type="button"
+              class="floating-wallpaper-hint-link"
+              @click="handleAction('wallpaper-help')"
+            >
+              查看安装方法
+            </button>
+          </p>
+
           <button
             type="button"
             class="floating-action"
@@ -718,6 +806,86 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.08);
 
   font-size: 16px;
+}
+
+/* 设为壁纸：成功后转为常亮的确认态 */
+.floating-action-wallpaper.is-applied {
+  color: #8ff0b5;
+}
+
+.floating-action-wallpaper.is-applied .floating-action-icon {
+  background: rgba(120, 230, 165, 0.16);
+}
+
+/* 设为壁纸 + 问号入口同一行 */
+.floating-action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.floating-action-row .floating-action {
+  flex: 1;
+  min-width: 0;
+}
+
+.floating-action-help {
+  flex-shrink: 0;
+
+  width: 34px;
+
+  padding: 0;
+
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  border-radius: 10px;
+
+  background: rgba(96, 165, 250, 0.14);
+
+  color: #bfdbfe;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.floating-action-help:hover {
+  background: rgba(96, 165, 250, 0.26);
+  border-color: rgba(96, 165, 250, 0.62);
+}
+
+.floating-wallpaper-hint {
+  margin: 2px 4px 4px;
+
+  font-size: 11px;
+  line-height: 1.7;
+
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.floating-wallpaper-hint-link {
+  display: inline;
+
+  padding: 0;
+
+  border: 0;
+
+  background: transparent;
+
+  color: #93c5fd;
+
+  font-family: inherit;
+  font-size: 11px;
+
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  cursor: pointer;
 }
 
 .floating-panel-enter-active,

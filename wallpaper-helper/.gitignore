@@ -1,0 +1,6 @@
+# 输出目录
+build/
+dist-installer/
+
+# Go 编译缓存
+*.exe

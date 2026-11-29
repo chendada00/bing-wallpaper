@@ -36,6 +36,11 @@
           :download-progress="downloadProgress"
           :download-loaded="downloadLoaded"
           :download-total="downloadTotal"
+          :can-set-wallpaper="wallpaperSupported"
+          :wallpaper-applied="wallpaperApplied"
+          :wallpaper-busy="wallpaperChecking"
+          :wallpaper-needs-helper="wallpaperNeedsHelper"
+          @help-wallpaper="openWallpaperGuide"
         >
           <AiStoryPanel
             v-if="hasAiStory"
@@ -44,6 +49,13 @@
             variant="viewer"
           />
         </FloatingToolbar>
+
+        <!-- 未安装助手时的引导 -->
+        <WallpaperGuideModal
+          :visible="guideVisible"
+          :mode="guideMode"
+          @close="guideVisible = false"
+        />
 
         <!-- =====================================================
         * 上一张
@@ -392,8 +404,15 @@ import {
   getStableHighResImageUrl
 } from '../utils/image'
 
+import {
+  applyWallpaperWithDetection,
+  canSetDesktopWallpaper,
+  getHelperState
+} from '../utils/wallpaper'
+
 import AiStoryPanel from './AiStoryPanel.vue'
 import FloatingToolbar from './FloatingToolbar.vue'
+import WallpaperGuideModal from './WallpaperGuideModal.vue'
 
 const highResImageUrl = computed(() => {
   return getHighResImageUrl(
@@ -469,6 +488,93 @@ const downloadProgress = ref(0)
 const downloadLoaded = ref(0)
 
 const downloadTotal = ref(0)
+
+/*
+ * =========================================================
+ * 桌面壁纸
+ *
+ * 浏览器无法直接改系统壁纸，按钮通过 bingwp:// 协议把图片地址
+ * 交给本机安装的壁纸助手。桌面端才显示该按钮。
+ * =========================================================
+ */
+const wallpaperSupported = canSetDesktopWallpaper()
+
+const wallpaperApplied = ref(false)
+
+// 正在探测 / 正在设置
+const wallpaperChecking = ref(false)
+
+// 本轮会话已确认没装助手
+const wallpaperNeedsHelper = ref(getHelperState() === 'missing')
+
+// 引导弹窗
+const guideVisible = ref(false)
+
+const guideMode = ref('install')
+
+let wallpaperTimer = null
+
+async function applyDesktopWallpaper() {
+  if (wallpaperChecking.value) {
+    return
+  }
+
+  // 已经确认装过，直接调用
+  if (getHelperState() === 'installed') {
+    applyWallpaperWithDetection(props.item)
+    markWallpaperApplied()
+    return
+  }
+
+  wallpaperChecking.value = true
+
+  let result = 'error'
+
+  try {
+    result = await applyWallpaperWithDetection(props.item)
+  } finally {
+    wallpaperChecking.value = false
+  }
+
+  if (result === 'applied') {
+    wallpaperNeedsHelper.value = false
+    markWallpaperApplied()
+    return
+  }
+
+  // 没装或设置失败，都给出引导（第二次开始是排查模式）
+  handleWallpaperFailure()
+}
+
+function handleWallpaperFailure() {
+  if (wallpaperNeedsHelper.value) {
+    guideMode.value = 'troubleshoot'
+  } else {
+    wallpaperNeedsHelper.value = true
+    guideMode.value = 'install'
+  }
+
+  guideVisible.value = true
+}
+
+function markWallpaperApplied() {
+  wallpaperApplied.value = true
+
+  if (wallpaperTimer) {
+    clearTimeout(wallpaperTimer)
+  }
+
+  // 成功态停留一会儿后复原，方便再次设置
+  wallpaperTimer = window.setTimeout(() => {
+    wallpaperApplied.value = false
+    wallpaperTimer = null
+  }, 4000)
+}
+
+function openWallpaperGuide() {
+  guideMode.value = 'install'
+  guideVisible.value = true
+}
 
 const descriptionExpanded = ref(false)
 
@@ -1046,6 +1152,14 @@ function handleToolbarAction(action) {
       openImmersiveView()
       break
 
+    case 'wallpaper':
+      applyDesktopWallpaper()
+      break
+
+    case 'wallpaper-help':
+      openWallpaperGuide()
+      break
+
     default:
       console.warn(
         '未知的工具栏操作:',
@@ -1142,6 +1256,12 @@ function handleKeydown(event) {
    */
   if (event.key === 'Escape') {
     event.preventDefault()
+
+    // 引导弹窗开着时，先关弹窗，不要连查看器一起关掉
+    if (guideVisible.value) {
+      guideVisible.value = false
+      return
+    }
 
     close()
 
@@ -1541,6 +1661,11 @@ onBeforeUnmount(() => {
   if (shareFeedbackTimer) {
     clearTimeout(shareFeedbackTimer)
     shareFeedbackTimer = null
+  }
+
+  if (wallpaperTimer) {
+    clearTimeout(wallpaperTimer)
+    wallpaperTimer = null
   }
 })
 </script>
