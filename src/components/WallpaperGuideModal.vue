@@ -321,7 +321,7 @@ const sourceUrl = HELPER_SOURCE_URL
 
 const platformLabel = computed(() => {
   if (platform === 'windows') return 'Windows'
-  if (platform === 'macos') return 'macOS'
+  if (platform === 'macos') return 'macOS（未测试，有问题GitHub反馈）'
   return '桌面端'
 })
 
