@@ -231,7 +231,7 @@ const ctaMeta = computed(() => {
 })
 
 const unsupportedText = computed(() => {
-  return '当前系统暂未提供安装包。如果是 Linux，暂时只能用其他方式设置壁纸。'
+  return '当前系统暂未提供安装包。暂时只能自行下载设置壁纸。'
 })
 
 const headline = computed(() => {
