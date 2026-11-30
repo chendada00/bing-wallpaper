@@ -9,16 +9,7 @@
 
 const PROTOCOL = 'bingwp'
 
-/**
- * 安装包下载地址。
- *
- * 打包好的安装包放在 public/download/ 下，随网站一起发布，
- * 用户点一下就直接从本站下载，不需要额外的 CDN。
- */
-export const HELPER_DOWNLOAD = {
-  windows: '/download/BingWallpaperHelper-Setup.exe',
-  macos: '/download/BingWallpaperHelper-mac.zip'
-}
+
 
 /**
  * 助手源码地址。

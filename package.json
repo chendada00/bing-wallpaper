@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/generate-sitemap.mjs && node scripts/generate-wallpaper-pages.mjs",
+    "prebuild": "node scripts/generate-sitemap.mjs && node scripts/generate-wallpaper-pages.mjs && node scripts/prepare-helper-downloads.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

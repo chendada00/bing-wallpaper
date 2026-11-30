@@ -77,11 +77,57 @@
 
               <!-- 没有对应平台安装包 -->
               <p
-                v-else-if="mode === 'install'"
+                v-else-if="
+                  mode === 'install' &&
+                  !releaseLoading &&
+                  !releaseLoadFailed
+                "
                 class="guide-unsupported"
               >
                 {{ unsupportedText }}
               </p>
+
+              <a
+                v-if="mode === 'install'"
+                class="guide-release-link"
+                :href="releasePageUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span class="guide-release-link-left">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M9 19c-5 1.5-5-2.5-7-3" />
+                    <path d="M16 22v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22" />
+                  </svg>
+
+                  <span>查看所有版本和更新日志</span>
+                </span>
+
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M7 17 17 7" />
+                  <path d="M7 7h10v10" />
+                </svg>
+              </a>
 
               <!-- 装过但本页还没确认过的用户，给一个直接设置的入口 -->
               <button
@@ -311,16 +357,27 @@ const formattedReleaseTime = computed(() => {
 })
 
 const downloadUrl = computed(() => {
-  const url = releaseInfo.value?.downloads?.[platform]
-
-  if (
-    typeof url !== 'string' ||
-    !url.startsWith('https://github.com/chendada00/bing-wallpaper/releases/download/')
-  ) {
+  if (!releaseInfo.value) {
     return ''
   }
 
-  return url
+  const version = releaseInfo.value.version
+
+  let expectedUrl = ''
+
+  if (platform === 'windows') {
+    expectedUrl =
+      `/download/BingWallpaperHelper-Setup-v${version}.exe`
+  } else if (platform === 'macos') {
+    expectedUrl =
+      `/download/BingWallpaperHelper-mac-v${version}.zip`
+  }
+
+  const actualUrl = releaseInfo.value.downloads?.[platform]
+
+  return actualUrl === expectedUrl
+    ? expectedUrl
+    : ''
 })
 
 let releaseFetchController = null
@@ -366,15 +423,18 @@ async function loadReleaseInfo() {
       throw new Error('发布时间无效')
     }
 
-    const download = data.downloads[platform]
+    const expectedWindows =
+      `/download/BingWallpaperHelper-Setup-v${data.version}.exe`
+
+    const expectedMacos =
+      `/download/BingWallpaperHelper-mac-v${data.version}.zip`
 
     if (
-      typeof download !== 'string' ||
-      !download.startsWith(
-        'https://github.com/chendada00/bing-wallpaper/releases/download/'
-      )
+      data.tag !== `v${data.version}` ||
+      data.downloads.windows !== expectedWindows ||
+      data.downloads.macos !== expectedMacos
     ) {
-      throw new Error('下载地址无效')
+      throw new Error('发布信息与下载地址不匹配')
     }
 
     releaseInfo.value = data
@@ -1166,4 +1226,54 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
+/* =========================================================
+ * GitHub 历史版本入口
+ * ========================================================= */
+
+.guide-release-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  width: 100%;
+  box-sizing: border-box;
+
+  padding: 10px 13px;
+
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+
+  background: rgba(255, 255, 255, 0.045);
+
+  color: rgba(255, 255, 255, 0.7);
+
+  font-size: 11.5px;
+  font-weight: 550;
+
+  text-decoration: none;
+
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.guide-release-link:hover {
+  background: rgba(255, 255, 255, 0.09);
+
+  border-color: rgba(147, 197, 253, 0.28);
+
+  color: #bfdbfe;
+}
+
+.guide-release-link-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.guide-release-link-left svg {
+  flex-shrink: 0;
+}
 </style>

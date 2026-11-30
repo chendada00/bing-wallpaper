@@ -177,19 +177,22 @@ jobs:
         run: |
           set -euo pipefail
 
+          # 从刚刚创建的 Release 获取真实发布时间
           PUBLISHED_AT="$(gh release view "$TAG" --json publishedAt --jq .publishedAt)"
 
           WINDOWS_FILE="BingWallpaperHelper-Setup-v${VERSION}.exe"
           MACOS_FILE="BingWallpaperHelper-mac-v${VERSION}.zip"
 
-          WINDOWS_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${WINDOWS_FILE}"
-
-          MACOS_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${MACOS_FILE}"
+          # 这里不再指向 GitHub 下载地址，而是本站的相对路径
+          WINDOWS_URL="/download/${WINDOWS_FILE}"
+          MACOS_URL="/download/${MACOS_FILE}"
 
           mkdir -p public/download
 
+          # 同步助手源码版本
           printf '%s\n' "$VERSION" > wallpaper-helper/VERSION
 
+          # 更新网站发布信息
           jq -n \
             --arg version "$VERSION" \
             --arg tag "$TAG" \
@@ -206,6 +209,7 @@ jobs:
               }
             }' > public/download/helper-release.json
 
+          # 只提交版本元数据，不提交安装包
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
