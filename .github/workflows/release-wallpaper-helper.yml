@@ -1,0 +1,218 @@
+
+name: Build and release wallpaper helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "发布版本号，例如 1.1.0"
+        required: true
+        type: string
+      release_notes:
+        description: "本次更新说明"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wallpaper-helper-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - name: Validate input
+        id: version
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "请从 main 分支运行此 Action"
+            exit 1
+          fi
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "版本号格式错误，请使用类似 1.1.0 的格式"
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Build Windows
+    needs: validate
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: wallpaper-helper/go.mod
+
+      - name: Install NSIS
+        shell: powershell
+        run: |
+          choco install nsis --yes --no-progress
+          "C:\Program Files (x86)\NSIS" |
+            Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build Windows installer
+        working-directory: wallpaper-helper
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          bash ./build.sh win
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpaper-helper-windows
+          path: wallpaper-helper/dist-installer/BingWallpaperHelper-Setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  build-macos:
+    name: Build macOS
+    needs: validate
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: wallpaper-helper/go.mod
+
+      - name: Build macOS universal package
+        working-directory: wallpaper-helper
+        env:
+          APP_VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          bash ./build.sh mac
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpaper-helper-macos
+          path: wallpaper-helper/build/BingWallpaperHelper-mac.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Create GitHub Release
+    needs:
+      - validate
+      - build-windows
+      - build-macos
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wallpaper-helper-windows
+          path: release-assets/windows
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wallpaper-helper-macos
+          path: release-assets/macos
+
+      - name: Check existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已经存在，请使用一个新的版本号"
+            exit 1
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.validate.outputs.tag }}
+          name: Bing Wallpaper Helper ${{ needs.validate.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          body: ${{ inputs.release_notes }}
+          files: |
+            release-assets/windows/BingWallpaperHelper-Setup.exe
+            release-assets/macos/BingWallpaperHelper-mac.zip
+          make_latest: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Update website release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PUBLISHED_AT="$(gh release view "$TAG" --json publishedAt --jq .publishedAt)"
+
+          WINDOWS_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/BingWallpaperHelper-Setup.exe"
+
+          MACOS_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/BingWallpaperHelper-mac.zip"
+
+          mkdir -p public/download
+
+          printf '%s\n' "$VERSION" > wallpaper-helper/VERSION
+
+          jq -n \
+            --arg tag "$TAG" \
+            --arg publishedAt "$PUBLISHED_AT" \
+            --arg windows "$WINDOWS_URL" \
+            --arg macos "$MACOS_URL" \
+            '{
+              tag: $tag,
+              publishedAt: $publishedAt,
+              downloads: {
+                windows: $windows,
+                macos: $macos
+              }
+            }' > public/download/helper-release.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add wallpaper-helper/VERSION public/download/helper-release.json
+
+          if git diff --cached --quiet; then
+            echo "发布信息没有变化"
+            exit 0
+          fi
+
+          git commit -m "chore: publish wallpaper helper ${VERSION}"
+
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main

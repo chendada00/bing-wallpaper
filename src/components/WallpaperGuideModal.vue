@@ -97,7 +97,17 @@
                 }}
               </button>
             </div>
+            <!-- 当前正式发布版本的发布时间 -->
+            <p
+              v-if="formattedReleaseTime && mode === 'install'"
+              class="guide-release-time"
+            >
+              <span>当前版本发布时间</span>
 
+              <time :datetime="releasePublishedAt">
+                {{ formattedReleaseTime }}
+              </time>
+            </p>
             <!-- ================================
             * 未安装：三步
             * ================================ -->
@@ -165,7 +175,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
   HELPER_DOWNLOAD,
@@ -212,11 +222,109 @@ const platformLabel = computed(() => {
 
 const isMac = computed(() => platform === 'macos')
 
+
+/**
+ * 最新助手发布信息。
+ *
+ * 只读取：
+ * - GitHub Release 发布时间
+ * - Windows 下载地址
+ * - macOS 下载地址
+ *
+ * 不读取、不展示本地助手版本。
+ */
+const releaseInfo = ref(null)
+
+const releasePublishedAt = computed(() => {
+  return releaseInfo.value?.publishedAt || ''
+})
+
+const formattedReleaseTime = computed(() => {
+  if (!releasePublishedAt.value) {
+    return ''
+  }
+
+  const date = new Date(releasePublishedAt.value)
+
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(date)
+})
+
 const downloadUrl = computed(() => {
-  if (platform === 'windows') return HELPER_DOWNLOAD.windows
-  if (platform === 'macos') return HELPER_DOWNLOAD.macos
+  const releaseDownload = releaseInfo.value?.downloads?.[platform]
+
+  // 优先使用 GitHub Release 的正式下载地址
+  if (
+    typeof releaseDownload === 'string' &&
+    releaseDownload.startsWith('https://github.com/')
+  ) {
+    return releaseDownload
+  }
+
+  // 发布信息读取失败时，使用原有网站下载地址
+  if (platform === 'windows') {
+    return HELPER_DOWNLOAD.windows
+  }
+
+  if (platform === 'macos') {
+    return HELPER_DOWNLOAD.macos
+  }
+
   return ''
 })
+
+/**
+ * 从网站静态 JSON 读取最新 Release 信息。
+ */
+let releaseFetchController = null
+
+async function loadReleaseInfo() {
+  if (typeof fetch !== 'function') {
+    return
+  }
+
+  // 防止弹窗反复打开时产生多个请求
+  releaseFetchController?.abort()
+
+  releaseFetchController = new AbortController()
+
+  try {
+    const response = await fetch(
+      `/download/helper-release.json?t=${Date.now()}`,
+      {
+        cache: 'no-store',
+        signal: releaseFetchController.signal
+      }
+    )
+
+    if (!response.ok) {
+      return
+    }
+
+    const data = await response.json()
+
+    if (!data || typeof data !== 'object') {
+      return
+    }
+
+    releaseInfo.value = data
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      console.warn('读取助手发布信息失败：', error)
+    }
+  }
+}
+
 
 const ctaTitle = computed(() => {
   return isMac.value ? '下载 macOS 版助手' : '下载 Windows 版助手'
@@ -341,14 +449,20 @@ watch(
   (open) => {
     if (open) {
       window.addEventListener('keydown', handleKeydown)
+      loadReleaseInfo()
     } else {
       window.removeEventListener('keydown', handleKeydown)
+      releaseFetchController?.abort()
     }
+  },
+  {
+    immediate: true
   }
 )
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
+  releaseFetchController?.abort()
 })
 </script>
 
@@ -834,5 +948,30 @@ onBeforeUnmount(() => {
   .guide-steps {
     gap: 7px;
   }
+}
+/* =========================================================
+ * 助手发布时间
+ * ========================================================= */
+
+.guide-release-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  margin: -7px 0 16px;
+  padding: 0 2px;
+
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.guide-release-time span {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.guide-release-time time {
+  color: rgba(255, 255, 255, 0.68);
+  font-variant-numeric: tabular-nums;
 }
 </style>
