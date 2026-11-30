@@ -6,7 +6,7 @@
 
 [![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![Vite](https://img.shields.io/badge/Vite-7-646cff?logo=vite&logoColor=white)](https://vite.dev/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 🌐 **在线网站：** [bing.伴随.cn](https://bing.伴随.cn)  
 🗂️ **壁纸数据：** [bing-data.伴随.cn](https://bing-data.伴随.cn)  
