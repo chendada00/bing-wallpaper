@@ -24,8 +24,16 @@ Unicode true
 !define PROTOCOL "bingwp"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 
-Name "${APP_NAME}"
-OutFile "..\dist-installer\BingWallpaperHelper-Setup.exe"
+Name "${APP_NAME} v${APP_VERSION}"
+OutFile "..\dist-installer\BingWallpaperHelper-Setup-v${APP_VERSION}.exe"
+; Windows 文件属性中的版本信息
+VIProductVersion "${APP_VERSION}.0"
+
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
+VIAddVersionKey "FileDescription" "${APP_NAME} 安装程序"
+VIAddVersionKey "CompanyName" "Bing Wallpaper"
 InstallDir "$LOCALAPPDATA\${APP_ID}"
 InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
 RequestExecutionLevel user
@@ -35,14 +43,13 @@ ShowInstDetails show
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "安装 ${APP_NAME}"
-!define MUI_WELCOMEPAGE_TEXT "安装后，在 Bing 壁纸网页上点击「设为桌面壁纸」，壁纸就会自动切换。$\r$\n$\r$\n首次点击时浏览器会询问「是否打开 Bing 壁纸助手」，勾选「始终允许」后不再提示。"
-
+!define MUI_WELCOMEPAGE_TEXT "版本：v${APP_VERSION}$\r$\n$\r$\n安装后，在 Bing 壁纸网页上点击「设为桌面壁纸」，壁纸就会自动切换。$\r$\n$\r$\n首次点击时浏览器会询问是否打开 Bing 壁纸助手，勾选「始终允许」后不再提示。"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 
-!define MUI_FINISHPAGE_TITLE "安装完成"
-!define MUI_FINISHPAGE_TEXT "现在回到网页，点击任意壁纸上的「设为壁纸」按钮即可。"
+!define MUI_FINISHPAGE_TITLE "安装完成 · v${APP_VERSION}"
+!define MUI_FINISHPAGE_TEXT "Bing 壁纸助手 v${APP_VERSION} 已安装。$\r$\n$\r$\n现在回到网页，点击任意壁纸上的「设为壁纸」按钮即可。"
 
 !insertmacro MUI_PAGE_FINISH
 

@@ -17,6 +17,11 @@ BUNDLE_ID="cn.bansui.bingwallpaper.helper"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_SRC="$SCRIPT_DIR/$APP_NAME.app"
+APP_VERSION=$(/usr/libexec/PlistBuddy \
+  -c 'Print :CFBundleShortVersionString' \
+  "$APP_SRC/Contents/Info.plist")
+
+echo "助手版本：v$APP_VERSION"
 INSTALL_ROOT="$HOME/Applications"
 APP_DEST="$INSTALL_ROOT/$APP_NAME.app"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"

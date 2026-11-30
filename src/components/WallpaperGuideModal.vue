@@ -97,16 +97,76 @@
                 }}
               </button>
             </div>
-            <!-- 当前正式发布版本的发布时间 -->
-            <p
-              v-if="formattedReleaseTime && mode === 'install'"
-              class="guide-release-time"
+            <!-- 最新发布版本信息 -->
+            <div
+              v-if="releaseInfo && mode === 'install'"
+              class="guide-release-meta"
             >
-              <span>当前版本发布时间</span>
+              <div class="guide-release-main">
+                <div class="guide-release-version">
+                  <span class="guide-release-label">
+                    LATEST RELEASE
+                  </span>
 
-              <time :datetime="releasePublishedAt">
-                {{ formattedReleaseTime }}
-              </time>
+                  <strong>v{{ releaseInfo.version }}</strong>
+                </div>
+
+                <span class="guide-release-official">
+                  <span class="guide-release-dot"></span>
+                  正式版
+                </span>
+              </div>
+
+              <div class="guide-release-date">
+                <span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+
+                  发布时间
+                </span>
+
+                <time :datetime="releasePublishedAt">
+                  {{ formattedReleaseTime }}
+                </time>
+              </div>
+            </div>
+
+            <!-- 正在读取发布信息 -->
+            <p
+              v-else-if="mode === 'install' && releaseLoading"
+              class="guide-release-loading"
+            >
+              正在获取最新安装包...
+            </p>
+
+            <!-- 获取失败时，不回退下载旧文件 -->
+            <p
+              v-else-if="mode === 'install' && releaseLoadFailed"
+              class="guide-release-error"
+            >
+              暂时无法获取最新安装包。
+
+              <a
+                :href="releasePageUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                前往 GitHub Releases 查看
+              </a>
             </p>
             <!-- ================================
             * 未安装：三步
@@ -178,7 +238,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
-  HELPER_DOWNLOAD,
   HELPER_SOURCE_URL,
   getDesktopPlatform,
   markHelperInstalled
@@ -223,32 +282,23 @@ const platformLabel = computed(() => {
 const isMac = computed(() => platform === 'macos')
 
 
-/**
- * 最新助手发布信息。
- *
- * 只读取：
- * - GitHub Release 发布时间
- * - Windows 下载地址
- * - macOS 下载地址
- *
- * 不读取、不展示本地助手版本。
- */
 const releaseInfo = ref(null)
+const releaseLoading = ref(false)
+const releaseLoadFailed = ref(false)
+
+const releasePageUrl =
+  'https://github.com/chendada00/bing-wallpaper/releases/latest'
 
 const releasePublishedAt = computed(() => {
   return releaseInfo.value?.publishedAt || ''
 })
 
 const formattedReleaseTime = computed(() => {
-  if (!releasePublishedAt.value) {
-    return ''
-  }
+  if (!releasePublishedAt.value) return ''
 
   const date = new Date(releasePublishedAt.value)
 
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
+  if (Number.isNaN(date.getTime())) return ''
 
   return new Intl.DateTimeFormat('zh-CN', {
     year: 'numeric',
@@ -261,42 +311,28 @@ const formattedReleaseTime = computed(() => {
 })
 
 const downloadUrl = computed(() => {
-  const releaseDownload = releaseInfo.value?.downloads?.[platform]
+  const url = releaseInfo.value?.downloads?.[platform]
 
-  // 优先使用 GitHub Release 的正式下载地址
   if (
-    typeof releaseDownload === 'string' &&
-    releaseDownload.startsWith('https://github.com/')
+    typeof url !== 'string' ||
+    !url.startsWith('https://github.com/chendada00/bing-wallpaper/releases/download/')
   ) {
-    return releaseDownload
+    return ''
   }
 
-  // 发布信息读取失败时，使用原有网站下载地址
-  if (platform === 'windows') {
-    return HELPER_DOWNLOAD.windows
-  }
-
-  if (platform === 'macos') {
-    return HELPER_DOWNLOAD.macos
-  }
-
-  return ''
+  return url
 })
 
-/**
- * 从网站静态 JSON 读取最新 Release 信息。
- */
 let releaseFetchController = null
 
 async function loadReleaseInfo() {
-  if (typeof fetch !== 'function') {
-    return
-  }
-
-  // 防止弹窗反复打开时产生多个请求
   releaseFetchController?.abort()
 
   releaseFetchController = new AbortController()
+
+  releaseLoading.value = true
+  releaseLoadFailed.value = false
+  releaseInfo.value = null
 
   try {
     const response = await fetch(
@@ -308,22 +344,50 @@ async function loadReleaseInfo() {
     )
 
     if (!response.ok) {
-      return
+      throw new Error(`HTTP ${response.status}`)
     }
 
     const data = await response.json()
 
-    if (!data || typeof data !== 'object') {
-      return
+    if (
+      !data ||
+      typeof data.version !== 'string' ||
+      !/^\d+\.\d+\.\d+$/.test(data.version) ||
+      !data.publishedAt ||
+      !data.downloads ||
+      !data.downloads[platform]
+    ) {
+      throw new Error('发布信息不完整')
+    }
+
+    const publishedDate = new Date(data.publishedAt)
+
+    if (Number.isNaN(publishedDate.getTime())) {
+      throw new Error('发布时间无效')
+    }
+
+    const download = data.downloads[platform]
+
+    if (
+      typeof download !== 'string' ||
+      !download.startsWith(
+        'https://github.com/chendada00/bing-wallpaper/releases/download/'
+      )
+    ) {
+      throw new Error('下载地址无效')
     }
 
     releaseInfo.value = data
   } catch (error) {
     if (error.name !== 'AbortError') {
+      releaseLoadFailed.value = true
       console.warn('读取助手发布信息失败：', error)
     }
+  } finally {
+    releaseLoading.value = false
   }
 }
+
 
 
 const ctaTitle = computed(() => {
@@ -974,4 +1038,132 @@ onBeforeUnmount(() => {
   color: rgba(255, 255, 255, 0.68);
   font-variant-numeric: tabular-nums;
 }
+
+
+/* =========================================================
+ * 最新发布版本信息
+ * ========================================================= */
+
+.guide-release-meta {
+  margin: -7px 0 16px;
+  padding: 13px 15px;
+
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(96, 165, 250, 0.09),
+      rgba(139, 126, 255, 0.06)
+    );
+}
+
+.guide-release-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.guide-release-version {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.guide-release-label {
+  color: rgba(147, 197, 253, 0.72);
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.guide-release-version strong {
+  color: #dbeafe;
+
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-release-official {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 5px 9px;
+
+  border: 1px solid rgba(74, 222, 128, 0.2);
+  border-radius: 999px;
+
+  background: rgba(34, 197, 94, 0.08);
+
+  color: #86efac;
+
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.guide-release-dot {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+
+.guide-release-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  margin-top: 11px;
+  padding-top: 10px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+  color: rgba(255, 255, 255, 0.48);
+
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.guide-release-date > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.guide-release-date time {
+  color: rgba(255, 255, 255, 0.76);
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-release-loading,
+.guide-release-error {
+  margin: -7px 0 16px;
+
+  font-size: 11px;
+  line-height: 1.7;
+
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.guide-release-error a {
+  color: #93c5fd;
+  text-decoration: none;
+}
+
+.guide-release-error a:hover {
+  text-decoration: underline;
+}
+
 </style>
