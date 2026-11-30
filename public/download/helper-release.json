@@ -3,7 +3,7 @@
   "tag": "v1.1.1",
   "publishedAt": "2026-11-30T07:45:43Z",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.1.1.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.1.1.zip"
+    "windows": "https://github.com/chendada00/bing-wallpaper/releases/download/v1.1.1/BingWallpaperHelper-Setup-v1.1.1.exe",
+    "macos": "https://github.com/chendada00/bing-wallpaper/releases/download/v1.1.1/BingWallpaperHelper-mac-v1.1.1.zip"
   }
 }
