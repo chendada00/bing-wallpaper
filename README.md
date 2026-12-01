@@ -12,7 +12,7 @@
 🗂️ **壁纸数据：** [bing-data.伴随.cn](https://bing-data.伴随.cn)  
 🖥️ **UHD 高清图片：** [bing-uhd.伴随.cn](https://bing-uhd.伴随.cn)
 
-<img src="./docs/cover4.png" width="80%" style="border-radius: 10px"/>
+<img src="https://random.xn--xpqp35o.cn/random?dir=bing" width="80%" style="border-radius: 10px"/>
 
 </div>
 
