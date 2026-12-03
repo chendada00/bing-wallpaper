@@ -131,7 +131,7 @@
 
               <!-- 装过但本页还没确认过的用户，给一个直接设置的入口 -->
               <button
-                v-if="showApply"
+                v-if="showApply && platform !== 'android'"
                 type="button"
                 class="guide-secondary"
                 @click="apply"
@@ -315,7 +315,11 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'apply'])
 
-const platform = getDesktopPlatform()
+import { isAndroidBrowser } from '../utils/platform'
+
+const platform = isAndroidBrowser()
+  ? 'android'
+  : getDesktopPlatform()
 
 const sourceUrl = HELPER_SOURCE_URL
 
@@ -368,9 +372,14 @@ const downloadUrl = computed(() => {
   if (platform === 'windows') {
     expectedUrl =
       `/download/BingWallpaperHelper-Setup-v${version}.exe`
+
   } else if (platform === 'macos') {
     expectedUrl =
       `/download/BingWallpaperHelper-mac-v${version}.zip`
+
+  } else if (platform === 'android') {
+    expectedUrl =
+      `/download/BingWallpaper-Android-v${version}.apk`
   }
 
   const actualUrl = releaseInfo.value.downloads?.[platform]
@@ -429,10 +438,14 @@ async function loadReleaseInfo() {
     const expectedMacos =
       `/download/BingWallpaperHelper-mac-v${data.version}.zip`
 
+    const expectedAndroid =
+      `/download/BingWallpaper-Android-v${data.version}.apk`
+
     if (
       data.tag !== `v${data.version}` ||
       data.downloads.windows !== expectedWindows ||
-      data.downloads.macos !== expectedMacos
+      data.downloads.macos !== expectedMacos ||
+      data.downloads.android !== expectedAndroid
     ) {
       throw new Error('发布信息与下载地址不匹配')
     }
@@ -450,36 +463,33 @@ async function loadReleaseInfo() {
 
 
 
-const ctaTitle = computed(() => {
-  return isMac.value ? '下载 macOS 版助手' : '下载 Windows 版助手'
-})
-
 const ctaMeta = computed(() => {
-  if (isMac.value) {
-    return 'zip · 解压后双击 install-macos.command'
+  if (platform === 'android') {
+    return 'APK · 下载后安装，打开 App 即可设置手机壁纸'
   }
 
-  return '2.6 MB · 双击安装，不需要管理员权限'
+  if (isMac.value) {
+    return 'ZIP · 解压后运行 install-macos.command'
+  }
+
+  return 'EXE · 双击安装，不需要管理员权限'
 })
 
 const unsupportedText = computed(() => {
   return '当前系统暂未提供安装包。暂时只能自行下载设置壁纸。'
 })
 
-const headline = computed(() => {
-  if (props.mode === 'troubleshoot') {
-    return '壁纸没有切换成功'
-  }
-
-  return '设置壁纸需要一个小助手'
-})
 
 const subtitle = computed(() => {
+  if (platform === 'android') {
+    return 'Android 浏览器无法直接修改手机系统壁纸。安装 Bing Wallpaper App 后，就可以一键将喜欢的 Bing 壁纸设置为手机桌面壁纸。'
+  }
+
   if (props.mode === 'troubleshoot') {
     return '助手可能没有运行，或者被系统拦下了。按下面的顺序查一下。'
   }
 
-  return '网页不能直接改系统壁纸，得靠本机一个 2.6 MB 的小程序代劳。装过一次，以后点一下就能换。'
+  return '网页不能直接改系统壁纸，需要安装本机助手。装过一次，以后点一下就能换。'
 })
 
 const steps = computed(() => {
@@ -496,6 +506,22 @@ const steps = computed(() => {
       { icon: '📥', text: '双击安装包，装到当前用户目录，不需要管理员权限。' },
       { icon: '🔄', text: '回来点「设为壁纸」，浏览器问「是否打开」时选「始终允许」。' },
       { icon: '⚠️', text: '弹的是「去 Microsoft Store 找应用」而不是确认框，说明没装好，重装一遍。' }
+    ]
+  }
+  if (platform === 'android') {
+    return [
+      {
+        icon: '📥',
+        text: '点击上方按钮下载 Android APK 安装包。'
+      },
+      {
+        icon: '📦',
+        text: '下载完成后，打开 APK 文件开始安装。'
+      },
+      {
+        icon: '🔐',
+        text: '如果系统提示，请允许当前浏览器或文件管理器安装未知应用。'
+      }
     ]
   }
 
@@ -558,7 +584,9 @@ function download() {
    * 这样装完回来第一次点「设为壁纸」就能直接生效，
    * 不会再被引导问一遍（正是之前每几分钟弹一次的那个毛病）。
    */
-  markHelperInstalled()
+  if (platform === 'windows' || platform === 'macos') {
+    markHelperInstalled()
+  }
 }
 
 function handleKeydown(event) {

@@ -64,3 +64,48 @@ coverage/
 # Local configuration
 # ================================
 *.local
+
+
+
+# ================================
+# Android / Gradle
+# ================================
+
+# Gradle 缓存和构建产物
+android/.gradle/
+android/**/build/
+android/**/.gradle/
+
+# 本机 Android SDK 配置
+android/local.properties
+
+# Android Studio 本地配置
+android/.idea/
+android/**/.idea/
+android/*.iml
+android/**/captures/
+android/**/.externalNativeBuild/
+android/**/.cxx/
+
+# 编译生成文件
+android/**/*.apk
+android/**/*.aab
+android/**/*.ap_
+android/**/*.dex
+android/**/*.class
+
+# Android 签名文件（绝对不能提交）
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
+key.properties
+release-signing.properties
+
+# ================================
+# Capacitor
+# ================================
+
+# Capacitor 本地调试产物
+.capacitor/

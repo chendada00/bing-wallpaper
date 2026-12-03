@@ -47,27 +47,41 @@ import {
   
     const macosFile =
       `BingWallpaperHelper-mac-v${version}.zip`
-  
+    const androidFile =
+      `BingWallpaper-Android-v${version}.apk`
+
+
+
     if (
-      downloads?.windows !== `/download/${windowsFile}` ||
-      downloads?.macos !== `/download/${macosFile}`
+      downloads.android &&
+      downloads.android !== `/download/${androidFile}`
     ) {
-      throw new Error('下载地址与版本号不匹配')
+      throw new Error('Android 下载地址与版本号不匹配')
+    }
+
+
+    const files = [
+      {
+        name: windowsFile,
+        signature: 'MZ'
+      },
+      {
+        name: macosFile,
+        signature: 'PK'
+      }
+    ]
+    
+    if (downloads.android) {
+      files.push({
+        name: androidFile,
+        signature: 'PK'
+      })
     }
   
     return {
       version,
       tag,
-      files: [
-        {
-          name: windowsFile,
-          signature: 'MZ'
-        },
-        {
-          name: macosFile,
-          signature: 'PK'
-        }
-      ]
+      files: files
     }
   }
   
@@ -140,6 +154,12 @@ import {
   }
   
   async function main() {
+
+    if (process.env.CAPACITOR_BUILD === '1') {
+      console.log('Android App 构建：跳过桌面助手下载')
+      process.exit(0)
+    }
+
     console.log('========== 准备壁纸助手安装包 ==========')
   
     await mkdir(DOWNLOAD_DIR, { recursive: true })
@@ -193,9 +213,9 @@ import {
   
       // 清理旧版本和此前使用的无版本号文件名。
       const existingFiles = await readdir(DOWNLOAD_DIR)
-  
+
       const stalePattern =
-        /^BingWallpaperHelper-(?:Setup|mac)(?:-v\d+\.\d+\.\d+)?\.(?:exe|zip)$/i
+        /^(?:BingWallpaperHelper-(?:Setup|mac)|BingWallpaper-Android)(?:-v\d+\.\d+\.\d+)?\.(?:exe|zip|apk)$/i
   
       for (const filename of existingFiles) {
         if (stalePattern.test(filename)) {

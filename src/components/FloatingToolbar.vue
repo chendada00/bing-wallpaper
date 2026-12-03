@@ -7,6 +7,8 @@ import {
   ref
 } from 'vue'
 
+
+
 const props = defineProps({
   downloading: {
     type: Boolean,
@@ -58,6 +60,10 @@ const props = defineProps({
   wallpaperNeedsHelper: {
     type: Boolean,
     default: false
+  },
+  wallpaperLabel: {
+    type: String,
+    default: '设为桌面壁纸'
   }
 })
 
@@ -528,7 +534,7 @@ onBeforeUnmount(() => {
                     ? '正在设置…'
                     : props.wallpaperApplied
                       ? '已设为壁纸'
-                      : '设为桌面壁纸'
+                      : props.wallpaperLabel
                 }}
               </span>
             </button>

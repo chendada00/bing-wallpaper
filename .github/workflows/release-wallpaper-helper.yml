@@ -116,12 +116,90 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-android:
+    name: Build Android APK
+    needs: validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-36" \
+                    "platform-tools"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web assets
+        env:
+          CAPACITOR_BUILD: "1"
+        run: npm run build
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build signed APK
+        working-directory: android
+        env:
+          APP_VERSION: ${{ needs.validate.outputs.version }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+
+          echo "$ANDROID_KEYSTORE_BASE64" \
+            | base64 --decode \
+            > "$RUNNER_TEMP/bing-wallpaper-release.jks"
+
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bing-wallpaper-release.jks"
+
+          ./gradlew assembleRelease
+
+          mkdir -p ../release-assets
+
+          cp app/build/outputs/apk/release/app-release.apk \
+            "../release-assets/BingWallpaper-Android-v${APP_VERSION}.apk"
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpaper-android
+          path: release-assets/BingWallpaper-Android-v${{ needs.validate.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 1
+
   release:
     name: Create GitHub Release
     needs:
       - validate
       - build-windows
       - build-macos
+      - build-android
     runs-on: ubuntu-latest
 
     steps:
@@ -143,6 +221,12 @@ jobs:
           name: wallpaper-helper-macos
           path: release-assets/macos
 
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wallpaper-android
+          path: release-assets/android
+
       - name: Check existing release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -163,6 +247,7 @@ jobs:
           files: |
             release-assets/windows/BingWallpaperHelper-Setup-v${{ needs.validate.outputs.version }}.exe
             release-assets/macos/BingWallpaperHelper-mac-v${{ needs.validate.outputs.version }}.zip
+            release-assets/android/BingWallpaper-Android-v${{ needs.validate.outputs.version }}.apk
           make_latest: true
           fail_on_unmatched_files: true
         env:

@@ -545,7 +545,19 @@ const downloadTotal = ref(0)
  * 交给本机安装的壁纸助手。桌面端才显示该按钮。
  * =========================================================
  */
-const wallpaperSupported = canSetDesktopWallpaper()
+import {
+  isAndroidApp,
+  setAndroidWallpaper
+} from '../utils/androidWallpaper'
+
+import {
+  isAndroidBrowser
+} from '../utils/platform'
+
+const wallpaperSupported =
+  canSetDesktopWallpaper() ||
+  isAndroidApp() ||
+  isAndroidBrowser()
 
 const wallpaperApplied = ref(false)
 
@@ -567,25 +579,43 @@ async function applyDesktopWallpaper() {
     return
   }
 
-  wallpaperChecking.value = true
-
-  let result = 'error'
-
-  try {
-    result = await applyWallpaperWithDetection(props.item)
-  } finally {
-    wallpaperChecking.value = false
-  }
-
-  // 装过（本页确认过或这台浏览器装过）直接调起，一次点击生效
-  if (result === 'applied') {
-    wallpaperNeedsHelper.value = false
-    markWallpaperApplied()
+  // Android 浏览器：引导下载 APK
+  if (isAndroidBrowser()) {
+    openWallpaperGuide()
     return
   }
 
-  // 只有「这台浏览器从没装过」才给引导（不会再弹商店窗口）
-  handleWallpaperFailure()
+  wallpaperChecking.value = true
+
+  try {
+    // Android App：直接调用原生壁纸接口
+    if (isAndroidApp()) {
+      await setAndroidWallpaper(props.item)
+
+      markWallpaperApplied()
+      return
+    }
+
+    // Windows / macOS：沿用原有逻辑
+    const result = await applyWallpaperWithDetection(
+      props.item
+    )
+
+    if (result === 'applied') {
+      wallpaperNeedsHelper.value = false
+      markWallpaperApplied()
+      return
+    }
+
+    handleWallpaperFailure()
+
+  } catch (error) {
+    console.error('设置壁纸失败：', error)
+    // 这里应更新页面内的错误提示状态
+
+  } finally {
+    wallpaperChecking.value = false
+  }
 }
 
 function handleWallpaperFailure() {
