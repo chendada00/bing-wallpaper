@@ -321,12 +321,43 @@ const platform = isAndroidBrowser()
   ? 'android'
   : getDesktopPlatform()
 
-const sourceUrl = HELPER_SOURCE_URL
+const sourceUrl = platform === 'android'
+  ? 'https://github.com/chendada00/bing-wallpaper/tree/main/android'
+  : HELPER_SOURCE_URL
 
 const platformLabel = computed(() => {
   if (platform === 'windows') return 'Windows'
   if (platform === 'macos') return 'macOS（未测试，有问题GitHub反馈）'
+  if (platform === 'android') return 'Android'
   return '桌面端'
+})
+
+const headline = computed(() => {
+  if (platform === 'android') {
+    return '下载 Android 版 App'
+  }
+
+  if (props.mode === 'troubleshoot') {
+    return '壁纸助手故障排查'
+  }
+
+  return '安装 Bing 壁纸助手'
+})
+
+const ctaTitle = computed(() => {
+  if (platform === 'android') {
+    return '下载 Android APK'
+  }
+
+  if (platform === 'macos') {
+    return '下载 macOS 版本'
+  }
+
+  if (platform === 'windows') {
+    return '下载 Windows 安装包'
+  }
+
+  return '下载壁纸助手'
 })
 
 const isMac = computed(() => platform === 'macos')
@@ -441,13 +472,17 @@ async function loadReleaseInfo() {
     const expectedAndroid =
       `/download/BingWallpaper-Android-v${data.version}.apk`
 
+    const expectedUrls = {
+      windows: expectedWindows,
+      macos: expectedMacos,
+      android: expectedAndroid
+    }
+
     if (
       data.tag !== `v${data.version}` ||
-      data.downloads.windows !== expectedWindows ||
-      data.downloads.macos !== expectedMacos ||
-      data.downloads.android !== expectedAndroid
+      data.downloads[platform] !== expectedUrls[platform]
     ) {
-      throw new Error('发布信息与下载地址不匹配')
+      throw new Error('当前平台发布信息与下载地址不匹配')
     }
 
     releaseInfo.value = data

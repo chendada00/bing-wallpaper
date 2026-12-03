@@ -11,6 +11,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import android.graphics.BitmapFactory
 
 @CapacitorPlugin(name = "NativeWallpaper")
 class NativeWallpaperPlugin : Plugin() {
@@ -19,6 +20,7 @@ class NativeWallpaperPlugin : Plugin() {
 
     @PluginMethod
     fun setWallpaper(call: PluginCall) {
+        var downloadedFile: File? = null
         val array = call.getArray("sources")
         val target = call.getString("target", "home")
 
@@ -44,6 +46,7 @@ class NativeWallpaperPlugin : Plugin() {
                 for (source in sources) {
                     try {
                         val file = downloadImage(source)
+                        downloadedFile = file
                         applyWallpaper(file, target)
                         success = true
                         break
@@ -89,6 +92,17 @@ class NativeWallpaperPlugin : Plugin() {
             require(connection.responseCode == 200) {
                 "图片下载失败：HTTP ${connection.responseCode}"
             }
+            val contentType = connection.contentType
+                ?.substringBefore(";")
+                ?.trim()
+                ?.lowercase()
+
+            require(
+                contentType == null ||
+                contentType.startsWith("image/")
+            ) {
+                "服务器返回的内容不是图片"
+            }
 
             require(connection.url.protocol == "https") {
                 "图片重定向到了非 HTTPS 地址"
@@ -121,6 +135,18 @@ class NativeWallpaperPlugin : Plugin() {
 
             require(file.length() > 0) {
                 "图片文件为空"
+            }
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+
+            BitmapFactory.decodeFile(file.absolutePath, options)
+
+            require(
+                options.outWidth > 0 &&
+                options.outHeight > 0
+            ) {
+                "下载的文件不是有效图片"
             }
 
             return file

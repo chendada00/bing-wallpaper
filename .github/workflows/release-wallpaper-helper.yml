@@ -142,7 +142,7 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-36" \
+          sdkmanager "platforms;android-37" \
                     "platform-tools"
 
       - name: Install dependencies
@@ -267,10 +267,12 @@ jobs:
 
           WINDOWS_FILE="BingWallpaperHelper-Setup-v${VERSION}.exe"
           MACOS_FILE="BingWallpaperHelper-mac-v${VERSION}.zip"
+          ANDROID_FILE="BingWallpaper-Android-v${VERSION}.apk"
 
           # 这里不再指向 GitHub 下载地址，而是本站的相对路径
           WINDOWS_URL="/download/${WINDOWS_FILE}"
           MACOS_URL="/download/${MACOS_FILE}"
+          ANDROID_URL="/download/${ANDROID_FILE}"
 
           mkdir -p public/download
 
@@ -284,13 +286,15 @@ jobs:
             --arg publishedAt "$PUBLISHED_AT" \
             --arg windows "$WINDOWS_URL" \
             --arg macos "$MACOS_URL" \
+            --arg android "$ANDROID_URL" \
             '{
               version: $version,
               tag: $tag,
               publishedAt: $publishedAt,
               downloads: {
                 windows: $windows,
-                macos: $macos
+                macos: $macos,
+                android: $android
               }
             }' > public/download/helper-release.json
 

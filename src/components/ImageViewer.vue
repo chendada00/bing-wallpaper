@@ -40,6 +40,7 @@
           :wallpaper-applied="wallpaperApplied"
           :wallpaper-busy="wallpaperChecking"
           :wallpaper-needs-helper="wallpaperNeedsHelper"
+          :wallpaper-label="wallpaperLabel"
           @help-wallpaper="openWallpaperGuide"
         >
           <AiStoryPanel
@@ -558,6 +559,18 @@ const wallpaperSupported =
   canSetDesktopWallpaper() ||
   isAndroidApp() ||
   isAndroidBrowser()
+
+const wallpaperLabel = computed(() => {
+  if (isAndroidApp()) {
+    return '设为手机壁纸'
+  }
+
+  if (isAndroidBrowser()) {
+    return '下载 Android App'
+  }
+
+  return '设为桌面壁纸'
+})
 
 const wallpaperApplied = ref(false)
 
