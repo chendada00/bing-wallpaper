@@ -123,11 +123,37 @@
                     v-if="imageLoading"
                     class="viewer-loading"
                   >
+                    <!-- 原有转圈动画 -->
                     <span class="viewer-spinner" />
 
+                    <!-- 加载文字及百分比 -->
                     <span class="viewer-loading-text">
                       正在加载高清壁纸...
+
+                      <strong v-if="imageProgressAvailable">
+                        {{ imageProgress }}%
+                      </strong>
                     </span>
+
+                    <!-- 进度条 -->
+                    <div
+                      class="viewer-progress-track"
+                      :class="{
+                        indeterminate: !imageProgressAvailable
+                      }"
+                    >
+                      <div
+                        v-if="imageProgressAvailable"
+                        class="viewer-progress-bar"
+                        :style="{
+                          width: `${imageProgress}%`
+                        }"
+                      />
+                      <div
+                        v-else
+                        class="viewer-progress-indeterminate"
+                      />
+                    </div>
                   </div>
 
                   <!-- 高清图加载失败 -->
@@ -464,6 +490,26 @@ let triedMirror = false
  * 高清图是否正在加载
  */
 const imageLoading = ref(false)
+
+/*
+ * 高清图片实际加载进度
+ */
+const imageProgress = ref(0)
+
+/*
+ * 是否能够获取真实加载百分比
+ */
+const imageProgressAvailable = ref(false)
+
+/*
+ * XMLHttpRequest 图片加载请求
+ */
+let preloadRequest = null
+
+/*
+ * 当前高清图片是否使用 Blob URL
+ */
+let activeHighResObjectUrl = ''
 
 /*
  * 高清图是否加载失败
@@ -992,32 +1038,374 @@ const colorBackgroundStyle = computed(() => {
   }
 })
 
+
 /*
  * =========================================================
- * 初始化当前图片
- *
- * 加载流程：
- *
- * Base64
- *   ↓
- * 高清图后台预加载
- *   ↓
- * 高清图完整加载
- *   ↓
- * 显示高清图
+ * 高清图片加载辅助函数
  * =========================================================
  */
-function loadCurrentImage() {
-  loadToken += 1
 
-  const currentToken =
-    loadToken
+/*
+ * 取消之前的图片加载请求
+ */
+function cancelImageLoading() {
+  if (preloadRequest) {
+    preloadRequest.onload = null
+    preloadRequest.onerror = null
+    preloadRequest.onprogress = null
+    preloadRequest.onabort = null
+
+    preloadRequest.abort()
+    preloadRequest = null
+  }
 
   if (preloadImage) {
     preloadImage.onload = null
     preloadImage.onerror = null
     preloadImage = null
   }
+}
+
+/*
+ * 释放之前创建的 Blob URL
+ */
+function revokeActiveHighResObjectUrl() {
+  if (activeHighResObjectUrl) {
+    URL.revokeObjectURL(activeHighResObjectUrl)
+    activeHighResObjectUrl = ''
+  }
+}
+
+/*
+ * 图片加载成功
+ */
+function finishImageLoading(
+  url,
+  currentToken,
+  imageDate,
+  objectUrl = ''
+) {
+  if (
+    currentToken !== loadToken ||
+    props.item?.date !== imageDate
+  ) {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl)
+    }
+
+    return
+  }
+
+  activeHighResUrl.value = url
+
+  activeHighResObjectUrl = objectUrl
+
+  highResLoaded.value = true
+
+  imageLoading.value = false
+
+  imageError.value = false
+
+  imageProgress.value = 100
+
+  preloadImage = null
+  preloadRequest = null
+}
+
+/*
+ * 图片加载失败及备用图片处理
+ */
+function handleImageLoadError(
+  url,
+  isMirror,
+  currentToken,
+  imageDate
+) {
+  if (
+    currentToken !== loadToken ||
+    props.item?.date !== imageDate
+  ) {
+    return
+  }
+
+  /*
+   * 官方高清图失败：
+   * 尝试备用图片一次
+   */
+  if (
+    !isMirror &&
+    props.item?.image &&
+    props.item.image !== url &&
+    !triedMirror
+  ) {
+    triedMirror = true
+
+    loadUrl(
+      props.item.image,
+      true
+    )
+
+    return
+  }
+
+  highResLoaded.value = false
+
+  imageLoading.value = false
+
+  imageError.value = true
+
+  activeHighResUrl.value = ''
+
+  imageProgress.value = 0
+
+  imageProgressAvailable.value = false
+
+  preloadImage = null
+  preloadRequest = null
+}
+
+/*
+ * =========================================================
+ * XMLHttpRequest 真实进度加载
+ * =========================================================
+ */
+
+function loadUrl(
+  url,
+  isMirror = false
+) {
+  if (!url) {
+    imageLoading.value = false
+    imageError.value = true
+    return
+  }
+
+  const currentToken = loadToken
+
+  const imageDate = props.item?.date
+
+  /*
+   * 先尝试使用 XMLHttpRequest 获取实际下载进度
+   */
+  const xhr = new XMLHttpRequest()
+
+  preloadRequest = xhr
+
+  xhr.open('GET', url, true)
+
+  xhr.responseType = 'blob'
+
+  /*
+   * 监听真实下载进度
+   */
+  xhr.onprogress = event => {
+    if (
+      currentToken !== loadToken ||
+      props.item?.date !== imageDate
+    ) {
+      return
+    }
+
+    if (
+      event.lengthComputable &&
+      event.total > 0
+    ) {
+      imageProgressAvailable.value = true
+
+      /*
+       * 最多显示 99%，
+       * 等图片真正解码完成后才显示 100%。
+       */
+      imageProgress.value = Math.min(
+        99,
+        Math.floor(
+          event.loaded / event.total * 100
+        )
+      )
+    } else {
+      imageProgressAvailable.value = false
+    }
+  }
+
+  /*
+   * 网络请求完成
+   */
+  xhr.onload = () => {
+    if (
+      currentToken !== loadToken ||
+      props.item?.date !== imageDate
+    ) {
+      return
+    }
+
+    if (
+      xhr.status >= 200 &&
+      xhr.status < 300 &&
+      xhr.response instanceof Blob &&
+      xhr.response.size > 0
+    ) {
+      const objectUrl = URL.createObjectURL(
+        xhr.response
+      )
+
+      /*
+       * 使用 Image 预加载 Blob，
+       * 确认图片解码完成后再展示。
+       */
+      const image = new Image()
+
+      preloadImage = image
+
+      image.onload = () => {
+        finishImageLoading(
+          objectUrl,
+          currentToken,
+          imageDate,
+          objectUrl
+        )
+      }
+
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+
+        if (preloadImage === image) {
+          preloadImage = null
+        }
+
+        /*
+         * Blob 解码失败时，
+         * 回退到浏览器原生图片加载。
+         */
+        loadWithNativeImage(
+          url,
+          isMirror,
+          currentToken,
+          imageDate
+        )
+      }
+
+      image.src = objectUrl
+
+      return
+    }
+
+    /*
+     * HTTP 状态异常时使用原生 Image 兜底
+     */
+    loadWithNativeImage(
+      url,
+      isMirror,
+      currentToken,
+      imageDate
+    )
+  }
+
+  /*
+   * 跨域、网络错误等情况下，
+   * 回退到原有 Image 加载机制。
+   */
+  xhr.onerror = () => {
+    if (
+      currentToken !== loadToken ||
+      props.item?.date !== imageDate
+    ) {
+      return
+    }
+
+    loadWithNativeImage(
+      url,
+      isMirror,
+      currentToken,
+      imageDate
+    )
+  }
+
+  xhr.onabort = () => {}
+
+  xhr.send()
+}
+
+/*
+ * =========================================================
+ * 原生 Image 兼容加载
+ * =========================================================
+ *
+ * 部分图片服务器不允许跨域 XMLHttpRequest。
+ * 这时仍然可以像原来一样使用 img 加载图片，
+ * 只是无法获得真实百分比。
+ */
+
+function loadWithNativeImage(
+  url,
+  isMirror,
+  currentToken,
+  imageDate
+) {
+  if (
+    currentToken !== loadToken ||
+    props.item?.date !== imageDate
+  ) {
+    return
+  }
+
+  preloadRequest = null
+
+  imageProgressAvailable.value = false
+
+  imageProgress.value = 0
+
+  const image = new Image()
+
+  preloadImage = image
+
+  image.onload = () => {
+    finishImageLoading(
+      url,
+      currentToken,
+      imageDate
+    )
+  }
+
+  image.onerror = () => {
+    handleImageLoadError(
+      url,
+      isMirror,
+      currentToken,
+      imageDate
+    )
+  }
+
+  image.src = url
+}
+
+/*
+ * =========================================================
+ * 初始化当前图片
+ *
+ * Base64
+ *   ↓
+ * XMLHttpRequest 读取真实进度
+ *   ↓
+ * Image 解码
+ *   ↓
+ * 显示高清图片
+ * =========================================================
+ */
+
+function loadCurrentImage() {
+  loadToken += 1
+
+  const currentToken = loadToken
+
+  /*
+   * 取消上一次请求
+   */
+  cancelImageLoading()
+
+  /*
+   * 释放旧 Blob URL
+   */
+  revokeActiveHighResObjectUrl()
 
   copiedColor.value = ''
 
@@ -1029,6 +1417,10 @@ function loadCurrentImage() {
 
   activeHighResUrl.value = ''
 
+  imageProgress.value = 0
+
+  imageProgressAvailable.value = false
+
   triedMirror = false
 
   if (!highResImageUrl.value) {
@@ -1037,102 +1429,11 @@ function loadCurrentImage() {
 
   imageLoading.value = true
 
-  const imageDate =
-    props.item?.date
-
-  function loadUrl(
-    url,
-    isMirror = false
-  ) {
-    if (!url) {
-      imageLoading.value = false
-      imageError.value = true
-      return
-    }
-
-    const image =
-      new Image()
-
-    preloadImage = image
-
-    image.onload = () => {
-      if (
-        currentToken !== loadToken ||
-        props.item?.date !== imageDate
-      ) {
-        return
-      }
-
-      activeHighResUrl.value =
-        url
-
-      highResLoaded.value =
-        true
-
-      imageLoading.value =
-        false
-
-      imageError.value =
-        false
-
-      preloadImage = null
-    }
-
-    image.onerror = () => {
-      if (
-        currentToken !== loadToken ||
-        props.item?.date !== imageDate
-      ) {
-        return
-      }
-
-      /*
-       * 官方 UHD 失败：
-       *
-       * sourceImage
-       *      ↓
-       * image
-       *
-       * 只允许 fallback 一次。
-       */
-      if (
-        !isMirror &&
-        props.item?.image &&
-        props.item.image !== url &&
-        !triedMirror
-      ) {
-        triedMirror = true
-
-        loadUrl(
-          props.item.image,
-          true
-        )
-
-        return
-      }
-
-      highResLoaded.value =
-        false
-
-      imageLoading.value =
-        false
-
-      imageError.value =
-        true
-
-      activeHighResUrl.value =
-        ''
-
-      preloadImage = null
-    }
-
-    image.src = url
-  }
-
   loadUrl(
     highResImageUrl.value
   )
 }
+
 /*
  * =========================================================
  * 关闭
@@ -1665,11 +1966,9 @@ onBeforeUnmount(() => {
 
   loadToken += 1
 
-  if (preloadImage) {
-    preloadImage.onload = null
-    preloadImage.onerror = null
-    preloadImage = null
-  }
+  cancelImageLoading()
+
+  revokeActiveHighResObjectUrl()
 
   if (shareFeedbackTimer) {
     clearTimeout(shareFeedbackTimer)
@@ -2436,7 +2735,108 @@ onBeforeUnmount(() => {
     0 1px 5px
     rgba(0, 0, 0, 0.4);
 }
+/* =========================================================
+ * 高清图片加载进度
+ * ========================================================= */
 
+.viewer-loading-text {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 6px;
+}
+
+.viewer-loading-text strong {
+  color: rgba(255, 255, 255, 0.95);
+
+  font-size: 12px;
+
+  font-weight: 600;
+
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* =========================================================
+ * 进度条轨道
+ * ========================================================= */
+
+.viewer-progress-track {
+  position: relative;
+
+  width: min(220px, 65vw);
+
+  height: 4px;
+
+  margin-top: 14px;
+
+  overflow: hidden;
+
+  border-radius: 99px;
+
+  background: rgba(255, 255, 255, 0.18);
+}
+
+
+/* =========================================================
+ * 真实加载进度
+ * ========================================================= */
+
+.viewer-progress-bar {
+  position: absolute;
+
+  top: 0;
+
+  left: 0;
+
+  height: 100%;
+
+  border-radius: inherit;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.35);
+
+  transition: width 0.15s ease;
+}
+
+
+/* =========================================================
+ * 无法获取真实进度时的动画
+ * ========================================================= */
+
+.viewer-progress-indeterminate {
+  position: absolute;
+
+  top: 0;
+
+  left: 0;
+
+  width: 35%;
+
+  height: 100%;
+
+  border-radius: inherit;
+
+  background: #ffffff;
+
+  animation:
+    viewer-progress-move 1.2s ease-in-out infinite;
+}
+
+@keyframes viewer-progress-move {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(310%);
+  }
+}
 
 /* =========================================================
  * 高清图错误
