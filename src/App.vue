@@ -394,9 +394,14 @@
 
       </div>
     </Transition>
-        <LoadingState
-          v-if="initialLoading || loading || monthDataLoading"
-        />
+      <LoadingState
+        v-if="
+          initialLoading ||
+          loading ||
+          monthDataLoading ||
+          heroCandidatesLoading
+        "
+      />
 
 
 
@@ -535,6 +540,7 @@ const {
   noMore,
   loadInitial,
   loadNextMonth,
+  preloadPreviousMonthForHero,
   loadDates,
   retry,
   dataBaseUrl
@@ -1032,6 +1038,19 @@ const currentItem=ref(null)
 
 const heroItem = ref(null)
 
+/*
+ * 首页随机主图的历史候选数据
+ *
+ * 不追加到首页 items，
+ * 只用于随机主图选择。
+ */
+const heroHistoryItems = ref([])
+
+/*
+ * 首页主图候选数据预加载状态
+ */
+const heroCandidatesLoading = ref(false)
+
 // ========================================
 // Hero 主图自动切换
 // ========================================
@@ -1176,10 +1195,36 @@ const latestWallpaperDate = computed(() => {
 
 
 
+
 function pickRandomHero(resetTimer = true) {
-  const candidates = items.value.filter(item =>
-    item?.date &&
-    (item.preview || item.base64)
+
+  /*
+   * 合并：
+   * 1. 当前已经加载的壁纸
+   * 2. 预加载的历史月份壁纸
+   *
+   * 使用日期去重，避免滚动加载后出现重复候选。
+   */
+  const candidateMap = new Map()
+
+  for (const item of [
+    ...heroHistoryItems.value,
+    ...items.value
+  ]) {
+
+    if (
+      item?.date &&
+      (item.preview || item.base64)
+    ) {
+      candidateMap.set(
+        item.date,
+        item
+      )
+    }
+  }
+
+  const candidates = Array.from(
+    candidateMap.values()
   )
 
   if (!candidates.length) {
@@ -1187,7 +1232,9 @@ function pickRandomHero(resetTimer = true) {
     return
   }
 
-  // 尽量避免连续两次展示同一张图片
+  /*
+   * 尽量避免连续两次展示同一张图片。
+   */
   const alternatives = candidates.filter(
     item => item.date !== heroItem.value?.date
   )
@@ -1196,11 +1243,15 @@ function pickRandomHero(resetTimer = true) {
     ? alternatives
     : candidates
 
-  const index = Math.floor(Math.random() * pool.length)
+  const index = Math.floor(
+    Math.random() * pool.length
+  )
 
   heroItem.value = pool[index]
 
-  // 手动切换后重置倒计时
+  /*
+   * 手动切换后重置倒计时。
+   */
   if (resetTimer) {
     startHeroCountdown()
   }
@@ -2022,19 +2073,47 @@ onMounted(async () => {
   }
 })
 
+
 async function initializeHome() {
   setHomeSeo()
 
   resetHomeImageLoadState()
 
+  // 1. 加载当前月份数据。
   await loadInitial()
+
+  /*
+   * 2. 预加载上一个有数据的月份。
+   *
+   * 只缓存 JSON，不追加到首页壁纸列表。
+   * 即使预加载失败，也不影响首页正常使用。
+   */
+  heroCandidatesLoading.value = true
+
+  try {
+    heroHistoryItems.value =
+      await preloadPreviousMonthForHero()
+
+  } catch (err) {
+    console.warn(
+      '首页历史主图候选预加载失败:',
+      err
+    )
+
+    heroHistoryItems.value = []
+
+  } finally {
+    heroCandidatesLoading.value = false
+  }
 
   await nextTick()
 
-  if (!heroItem.value && items.value.length > 0) {
+  // 3. 从当前月份 + 历史月份中随机选择主图。
+  if (!heroItem.value) {
     pickRandomHero()
   }
 
+  // 4. 设置首页背景。
   if (
     items.value.length > 0 &&
     items.value[0]?.base64
@@ -2042,10 +2121,12 @@ async function initializeHome() {
     setBackground(items.value[0])
   }
 
+  // 5. 继续原来的首页图片加载队列。
   fillImageLoadQueue()
 
   updateScrollState()
 
+  // 6. 保留原来的无限滚动监听。
   if (!observer && loadMoreTrigger.value) {
     observer = new IntersectionObserver(
       handleLoadMore,

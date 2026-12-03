@@ -339,6 +339,58 @@ export function useBingData() {
     }
   }
 
+
+
+  /*
+  * =========================================================
+  * 为首页随机主图预加载历史月份
+  *
+  * 只请求并缓存 JSON：
+  * 1. 不追加到 items
+  * 2. 不移动 cursor
+  * 3. 不影响原来的无限滚动
+  * 4. 优先寻找上一个有数据的月份
+  * =========================================================
+  */
+
+  async function preloadPreviousMonthForHero() {
+    if (!cursor) {
+      return []
+    }
+
+    // 使用临时游标，不修改真正的历史加载游标。
+    let probe = {
+      year: cursor.year,
+      month: cursor.month
+    }
+
+    // 与原有历史加载逻辑保持一致，
+    // 最多检查三个连续月份。
+    for (
+      let checked = 0;
+      checked < MAX_EMPTY_MONTHS;
+      checked++
+    ) {
+      const result = await fetchMonth(
+        probe.year,
+        probe.month
+      )
+
+      // 找到最近的一个有数据的月份。
+      if (result.items.length > 0) {
+        return result.items
+      }
+
+      probe = previousMonth(
+        probe.year,
+        probe.month
+      )
+    }
+
+    return []
+  }
+
+
   async function retry() {
     error.value = ''
     await loadNextMonth()
@@ -352,6 +404,7 @@ export function useBingData() {
     noMore,
     loadInitial,
     loadNextMonth,
+    preloadPreviousMonthForHero,
     loadDates,
     loadAllHistory,
     retry,
