@@ -181,7 +181,7 @@ jobs:
 
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bing-wallpaper-release.jks"
 
-          ./gradlew assembleRelease --stacktrace --info
+          ./gradlew assembleRelease
 
           mkdir -p ../release-assets
 
