@@ -61,7 +61,7 @@
           </div>
 
 
-
+          <AppUpdateNotice />
           <div class="header-right">
 
 
@@ -518,6 +518,8 @@ import { setHomeSeo } from './utils/seo'
 import SiteFooter from './components/SiteFooter.vue'
 
 import BulkDownload from './components/BulkDownload.vue'
+
+import AppUpdateNotice from './components/AppUpdateNotice.vue'
 
 import {
   useBingData

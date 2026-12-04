@@ -208,19 +208,21 @@
               role="status"
               aria-live="polite"
             > 
-              <span class="operation-toast-icon">
-                <template v-if="operationToast.type === 'success'">
-                  ✓
-                </template>
 
-                <template v-else-if="operationToast.type === 'loading'">
-                  …
-                </template>
+            <span class="operation-toast-icon">
+              <template v-if="operationToast.type === 'success'">
+                ✓
+              </template>
 
-                <template v-else>
-                  !
-                </template> 
-              </span>
+              <template v-else-if="operationToast.type === 'loading'">
+                <span class="flower-loader">🌺</span>
+              </template>
+
+              <template v-else>
+                !
+              </template>
+            </span>
+
 
               <span>
                 {{ operationToast.message }}
@@ -895,6 +897,15 @@ async function applyDesktopWallpaper() {
 
       return
     }
+    if (result === 'error') {
+      showOperationToast(
+        '当前壁纸没有可用的图片地址',
+        'error',
+        4000
+      )
+
+      return
+    }
 
     handleWallpaperFailure()
 
@@ -921,14 +932,31 @@ function handleWallpaperFailure() {
 /**
  * 用户在引导里点了「已装过，直接设置壁纸」：这时才真正调起协议。
  */
+
 function applyWallpaperFromGuide() {
   guideVisible.value = false
 
-  if (applyWallpaperNow(props.item) === 'applied') {
+  const result = applyWallpaperNow(props.item)
+
+  if (result === 'applied') {
     wallpaperNeedsHelper.value = false
     markWallpaperApplied()
+
+    showOperationToast(
+      '已向桌面壁纸助手发送设置请求',
+      'success'
+    )
+
+    return
   }
+
+  showOperationToast(
+    '壁纸设置请求发送失败，请检查图片地址',
+    'error',
+    4000
+  )
 }
+
 
 /**
  * 关掉引导：只收起弹窗，不动「装过没有」的结论。
@@ -4687,5 +4715,29 @@ onBeforeUnmount(() => {
   }
 }
 
+
+.flower-loader {
+  display: inline-block;
+  font-size: 19px;
+  line-height: 1;
+  transform-origin: center;
+  animation: flower-spin 1.8s linear infinite;
+}
+
+@keyframes flower-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flower-loader {
+    animation: none;
+  }
+}
 
 </style>
