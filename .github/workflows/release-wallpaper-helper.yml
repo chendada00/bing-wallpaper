@@ -146,8 +146,7 @@ jobs:
 
       - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-37" \
-                    "platform-tools"
+          sdkmanager "platforms;android-36"
 
       - name: Install dependencies
         run: npm ci
