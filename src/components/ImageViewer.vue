@@ -207,9 +207,19 @@
               :class="operationToast.type"
               role="status"
               aria-live="polite"
-            >
+            > 
               <span class="operation-toast-icon">
-                {{ operationToast.type === 'success' ? '✓' : '!' }}
+                <template v-if="operationToast.type === 'success'">
+                  ✓
+                </template>
+
+                <template v-else-if="operationToast.type === 'loading'">
+                  …
+                </template>
+
+                <template v-else>
+                  !
+                </template> 
               </span>
 
               <span>
@@ -816,7 +826,7 @@ async function applyAndroidWallpaper(target) {
     markWallpaperApplied()
 
     showOperationToast(
-      '桌面壁纸设置成功',
+      `${targetNames[target]}壁纸设置成功`,
       'success'
     )
 
@@ -824,8 +834,9 @@ async function applyAndroidWallpaper(target) {
     console.error('Android 壁纸设置失败:', error)
 
     showOperationToast(
-      '壁纸设置失败，请重试',
-      'error'
+      error?.message || '壁纸设置失败，请重试',
+      'error',
+      4000
     )
 
   } finally {
