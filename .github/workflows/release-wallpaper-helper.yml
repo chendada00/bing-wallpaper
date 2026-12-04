@@ -159,13 +159,31 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-        
       - name: Verify Kotlin compilation
         working-directory: android
         env:
           APP_VERSION: ${{ needs.validate.outputs.version }}
         run: |
-          ./gradlew :app:compileReleaseKotlin --stacktrace --info --console=plain
+          set +e
+
+          ./gradlew :app:compileReleaseKotlin \
+            --stacktrace \
+            --info \
+            --console=plain \
+            --no-daemon \
+            2>&1 | tee "$RUNNER_TEMP/kotlin-compile.log"
+
+          GRADLE_EXIT_CODE=${PIPESTATUS[0]}
+
+          echo "Kotlin compile exit code: $GRADLE_EXIT_CODE"
+
+          echo "========== Kotlin compiler errors =========="
+
+          grep -n -B 5 -A 10 -E \
+            '(^e: | error:|Compilation error|Unresolved reference|Type mismatch|Cannot access)' \
+            "$RUNNER_TEMP/kotlin-compile.log" || true
+
+          exit "$GRADLE_EXIT_CODE"
 
       - name: Build signed APK
         working-directory: android
