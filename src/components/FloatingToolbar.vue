@@ -569,7 +569,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            class="floating-action"
+            class="floating-action immersive-action"
             @click="handleAction('immersive')"
           >
             <span class="floating-action-icon">
@@ -1022,6 +1022,17 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .tool-grid-piece {
     transition: none;
+  }
+}
+
+/* =========================================================
+ * 移动端隐藏沉浸式浏览入口
+ * 桌面端仍然保留
+ * ========================================================= */
+
+@media (max-width: 700px) {
+  .immersive-action {
+    display: none !important;
   }
 }
 

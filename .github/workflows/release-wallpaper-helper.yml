@@ -151,10 +151,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web assets
-        env:
-          CAPACITOR_BUILD: "1"
-        run: npm run build
+      - name: Build Android web assets
+        run: npm run build:android
 
       - name: Sync Capacitor
         run: npx cap sync android
