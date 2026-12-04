@@ -316,10 +316,14 @@ const props = defineProps({
 const emit = defineEmits(['close', 'apply'])
 
 import { isAndroidBrowser } from '../utils/platform'
+import { isAndroidApp } from '../utils/androidWallpaper'
 
-const platform = isAndroidBrowser()
-  ? 'android'
-  : getDesktopPlatform()
+const nativeAndroid = isAndroidApp()
+
+const platform =
+  nativeAndroid || isAndroidBrowser()
+    ? 'android'
+    : getDesktopPlatform()
 
 const sourceUrl = platform === 'android'
   ? 'https://github.com/chendada00/bing-wallpaper/tree/main/android'
@@ -327,8 +331,15 @@ const sourceUrl = platform === 'android'
 
 const platformLabel = computed(() => {
   if (platform === 'windows') return 'Windows'
-  if (platform === 'macos') return 'macOS（未测试，有问题GitHub反馈）'
-  if (platform === 'android') return 'Android'
+
+  if (platform === 'macos') {
+    return 'macOS（未测试，有问题GitHub反馈）'
+  }
+
+  if (platform === 'android') {
+    return nativeAndroid ? 'Android App' : 'Android'
+  }
+
   return '桌面端'
 })
 

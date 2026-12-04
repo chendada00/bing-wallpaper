@@ -60,6 +60,166 @@
           @apply="applyWallpaperFromGuide"
         />
 
+        <!-- Android 设置壁纸选择框 -->
+        <Teleport to="body">
+          <Transition name="android-wallpaper-dialog">
+            <div
+              v-if="androidWallpaperDialogVisible"
+              class="android-wallpaper-mask"
+              @click.self="androidWallpaperDialogVisible = false"
+            >
+              <section
+                class="android-wallpaper-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="android-wallpaper-title"
+              >
+                <h2 id="android-wallpaper-title">
+                  设置壁纸
+                </h2>
+
+                <p class="android-wallpaper-subtitle">
+                  请选择壁纸应用的位置
+                </p>
+
+                <button
+                  class="android-wallpaper-option"
+                  :disabled="wallpaperChecking"
+                  @click="applyAndroidWallpaper('lock')"
+                >
+                  <span class="android-wallpaper-option-icon">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <rect
+                        x="5"
+                        y="10"
+                        width="14"
+                        height="11"
+                        rx="2"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      />
+                      <path
+                        d="M8 10V7a4 4 0 0 1 8 0v3"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </span>
+
+                  <span class="android-wallpaper-option-content">
+                    <strong>锁屏</strong>
+                    <small>仅设置锁屏壁纸</small>
+                  </span>
+
+                  <span class="android-wallpaper-arrow">›</span>
+                </button>
+
+                <button
+                  class="android-wallpaper-option"
+                  :disabled="wallpaperChecking"
+                  @click="applyAndroidWallpaper('home')"
+                >
+                  <span class="android-wallpaper-option-icon">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <rect
+                        x="4"
+                        y="3"
+                        width="16"
+                        height="18"
+                        rx="3"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      />
+                      <path
+                        d="M9 17h6"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </span>
+
+                  <span class="android-wallpaper-option-content">
+                    <strong>桌面</strong>
+                    <small>仅设置主屏幕壁纸</small>
+                  </span>
+
+                  <span class="android-wallpaper-arrow">›</span>
+                </button>
+
+                <button
+                  class="android-wallpaper-option"
+                  :disabled="wallpaperChecking"
+                  @click="applyAndroidWallpaper('both')"
+                >
+                  <span class="android-wallpaper-option-icon">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <rect
+                        x="3"
+                        y="3"
+                        width="8"
+                        height="18"
+                        rx="2"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      />
+                      <rect
+                        x="13"
+                        y="3"
+                        width="8"
+                        height="18"
+                        rx="2"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      />
+                    </svg>
+                  </span>
+
+                  <span class="android-wallpaper-option-content">
+                    <strong>锁屏和桌面</strong>
+                    <small>同时设置两个位置</small>
+                  </span>
+
+                  <span class="android-wallpaper-arrow">›</span>
+                </button>
+
+                <button
+                  class="android-wallpaper-cancel"
+                  :disabled="wallpaperChecking"
+                  @click="androidWallpaperDialogVisible = false"
+                >
+                  取消
+                </button>
+              </section>
+            </div>
+          </Transition>
+        </Teleport>
+
+
+
+        <!-- 操作结果悬浮提示 -->
+        <Teleport to="body">
+          <Transition name="operation-toast">
+            <div
+              v-if="operationToast.visible"
+              class="operation-toast"
+              :class="operationToast.type"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="operation-toast-icon">
+                {{ operationToast.type === 'success' ? '✓' : '!' }}
+              </span>
+
+              <span>
+                {{ operationToast.message }}
+              </span>
+            </div>
+          </Transition>
+        </Teleport>
+
+
         <!-- =====================================================
         * 上一张
         * ===================================================== -->
@@ -574,6 +734,106 @@ const wallpaperLabel = computed(() => {
 
 const wallpaperApplied = ref(false)
 
+
+/**
+ * Android 壁纸选择框
+ */
+const androidWallpaperDialogVisible = ref(false)
+
+/**
+ * 操作结果 Toast
+ */
+const operationToast = ref({
+  visible: false,
+  type: 'success',
+  message: ''
+})
+
+let operationToastTimer = null
+
+/**
+ * 显示操作结果
+ * 默认 2.5 秒自动关闭
+ */
+function showOperationToast(
+  message,
+  type = 'success',
+  duration = 2500
+) {
+  if (operationToastTimer) {
+    clearTimeout(operationToastTimer)
+    operationToastTimer = null
+  }
+
+  operationToast.value = {
+    visible: true,
+    type,
+    message
+  }
+
+  // duration 为 0 时不自动关闭
+  if (duration > 0) {
+    operationToastTimer = window.setTimeout(() => {
+      operationToast.value.visible = false
+      operationToastTimer = null
+    }, duration)
+  }
+}
+
+/**
+ * Android 设置壁纸
+ */
+async function applyAndroidWallpaper(target) {
+  if (wallpaperChecking.value) {
+    return
+  }
+
+  const targetNames = {
+    home: '桌面',
+    lock: '锁屏',
+    both: '锁屏和桌面'
+  }
+
+  androidWallpaperDialogVisible.value = false
+  wallpaperChecking.value = true
+
+  showOperationToast(
+    '正在设置壁纸...',
+    'loading',
+    0
+  )
+
+  try {
+    const result = await setAndroidWallpaper(
+      props.item,
+      target
+    )
+
+    if (!result?.success) {
+      throw new Error('系统没有确认设置成功')
+    }
+
+    markWallpaperApplied()
+
+    showOperationToast(
+      '桌面壁纸设置成功',
+      'success'
+    )
+
+  } catch (error) {
+    console.error('Android 壁纸设置失败:', error)
+
+    showOperationToast(
+      '壁纸设置失败，请重试',
+      'error'
+    )
+
+  } finally {
+    wallpaperChecking.value = false
+  }
+}
+
+
 // 正在探测 / 正在设置
 const wallpaperChecking = ref(false)
 
@@ -587,29 +847,28 @@ const guideMode = ref('install')
 
 let wallpaperTimer = null
 
+
 async function applyDesktopWallpaper() {
   if (wallpaperChecking.value) {
     return
   }
 
-  // Android 浏览器：引导下载 APK
+  // Android 浏览器：引导下载 Android App
   if (isAndroidBrowser()) {
     openWallpaperGuide()
+    return
+  }
+
+  // Android 原生 App：先弹出目标选择框
+  if (isAndroidApp()) {
+    androidWallpaperDialogVisible.value = true
     return
   }
 
   wallpaperChecking.value = true
 
   try {
-    // Android App：直接调用原生壁纸接口
-    if (isAndroidApp()) {
-      await setAndroidWallpaper(props.item)
-
-      markWallpaperApplied()
-      return
-    }
-
-    // Windows / macOS：沿用原有逻辑
+    // Windows / macOS：保留原来的桌面助手逻辑
     const result = await applyWallpaperWithDetection(
       props.item
     )
@@ -617,19 +876,30 @@ async function applyDesktopWallpaper() {
     if (result === 'applied') {
       wallpaperNeedsHelper.value = false
       markWallpaperApplied()
+
+      showOperationToast(
+        '桌面壁纸设置请求已发送',
+        'success'
+      )
+
       return
     }
 
     handleWallpaperFailure()
 
   } catch (error) {
-    console.error('设置壁纸失败：', error)
-    // 这里应更新页面内的错误提示状态
+    console.error('设置桌面壁纸失败:', error)
+
+    showOperationToast(
+      '设置壁纸失败，请重试',
+      'error'
+    )
 
   } finally {
     wallpaperChecking.value = false
   }
 }
+
 
 function handleWallpaperFailure() {
   wallpaperNeedsHelper.value = true
@@ -2021,6 +2291,11 @@ onBeforeUnmount(() => {
   if (wallpaperTimer) {
     clearTimeout(wallpaperTimer)
     wallpaperTimer = null
+  }
+
+  if (operationToastTimer) {
+    clearTimeout(operationToastTimer)
+    operationToastTimer = null
   }
 })
 </script>
@@ -4143,5 +4418,263 @@ onBeforeUnmount(() => {
     transition-duration: 0.01ms;
   }
 }
+
+
+/* =====================================
+   Android 设置壁纸弹窗
+===================================== */
+
+.android-wallpaper-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 24px;
+  box-sizing: border-box;
+
+  background: rgba(0, 0, 0, .48);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.android-wallpaper-dialog {
+  width: min(100%, 390px);
+  padding: 24px 22px 16px;
+
+  box-sizing: border-box;
+
+  border-radius: 28px;
+
+  background: #fff;
+  color: #171717;
+
+  box-shadow:
+    0 20px 80px rgba(0, 0, 0, .3);
+}
+
+.android-wallpaper-dialog h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.android-wallpaper-subtitle {
+  margin: 9px 0 17px;
+  color: #777;
+  font-size: 13px;
+}
+
+.android-wallpaper-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  width: 100%;
+  min-height: 78px;
+
+  padding: 10px 4px;
+
+  border: 0;
+  border-radius: 12px;
+
+  color: #222;
+  background: transparent;
+
+  text-align: left;
+  cursor: pointer;
+
+  transition: background .2s ease;
+}
+
+.android-wallpaper-option:active {
+  background: #f2f2f2;
+}
+
+.android-wallpaper-option:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.android-wallpaper-option-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 44px;
+  height: 44px;
+
+  border-radius: 12px;
+  background: #f2f3f5;
+  color: #333;
+}
+
+.android-wallpaper-option-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.android-wallpaper-option-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.android-wallpaper-option-content strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.android-wallpaper-option-content small {
+  color: #888;
+  font-size: 12px;
+}
+
+.android-wallpaper-arrow {
+  color: #aaa;
+  font-size: 25px;
+}
+
+.android-wallpaper-cancel {
+  width: 100%;
+  height: 46px;
+  margin-top: 8px;
+
+  border: 0;
+  border-radius: 12px;
+
+  background: #f3f3f3;
+  color: #333;
+
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.android-wallpaper-cancel:disabled {
+  opacity: .5;
+}
+
+.android-wallpaper-dialog-enter-active,
+.android-wallpaper-dialog-leave-active {
+  transition: opacity .2s ease;
+}
+
+.android-wallpaper-dialog-enter-active
+.android-wallpaper-dialog,
+.android-wallpaper-dialog-leave-active
+.android-wallpaper-dialog {
+  transition: transform .2s ease;
+}
+
+.android-wallpaper-dialog-enter-from,
+.android-wallpaper-dialog-leave-to {
+  opacity: 0;
+}
+
+.android-wallpaper-dialog-enter-from
+.android-wallpaper-dialog,
+.android-wallpaper-dialog-leave-to
+.android-wallpaper-dialog {
+  transform: translateY(12px) scale(.97);
+}
+
+
+/* =====================================
+   操作 Toast
+===================================== */
+
+.operation-toast {
+  position: fixed;
+  z-index: 10100;
+
+  left: 50%;
+  bottom: calc(38px + env(safe-area-inset-bottom));
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  max-width: calc(100vw - 40px);
+  padding: 13px 19px;
+
+  box-sizing: border-box;
+
+  transform: translateX(-50%);
+
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 14px;
+
+  color: #fff;
+  background: rgba(25, 27, 32, .91);
+
+  box-shadow: 0 8px 32px rgba(0,0,0,.28);
+
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
+  font-size: 13px;
+  font-weight: 550;
+
+  white-space: normal;
+  text-align: center;
+
+  pointer-events: none;
+}
+
+.operation-toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  width: 21px;
+  height: 21px;
+
+  border-radius: 50%;
+
+  background: rgba(255,255,255,.14);
+
+  font-size: 13px;
+}
+
+.operation-toast.success .operation-toast-icon {
+  color: #86efac;
+}
+
+.operation-toast.error .operation-toast-icon {
+  color: #fca5a5;
+}
+
+.operation-toast.loading .operation-toast-icon {
+  color: #93c5fd;
+}
+
+.operation-toast-enter-active,
+.operation-toast-leave-active {
+  transition:
+    opacity .22s ease,
+    transform .22s ease;
+}
+
+.operation-toast-enter-from,
+.operation-toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .android-wallpaper-dialog-enter-active,
+  .android-wallpaper-dialog-leave-active,
+  .operation-toast-enter-active,
+  .operation-toast-leave-active {
+    transition: none;
+  }
+}
+
 
 </style>
