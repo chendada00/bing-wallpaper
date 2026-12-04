@@ -22,7 +22,7 @@ class NativeWallpaperPlugin : Plugin() {
     fun setWallpaper(call: PluginCall) {
         var downloadedFile: File? = null
         val array = call.getArray("sources")
-        val target = call.getString("target", "home")
+        val target = call.getString("target", "home") ?: "home"
 
         if (array == null || array.length() == 0) {
             call.reject("没有可用的壁纸地址")
