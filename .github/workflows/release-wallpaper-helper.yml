@@ -185,6 +185,15 @@ jobs:
 
           exit "$GRADLE_EXIT_CODE"
 
+      - name: Upload Kotlin compilation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-compile-log
+          path: ${{ runner.temp }}/kotlin-compile.log
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Build signed APK
         working-directory: android
         env:
