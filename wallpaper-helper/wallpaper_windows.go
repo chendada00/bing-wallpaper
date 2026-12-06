@@ -227,13 +227,48 @@ func setLockScreen(imgPath string) error {
 }
 
 // setLockScreenWinRT calls the supported WinRT API from PowerShell.
+//
+// Two details matter here:
+//
+//  1. PowerShell 5.1 does not resolve the AsTask extension method on WinRT
+//     COM objects with `$op.AsTask()` — it throws "System.__ComObject does
+//     not contain a method named AsTask". The extension methods must be
+//     looked up on System.WindowsRuntimeSystemExtensions via reflection.
+//
+//  2. The helper is built with -H windowsgui, so spawning a console child
+//     without CREATE_NO_WINDOW flashes a black window on screen.
 func setLockScreenWinRT(imgPath string) error {
 	const script = `$ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
 [Windows.System.UserProfile.LockScreen,Windows.System.UserProfile,ContentType=WindowsRuntime] | Out-Null
-$file = [Windows.Storage.StorageFile]::GetFileFromPathAsync($env:BINGWP_IMAGE).AsTask().GetAwaiter().GetResult()
-[Windows.System.UserProfile.LockScreen]::SetImageFileAsync($file).AsTask().GetAwaiter().GetResult()
+
+function AwaitOperation($op, $type) {
+  $m = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and
+    $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation' + [char]96 + '1')
+  } | Select-Object -First 1
+
+  $g = $m.MakeGenericMethod($type)
+  $t = $g.Invoke($null, @($op))
+  $t.Wait(-1) | Out-Null
+  $t.Result
+}
+
+function AwaitAction($op) {
+  $m = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and
+    $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction'
+  } | Select-Object -First 1
+
+  $t = $m.Invoke($null, @($op))
+  $t.Wait(-1) | Out-Null
+}
+
+$file = AwaitOperation ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:BINGWP_IMAGE)) ([Windows.Storage.StorageFile])
+AwaitAction ([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($file))
 `
 
 	cmd := exec.Command(
@@ -243,6 +278,14 @@ $file = [Windows.Storage.StorageFile]::GetFileFromPathAsync($env:BINGWP_IMAGE).A
 		"-WindowStyle", "Hidden",
 		"-Command", script,
 	)
+
+	// CREATE_NO_WINDOW: never allocate a console for this child process.
+	// -WindowStyle Hidden alone still produces a visible black flash when
+	// the parent is a GUI-subsystem binary.
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CreationFlags: 0x08000000,
+	}
+
 	cmd.Env = append(os.Environ(), "BINGWP_IMAGE="+imgPath)
 
 	out, err := cmd.CombinedOutput()
