@@ -7,6 +7,13 @@ import {
   ref
 } from 'vue'
 
+import { isNativeApp } from '../utils/platform'
+
+/*
+ * 沉浸式浏览入口只按真实运行环境隐藏：
+ * App 内不提供该入口，手机浏览器和桌面浏览器都保留。
+ */
+const showImmersiveEntry = !isNativeApp()
 
 
 const props = defineProps({
@@ -568,6 +575,7 @@ onBeforeUnmount(() => {
           </p>
 
           <button
+            v-if="showImmersiveEntry"
             type="button"
             class="floating-action immersive-action"
             @click="handleAction('immersive')"
@@ -1025,15 +1033,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* =========================================================
- * 移动端隐藏沉浸式浏览入口
- * 桌面端仍然保留
- * ========================================================= */
-
-@media (max-width: 700px) {
-  .immersive-action {
-    display: none !important;
-  }
-}
+/* 沉浸式浏览入口的显隐由 isNativeApp() 决定，
+   不再用屏幕宽度判断，避免窄屏浏览器被误判为 App。 */
 
 </style>

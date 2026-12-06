@@ -1,5 +1,9 @@
 <template>
-  <div class="app">
+  <div
+    class="app"
+    :class="{ 'chrome-hidden': chromeHidden }"
+    :style="{ '--chrome-header-height': chromeHeaderHeight + 'px' }"
+  >
 
     <div class="ambient-background">
 
@@ -33,7 +37,7 @@
       <div class="ambient-background-overlay" />
 
     </div>
-<header class="site-header">
+<header ref="siteHeader" class="site-header">
 
         <div class="header-inner">
 
@@ -488,6 +492,39 @@
         
     
     <NotificationToast />
+
+    <!-- 主页面导航显隐：所有客户端（含 App）均可使用 -->
+    <button
+      v-if="!viewerVisible"
+      type="button"
+      class="chrome-toggle"
+      :class="{ 'is-collapsed': chromeHidden }"
+      :aria-label="chromeHidden ? '显示顶部和底部导航' : '隐藏顶部和底部导航'"
+      :aria-pressed="chromeHidden"
+      :title="chromeHidden ? '显示导航栏' : '隐藏导航栏'"
+      @click="toggleChrome"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="22"
+        height="22"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"
+        />
+        <circle cx="12" cy="12" r="2.8" />
+        <path
+          v-if="chromeHidden"
+          d="M4 4 20 20"
+        />
+      </svg>
+    </button>
 
   </div>
 </template>
@@ -1133,6 +1170,24 @@ const activeMonth=ref('')
 const scrollProgress=ref(0)
 const atTop=ref(true)
 const atBottom=ref(false)
+
+/*
+ * 主页面沉浸式浏览：
+ * 顶部导航向上收起，底部导航向下收起，悬浮按钮再次点击恢复。
+ * 不依赖屏幕宽度或运行环境，所有客户端一致可用。
+ */
+const chromeHidden=ref(false)
+const siteHeader=ref(null)
+const chromeHeaderHeight=ref(0)
+let headerResizeObserver=null
+
+function updateChromeHeaderHeight(){
+  chromeHeaderHeight.value=siteHeader.value?.offsetHeight||0
+}
+
+function toggleChrome(){
+  chromeHidden.value=!chromeHidden.value
+}
 
 let timelineHideTimer=null
 let scrollUpdateFrame=null
@@ -2041,6 +2096,16 @@ onMounted(async () => {
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
   window.addEventListener('mousemove', handleMouseMove, { passive: true })
 
+  // 记录头部真实高度，隐藏时用负 margin 收回占位，让主图贴顶
+  updateChromeHeaderHeight()
+
+  if (siteHeader.value && typeof ResizeObserver !== 'undefined') {
+    headerResizeObserver = new ResizeObserver(
+      updateChromeHeaderHeight
+    )
+    headerResizeObserver.observe(siteHeader.value)
+  }
+
   document.addEventListener('click', handleSourceMenuOutsideClick)
   document.addEventListener('keydown', handleSourceMenuEscape)
 
@@ -2146,6 +2211,9 @@ async function initializeHome() {
 onBeforeUnmount(()=>{
 
   stopHeroCountdown()
+
+  headerResizeObserver?.disconnect()
+  headerResizeObserver=null
 
   window.removeEventListener('popstate', handleWallpaperHistoryChange)
 
@@ -2382,6 +2450,7 @@ function updateIntroTheme(item) {
 /* 手机端：品牌一行，操作一行 */
 @media (max-width: 700px) {
   .header-inner {
+    position: relative;
     box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
@@ -2393,6 +2462,14 @@ function updateIntroTheme(item) {
     height: auto;
     min-height: 58px;
     padding: 9px 0 10px;
+  }
+
+  /* 窄屏：GitHub 图标固定到顶部导航右上角，不占用操作行空间 */
+  .header-right .header-links {
+    position: absolute;
+    top: 9px;
+    right: 0;
+    flex: 0 0 34px;
   }
 
   .brand {
@@ -2423,20 +2500,21 @@ function updateIntroTheme(item) {
     flex: 0 0 100%;
     width: 100%;
     min-width: 0;
-    gap: 7px;
-    justify-content: space-between;
+    gap: 8px;
+    /* GitHub 图标已移到右上角，剩余按钮整组居中 */
+    justify-content: center;
   }
 
   .header-info {
     display: none;
   }
 
-  /* 搜索框占用剩余空间，不挤压其他按钮 */
+  /* 搜索框在最大宽度内自适应，保证「已加载 / 全历史」文字完整显示 */
   .header-right :deep(.search-box) {
-    flex: 1 1 0;
-    width: 0;
-    min-width: 0;
-    max-width: none;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 120px;
+    max-width: 240px;
     height: 35px;
     padding: 0 6px;
     border-radius: 10px;
@@ -2478,7 +2556,7 @@ function updateIntroTheme(item) {
     font-size: 10px;
   }
 
-  /* 历史菜单与源码入口保留可点击面积 */
+  /* 历史菜单保留可点击面积 */
   .header-right :deep(.history-controls) {
     flex: 0 0 30px;
   }
@@ -2488,13 +2566,10 @@ function updateIntroTheme(item) {
     height: 35px;
   }
 
-  .header-right .header-links {
-    flex: 0 0 34px;
-  }
-
   .header-right :deep(.github-menu-trigger) {
     width: 34px;
-    height: 35px;
+    height: 34px;
+    border-radius: 10px;
   }
 }
 
@@ -2691,6 +2766,116 @@ function updateIntroTheme(item) {
   .view-switch-leave-to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* ================================
+   主页面导航显隐悬浮按钮
+   ================================ */
+
+/* 隐藏导航后顶部保留的呼吸间距：桌面更宽松，手机略紧凑 */
+.app {
+  --chrome-hidden-gap: 20px;
+}
+
+@media (max-width: 700px) {
+  .app {
+    --chrome-hidden-gap: 16px;
+  }
+}
+
+.site-header,
+.app :deep(.site-footer) {
+  transition:
+    transform 0.34s cubic-bezier(.4, 0, .2, 1),
+    margin-bottom 0.34s cubic-bezier(.4, 0, .2, 1);
+  will-change: transform;
+}
+
+/* 顶部向上滑出，收回占位但保留呼吸间距，避免主图紧贴屏幕顶 */
+.app.chrome-hidden .site-header {
+  transform: translateY(-105%);
+  margin-bottom: calc(
+    -1 * var(--chrome-header-height, 0px) +
+    var(--chrome-hidden-gap, 20px)
+  );
+}
+
+/* 主图上方的 30px 呼吸间距在沉浸模式下也收回，真正贴顶 */
+.hero-section {
+  transition: margin-top 0.34s cubic-bezier(.4, 0, .2, 1);
+}
+
+.app.chrome-hidden .hero-section {
+  margin-top: 0;
+}
+
+/* 底部固定定位，不占文档流，向下滑出即可 */
+.app.chrome-hidden :deep(.site-footer) {
+  transform: translateY(110%);
+}
+
+.chrome-toggle {
+  position: fixed;
+  z-index: 10010;
+
+  right: 16px;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 44px;
+  height: 44px;
+  padding: 0;
+
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+
+  background: rgba(18, 22, 30, 0.76);
+  color: #fff;
+
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.chrome-toggle:hover {
+  background: rgba(35, 42, 54, 0.92);
+  transform: scale(1.05);
+}
+
+.chrome-toggle:active {
+  transform: scale(0.96);
+}
+
+.chrome-toggle.is-collapsed {
+  background: rgba(59, 130, 246, 0.86);
+}
+
+@media (max-width: 700px) {
+  .chrome-toggle {
+    right: 12px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .app :deep(.site-footer),
+  .chrome-toggle,
+  .hero-section {
+    transition: none !important;
   }
 }
 

@@ -2,20 +2,7 @@
 <template>
   <div v-if="isAndroid" class="app-update">
 
-    <!-- 手动检查更新 -->
-    <button
-      type="button"
-      class="app-update-trigger"
-      :disabled="checking"
-      title="检查 App 更新"
-      aria-label="检查 App 更新"
-      @click="check(true)"
-    >
-      <span :class="{ spinning: checking }">↻</span>
-      <i v-if="updateInfo?.hasUpdate"></i>
-    </button>
-
-    <!-- 更新弹窗 -->
+    <!-- 更新弹窗：不再提供手动检查按钮，每次打开自动检测 -->
     <Teleport to="body">
       <Transition name="update-fade">
         <div
@@ -147,9 +134,11 @@ function showFeedback(message) {
 /**
  * 检查更新
  *
- * force=true：手动检查，忽略缓存
+ * 每次进入 App 都强制拉取一次最新版本，不依赖 12 小时缓存，
+ * 也不展示手动检查按钮。silent=true 时只在发现新版本时弹窗，
+ * 不干扰用户（「已是最新版本」「检查失败」不再提示）。
  */
-async function check(force = false) {
+async function check({ force = true, silent = true } = {}) {
   if (!isAndroid || checking.value) {
     return
   }
@@ -165,14 +154,14 @@ async function check(force = false) {
       return
     }
 
-    if (force && !result.skipped) {
+    if (!silent && force && !result.skipped) {
       showFeedback('当前已经是最新版本')
     }
 
   } catch (error) {
     console.error('检查 App 更新失败:', error)
 
-    if (force) {
+    if (!silent && force) {
       showFeedback('检查更新失败，请稍后重试')
     }
 
@@ -211,15 +200,15 @@ async function downloadUpdate() {
 onMounted(() => {
   if (!isAndroid) return
 
-  // 启动时自动检查
-  check(false)
+  // 每次打开 App 都检查一次最新版本
+  check()
 
-  // App 从后台重新进入前台时检查
+  // App 从后台重新进入前台，同样按「重新打开」处理
   App.addListener(
     'appStateChange',
     ({ isActive }) => {
       if (isActive) {
-        check(false)
+        check()
       }
     }
   ).then(listener => {
@@ -248,51 +237,6 @@ onBeforeUnmount(() => {
 .app-update {
   display: inline-flex;
   align-items: center;
-}
-
-.app-update-trigger {
-  position: relative;
-  width: 36px;
-  height: 36px;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 1px solid rgba(255,255,255,.13);
-  border-radius: 11px;
-
-  background: rgba(255,255,255,.07);
-  color: #fff;
-
-  font-size: 23px;
-  cursor: pointer;
-}
-
-.app-update-trigger:disabled {
-  opacity: .5;
-}
-
-.app-update-trigger i {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-
-  width: 7px;
-  height: 7px;
-
-  border-radius: 50%;
-  background: #ef4444;
-}
-
-.spinning {
-  animation: update-spin 1s linear infinite;
-}
-
-@keyframes update-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .app-update-mask {

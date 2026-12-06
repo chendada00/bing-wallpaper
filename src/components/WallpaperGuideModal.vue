@@ -63,10 +63,11 @@
                 v-if="mode === 'install' && downloadUrl"
                 type="button"
                 class="guide-cta"
+                :disabled="isUpToDate"
                 @click="download"
               >
                 <span class="guide-cta-icon" aria-hidden="true">
-                  ↓
+                  {{ isUpToDate ? '✓' : '↓' }}
                 </span>
 
                 <span class="guide-cta-text">
@@ -75,10 +76,19 @@
                 </span>
               </button>
 
-              <!-- 没有对应平台安装包 -->
               <p
-                v-else-if="
+                v-if="downloadError"
+                class="guide-release-error"
+              >
+                {{ downloadError }}
+              </p>
+
+              <!-- 没有对应平台安装包：只在确实没有下载按钮时提示 -->
+              <p
+                v-if="
                   mode === 'install' &&
+                  !downloadUrl &&
+                  !downloadError &&
                   !releaseLoading &&
                   !releaseLoadFailed
                 "
@@ -159,9 +169,16 @@
 
                 <span class="guide-release-official">
                   <span class="guide-release-dot"></span>
-                  正式版
+                  {{ isUpToDate ? '已是最新版' : '正式版' }}
                 </span>
               </div>
+
+              <p
+                v-if="nativeAndroid && releaseInfo.currentVersion"
+                class="guide-release-current"
+              >
+                当前安装版本 v{{ releaseInfo.currentVersion }}
+              </p>
 
               <div class="guide-release-date">
                 <span>
@@ -315,8 +332,11 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'apply'])
 
+import { Browser } from '@capacitor/browser'
+
 import { isAndroidBrowser } from '../utils/platform'
 import { isAndroidApp } from '../utils/androidWallpaper'
+import { checkAndroidAppUpdate } from '../utils/appUpdate'
 
 const nativeAndroid = isAndroidApp()
 
@@ -344,6 +364,10 @@ const platformLabel = computed(() => {
 })
 
 const headline = computed(() => {
+  if (nativeAndroid) {
+    return 'App 更新'
+  }
+
   if (platform === 'android') {
     return '下载 Android 版 App'
   }
@@ -356,6 +380,10 @@ const headline = computed(() => {
 })
 
 const ctaTitle = computed(() => {
+  if (nativeAndroid) {
+    return isUpToDate.value ? '已是最新版本' : '更新到最新版本'
+  }
+
   if (platform === 'android') {
     return '下载 Android APK'
   }
@@ -377,6 +405,12 @@ const isMac = computed(() => platform === 'macos')
 const releaseInfo = ref(null)
 const releaseLoading = ref(false)
 const releaseLoadFailed = ref(false)
+const downloadError = ref('')
+
+/* App 内已装的版本与最新版本一致时，只展示状态，不再提供重复下载 */
+const isUpToDate = computed(() => {
+  return nativeAndroid && releaseInfo.value?.hasUpdate === false
+})
 
 const releasePageUrl =
   'https://github.com/chendada00/bing-wallpaper/releases/latest'
@@ -405,6 +439,11 @@ const formattedReleaseTime = computed(() => {
 const downloadUrl = computed(() => {
   if (!releaseInfo.value) {
     return ''
+  }
+
+  /* App 内用 GitHub Releases 的绝对地址，不依赖 /download 静态镜像 */
+  if (nativeAndroid) {
+    return releaseInfo.value.downloads?.android || ''
   }
 
   const version = releaseInfo.value.version
@@ -441,8 +480,33 @@ async function loadReleaseInfo() {
   releaseLoading.value = true
   releaseLoadFailed.value = false
   releaseInfo.value = null
+  downloadError.value = ''
 
   try {
+    /*
+     * 手机 App 内是 file:// 环境，读不到站点内的 helper-release.json，
+     * 直接走与「检查更新」相同的 GitHub Releases 接口，确保展示最新版本。
+     */
+    if (nativeAndroid) {
+      const result = await checkAndroidAppUpdate(true)
+
+      if (!result.latestVersion || !result.apkUrl) {
+        throw new Error('发布信息不完整')
+      }
+
+      releaseInfo.value = {
+        version: result.latestVersion,
+        publishedAt: result.publishedAt,
+        releaseNotes: result.releaseNotes,
+        downloads: { android: result.apkUrl },
+        tag: `v${result.latestVersion}`,
+        currentVersion: result.currentVersion,
+        hasUpdate: result.hasUpdate
+      }
+
+      return
+    }
+
     const response = await fetch(
       `/download/helper-release.json?t=${Date.now()}`,
       {
@@ -510,6 +574,19 @@ async function loadReleaseInfo() {
 
 
 const ctaMeta = computed(() => {
+  if (nativeAndroid) {
+    const current = releaseInfo.value?.currentVersion
+    const latest = releaseInfo.value?.version
+
+    if (current && latest) {
+      return isUpToDate.value
+        ? `v${current} · 无需更新`
+        : `v${current} → v${latest} · APK 更新`
+    }
+
+    return 'APK · 打开下载页面安装'
+  }
+
   if (platform === 'android') {
     return 'APK · 下载后安装，打开 App 即可设置手机壁纸'
   }
@@ -527,6 +604,10 @@ const unsupportedText = computed(() => {
 
 
 const subtitle = computed(() => {
+  if (nativeAndroid) {
+    return '当前已安装 Bing Wallpaper App。这里展示的是 GitHub 最新发布版本，可以直接更新，更新后即可一键设置手机壁纸。'
+  }
+
   if (platform === 'android') {
     return 'Android 浏览器无法直接修改手机系统壁纸。安装 Bing Wallpaper App 后，就可以一键将喜欢的 Bing 壁纸设置为手机桌面壁纸。'
   }
@@ -539,6 +620,20 @@ const subtitle = computed(() => {
 })
 
 const steps = computed(() => {
+  if (nativeAndroid) {
+    if (isUpToDate.value) {
+      return [
+        { icon: '✅', text: '当前已是最新版本，可以直接浏览并设置壁纸。' }
+      ]
+    }
+
+    return [
+      { icon: '⬆️', text: '点击上方「更新到最新版本」，打开 APK 下载页面。' },
+      { icon: '📦', text: '下载完成后打开 APK，覆盖安装即可。' },
+      { icon: '🖼️', text: '回到 App 打开任意壁纸，即可一键设为手机壁纸。' }
+    ]
+  }
+
   if (isMac.value) {
     return [
       { icon: '📦', text: '解压后右键 install-macos.command，选「打开」。' },
@@ -612,8 +707,23 @@ function apply() {
   emit('apply')
 }
 
-function download() {
-  if (!downloadUrl.value) {
+async function download() {
+  if (!downloadUrl.value || isUpToDate.value) {
+    return
+  }
+
+  /* App 内用系统浏览器打开 APK 下载页，WebView 的 a[download] 不可用 */
+  if (nativeAndroid) {
+    try {
+      downloadError.value = ''
+      await Browser.open({ url: downloadUrl.value })
+      close()
+    } catch (error) {
+      console.error('打开 App 更新下载页失败:', error)
+      downloadError.value =
+        '无法打开下载页面，请从 GitHub Releases 手动下载。'
+    }
+
     return
   }
 
@@ -896,6 +1006,19 @@ onBeforeUnmount(() => {
 
 .guide-cta:active {
   transform: translateY(0);
+}
+
+/* App 已是最新版：按钮只作为状态展示，不重复下载 */
+.guide-cta:disabled {
+  cursor: default;
+  opacity: 0.78;
+  background: linear-gradient(
+    135deg,
+    rgba(121, 182, 255, 0.45) 0%,
+    rgba(155, 147, 255, 0.45) 100%
+  );
+  box-shadow: none;
+  transform: none;
 }
 
 .guide-cta-icon {
@@ -1279,6 +1402,16 @@ onBeforeUnmount(() => {
 .guide-release-date time {
   color: rgba(255, 255, 255, 0.76);
   font-variant-numeric: tabular-nums;
+}
+
+/* App 内额外展示已安装版本，方便与最新版本对比 */
+.guide-release-current {
+  margin: 9px 0 0;
+
+  color: rgba(255, 255, 255, 0.58);
+
+  font-size: 10.5px;
+  line-height: 1.5;
 }
 
 .guide-release-loading,
