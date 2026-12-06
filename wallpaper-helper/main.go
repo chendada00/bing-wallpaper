@@ -43,6 +43,9 @@ type request struct {
 	Name string
 	// Date is used to group saved wallpapers when Name is empty.
 	Date string
+	// Target selects where the image is applied: home, lock or both.
+	// Links without this field behave like home for backwards compatibility.
+	Target string
 }
 
 func main() {
@@ -101,7 +104,7 @@ func run(raw string) error {
 		return nil
 	}
 
-	return setWallpaper(target)
+	return setWallpaper(target, req.Target)
 }
 
 // parseRequest decodes a bingwp://set?src=...&name=... link.
@@ -119,6 +122,15 @@ func parseRequest(raw string) (request, error) {
 
 	if u.Host != "" && u.Host != "set" {
 		return request{}, fmt.Errorf("不支持的指令: %s", u.Host)
+	}
+
+	// target 只接受三种值；空值按桌面处理，兼容旧版网页链接。
+	target := strings.ToLower(strings.TrimSpace(u.Query().Get("target")))
+	if target == "" {
+		target = "home"
+	}
+	if target != "home" && target != "lock" && target != "both" {
+		return request{}, fmt.Errorf("不支持的壁纸位置: %s", target)
 	}
 
 	q := u.Query()
@@ -143,6 +155,7 @@ func parseRequest(raw string) (request, error) {
 		Sources: sources,
 		Name:    sanitizeName(q.Get("name")),
 		Date:    sanitizeName(q.Get("date")),
+		Target:  target,
 	}, nil
 }
 
@@ -252,10 +265,14 @@ func notifyError(err error) {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `bingwp — 把 Bing 壁纸设为桌面壁纸
+	fmt.Fprintf(os.Stderr, `bingwp — 把 Bing 壁纸设为桌面或锁屏壁纸
 
 用法:
-  bingwp "bingwp://set?src=<图片地址>&name=<文件名>"
+  bingwp "bingwp://set?src=<图片地址>&name=<文件名>&target=<位置>"
+
+  target: home（默认，桌面）、lock（锁屏）、both（桌面和锁屏）
+
+macOS 只支持桌面壁纸，lock / both 会退化为桌面壁纸。
 
 网页里的按钮会自动调用它，一般不需要手动运行。
 `)

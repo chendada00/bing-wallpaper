@@ -10,15 +10,22 @@
 网页上的按钮会调起一个 `bingwp://` 链接，大致长这样：
 
 ```
-bingwp://set?src=<官方UHD链接>,<自建镜像链接>&name=2026-11-29
+bingwp://set?src=<官方UHD链接>,<自建镜像链接>&name=2026-11-29&target=home
 ```
 
 程序收到链接后：
 
 1. 按顺序尝试下载图片：先试 Bing 官方加速链接，失败就退回自建镜像
 2. 存到 `~/Pictures/BingWallpaper/<日期>.jpg`
-3. 设置为桌面壁纸，**所有显示器一起生效**
+3. 按 `target` 设置壁纸：
+   - `home`（默认）：桌面壁纸，所有显示器一起生效
+   - `lock`：锁屏壁纸（仅 Windows）
+   - `both`：桌面和锁屏（仅 Windows）
 4. 静默退出
+
+macOS 没有公开修改锁屏壁纸的接口（需要管理员权限），因此
+`lock` / `both` 都会退化为设置桌面壁纸；锁屏是否显示该图由系统设置里的
+「在登录窗口中显示壁纸」决定。
 
 首次点击时浏览器会弹一次「是否打开 Bing 壁纸助手」，勾选「始终允许」后就不再打扰。
 
@@ -92,7 +99,7 @@ electron-builder，脚本会自动复用 `~/AppData/Local/electron-builder/Cache
 | --- | --- |
 | `main.go` | 入口、链接解析、文件名处理、错误提示 |
 | `download.go` | 图片下载，多源回退，原子写入 |
-| `wallpaper_windows.go` | Windows：`SystemParametersInfo` 设置所有显示器 |
+| `wallpaper_windows.go` | Windows：桌面用 `SystemParametersInfo`，锁屏用 WinRT `LockScreen.SetImageFileAsync`（失败时回退缓存/注册表） |
 | `wallpaper_darwin.go` | macOS：AppleScript 遍历 `every desktop` |
 | `wallpaper_other.go` | 其他平台的占位实现 |
 | `installer/` | NSIS 脚本、Info.plist、macOS 安装脚本 |

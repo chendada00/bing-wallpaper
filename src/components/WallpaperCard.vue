@@ -239,6 +239,13 @@
     </div>
 
     <!-- 未安装 / 情况不明时的引导 -->
+    <WallpaperTargetDialog
+      :visible="wallpaperTargetDialogVisible"
+      :platform="getDesktopPlatform()"
+      :busy="wallpaperChecking"
+      @select="applyWallpaperTarget"
+      @close="wallpaperTargetDialogVisible = false"
+    />
     <WallpaperGuideModal
       :visible="guideVisible"
       :mode="guideMode"
@@ -259,6 +266,7 @@ import {
 } from 'vue'
 import AiStoryPanel from './AiStoryPanel.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
+import WallpaperTargetDialog from './WallpaperTargetDialog.vue'
 
 import {
   applyWallpaperNow,
@@ -320,6 +328,12 @@ const wallpaperApplied = ref(false)
 // 正在探测 / 正在设置，防止连点重复弹窗
 const wallpaperChecking = ref(false)
 
+// 设置位置选择弹窗
+const wallpaperTargetDialogVisible = ref(false)
+
+// 引导安装后沿用用户选择的位置
+const pendingWallpaperTarget = ref('home')
+
 // 未安装助手时的引导弹窗
 const guideVisible = ref(false)
 
@@ -358,17 +372,31 @@ const wallpaperButtonLabel = computed(() => {
   return wallpaperApplied.value ? '已设置' : '设为壁纸'
 })
 
-async function applyWallpaper() {
+function applyWallpaper() {
   if (wallpaperChecking.value) {
     return
   }
 
+  pendingWallpaperTarget.value = 'home'
+  wallpaperTargetDialogVisible.value = true
+}
+
+async function applyWallpaperTarget(target) {
+  if (wallpaperChecking.value) {
+    return
+  }
+
+  pendingWallpaperTarget.value = target
+  wallpaperTargetDialogVisible.value = false
   wallpaperChecking.value = true
 
   let result = 'error'
 
   try {
-    result = await applyWallpaperWithDetection(props.item)
+    result = await applyWallpaperWithDetection(
+      props.item,
+      target
+    )
   } finally {
     wallpaperChecking.value = false
   }
@@ -401,7 +429,12 @@ function openWallpaperGuide() {
 function applyWallpaperFromGuide() {
   guideVisible.value = false
 
-  if (applyWallpaperNow(props.item) === 'applied') {
+  const result = applyWallpaperNow(
+    props.item,
+    pendingWallpaperTarget.value
+  )
+
+  if (result === 'applied') {
     markApplied()
   }
 }

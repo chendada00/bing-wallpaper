@@ -6,6 +6,10 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -19,6 +23,7 @@ const (
 	hkeyCurrentUser = 0x80000001
 	keySetValue     = 0x0002
 	regSz           = 1
+	regDword        = 4
 
 	// Windows wallpaper style:
 	// 0  = Center
@@ -42,11 +47,38 @@ var (
 	procRegCloseKey  = advapi32.NewProc("RegCloseKey")
 )
 
-// setWallpaper applies imgPath to every connected display.
+// setWallpaper applies imgPath to the requested target.
+//
+// home sets the desktop wallpaper, lock sets the lock screen,
+// both applies both. Desktop wallpaper is applied to every display.
+func setWallpaper(imgPath, target string) error {
+	switch target {
+	case "lock":
+		return setLockScreen(imgPath)
+	case "both":
+		desktopErr := setDesktopWallpaper(imgPath)
+		lockErr := setLockScreen(imgPath)
+
+		if desktopErr != nil && lockErr != nil {
+			return fmt.Errorf("桌面壁纸设置失败: %v；锁屏壁纸设置失败: %v", desktopErr, lockErr)
+		}
+		if desktopErr != nil {
+			return fmt.Errorf("桌面壁纸设置失败（锁屏已设置）: %w", desktopErr)
+		}
+		if lockErr != nil {
+			return fmt.Errorf("锁屏壁纸设置失败（桌面已设置）: %w", lockErr)
+		}
+		return nil
+	default:
+		return setDesktopWallpaper(imgPath)
+	}
+}
+
+// setDesktopWallpaper applies imgPath to every connected display.
 //
 // Before applying the wallpaper, force Windows to use Fill mode.
 // This prevents the previous Span/Fit/Stretch setting from being reused.
-func setWallpaper(imgPath string) error {
+func setDesktopWallpaper(imgPath string) error {
 	// Step 1: Set Windows wallpaper display mode to Fill.
 	if err := setWallpaperStyleFill(); err != nil {
 		return fmt.Errorf("设置壁纸填充模式失败: %w", err)
@@ -162,6 +194,165 @@ func notifyBackgroundChange() {
 	)
 
 	p, err := syscall.UTF16PtrFromString("Wallpaper")
+	if err != nil {
+		return
+	}
+
+	user32.NewProc("SendMessageTimeoutW").Call(
+		uintptr(hwndBroadcast),
+		uintptr(wmSettingChange),
+		0,
+		uintptr(unsafe.Pointer(p)),
+		0x0002, // SMTO_ABORTIFHUNG
+		1000,
+		0,
+	)
+}
+
+// setLockScreen changes the Windows lock screen background.
+//
+// Windows exposes SetImageFileAsync through WinRT. A plain Win32 process
+// cannot call WinRT directly, so the documented API is invoked through a
+// short-lived, hidden PowerShell process. If that fails (for example on a
+// machine where PowerShell is restricted), the legacy registry/cache path
+// is used as a fallback.
+func setLockScreen(imgPath string) error {
+	if err := setLockScreenWinRT(imgPath); err == nil {
+		return nil
+	} else {
+		fmt.Fprintf(os.Stderr, "WinRT 锁屏设置失败，尝试兼容方式: %v\n", err)
+	}
+
+	return setLockScreenRegistry(imgPath)
+}
+
+// setLockScreenWinRT calls the supported WinRT API from PowerShell.
+func setLockScreenWinRT(imgPath string) error {
+	const script = `$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime] | Out-Null
+[Windows.System.UserProfile.LockScreen,Windows.System.UserProfile,ContentType=WindowsRuntime] | Out-Null
+$file = [Windows.Storage.StorageFile]::GetFileFromPathAsync($env:BINGWP_IMAGE).AsTask().GetAwaiter().GetResult()
+[Windows.System.UserProfile.LockScreen]::SetImageFileAsync($file).AsTask().GetAwaiter().GetResult()
+`
+
+	cmd := exec.Command(
+		"powershell.exe",
+		"-NoProfile",
+		"-NonInteractive",
+		"-WindowStyle", "Hidden",
+		"-Command", script,
+	)
+	cmd.Env = append(os.Environ(), "BINGWP_IMAGE="+imgPath)
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if msg == "" {
+			msg = err.Error()
+		}
+		return fmt.Errorf("调用系统锁屏接口失败: %s", msg)
+	}
+
+	return nil
+}
+
+// setLockScreenRegistry is the compatibility path: replace the cached
+// lock-screen image and force the picture background type.
+func setLockScreenRegistry(imgPath string) error {
+	appData := os.Getenv("APPDATA")
+	if appData == "" {
+		return errors.New("找不到 APPDATA 目录")
+	}
+
+	themesDir := filepath.Join(appData, "Microsoft", "Windows", "Themes")
+	if err := os.MkdirAll(themesDir, 0o755); err != nil {
+		return fmt.Errorf("创建主题目录失败: %w", err)
+	}
+
+	data, err := os.ReadFile(imgPath)
+	if err != nil {
+		return fmt.Errorf("读取壁纸失败: %w", err)
+	}
+
+	cached := filepath.Join(themesDir, "TranscodedWallpaper")
+	tmp := cached + ".bingwp.tmp"
+
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return fmt.Errorf("写入锁屏缓存失败: %w", err)
+	}
+
+	// Rename over an existing file is not supported on Windows; remove the
+	// old cache first and tolerate a missing file.
+	_ = os.Remove(cached)
+
+	if err := os.Rename(tmp, cached); err != nil {
+		return fmt.Errorf("更新锁屏缓存失败: %w", err)
+	}
+
+	// BackgroundType = 0 selects a single picture instead of a slideshow
+	// or Windows Spotlight, so the new image is actually displayed.
+	if err := setLockScreenBackgroundType(); err != nil {
+		return err
+	}
+
+	notifyBackgroundChange()
+	notifyImmersiveChange()
+
+	return nil
+}
+
+// setLockScreenBackgroundType forces the lock screen to use a picture.
+func setLockScreenBackgroundType() error {
+	subKey, err := syscall.UTF16PtrFromString(
+		`Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers`,
+	)
+	if err != nil {
+		return fmt.Errorf("注册表路径编码失败: %w", err)
+	}
+
+	var key uintptr
+	r1, _, _ := procRegOpenKeyEx.Call(
+		uintptr(hkeyCurrentUser),
+		uintptr(unsafe.Pointer(subKey)),
+		0,
+		uintptr(keySetValue),
+		uintptr(unsafe.Pointer(&key)),
+	)
+	if r1 != 0 {
+		return fmt.Errorf("打开锁屏注册表失败: %w", syscall.Errno(r1))
+	}
+	defer procRegCloseKey.Call(key)
+
+	name, err := syscall.UTF16PtrFromString("BackgroundType")
+	if err != nil {
+		return err
+	}
+
+	var value uint32
+	r1, _, _ = procRegSetValue.Call(
+		key,
+		uintptr(unsafe.Pointer(name)),
+		0,
+		uintptr(regDword),
+		uintptr(unsafe.Pointer(&value)),
+		uintptr(4),
+	)
+	if r1 != 0 {
+		return fmt.Errorf("设置锁屏背景类型失败: %w", syscall.Errno(r1))
+	}
+
+	return nil
+}
+
+// notifyImmersiveChange asks Explorer to reload personalization settings.
+func notifyImmersiveChange() {
+	const (
+		wmSettingChange = 0x001A
+		hwndBroadcast   = 0xFFFF
+	)
+
+	p, err := syscall.UTF16PtrFromString("ImmersiveColorSet")
 	if err != nil {
 		return
 	}

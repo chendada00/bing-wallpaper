@@ -10,11 +10,17 @@ import (
 
 // setWallpaper applies imgPath to every desktop (all displays and all Spaces).
 //
+// macOS has no public API for changing the login window / lock screen image:
+// that setting lives in /Library/Preferences/com.apple.loginwindow and needs
+// administrator rights. The lock screen follows the desktop wallpaper when
+// the user enables "Show wallpaper in login window" in System Settings.
+// Therefore home, lock and both all apply the desktop wallpaper here.
+//
 // macOS applies the wallpaper per "desktop" object, and each monitor/Space pair
 // is one desktop. Looping over `every desktop` is the documented way to cover
 // multiple monitors. Since macOS 14 the first write triggers a one-off system
 // permission prompt, which the installer explains.
-func setWallpaper(imgPath string) error {
+func setWallpaper(imgPath, target string) error {
 	script := fmt.Sprintf(`set picturePath to POSIX file %s
 tell application "System Events"
 	repeat with theDesktop in every desktop

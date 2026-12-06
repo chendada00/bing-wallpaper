@@ -68,12 +68,14 @@ export function canSetDesktopWallpaper() {
  * @param {string[]} options.sources 图片地址，按优先级排列，程序会依次尝试
  * @param {string} options.name 保存的文件名（不含扩展名）
  * @param {string} options.date 备用文件名，通常是壁纸日期
+ * @param {'home'|'lock'|'both'} [options.target] 设置位置，缺省为桌面
  * @returns {string}
  */
 export function buildWallpaperProtocolUrl({
   sources,
   name,
-  date
+  date,
+  target
 }) {
   const valid = (sources || [])
     .filter(Boolean)
@@ -95,6 +97,11 @@ export function buildWallpaperProtocolUrl({
 
   if (date) {
     params.set('date', date)
+  }
+
+  // 只有明确指定的位置才写入链接，旧版助手会忽略这个参数并保持桌面行为。
+  if (target && ['home', 'lock', 'both'].includes(target)) {
+    params.set('target', target)
   }
 
   return `${PROTOCOL}://set?${params.toString()}`
@@ -142,9 +149,10 @@ export function invokeWallpaperProtocol(url) {
  * @param {string} item.sourceImage
  * @param {string} item.preview
  * @param {string} item.image
+ * @param {'home'|'lock'|'both'} [target] 设置位置，缺省为桌面
  * @returns {string}
  */
-export function buildWallpaperUrlForItem(item) {
+export function buildWallpaperUrlForItem(item, target) {
   if (!item) {
     return ''
   }
@@ -160,7 +168,8 @@ export function buildWallpaperUrlForItem(item) {
   return buildWallpaperProtocolUrl({
     sources,
     name: item.date || '',
-    date: item.date || ''
+    date: item.date || '',
+    target
   })
 }
 
@@ -329,10 +338,11 @@ export function resetHelperState({ forget = false } = {}) {
  *   2. 用户自己在引导里点了「已装过，直接设置壁纸」。
  *
  * @param {object} item 壁纸数据
+ * @param {'home'|'lock'|'both'} [target] 设置位置，缺省为桌面
  * @returns {'applied'|'error'}
  */
-export function applyWallpaperNow(item) {
-  const url = buildWallpaperUrlForItem(item)
+export function applyWallpaperNow(item, target) {
+  const url = buildWallpaperUrlForItem(item, target)
 
   if (!url) {
     return 'error'
@@ -355,14 +365,15 @@ export function applyWallpaperNow(item) {
  * 那个弹窗网页关不掉也读不到，只能从源头上避免。
  *
  * @param {object} item 壁纸数据
+ * @param {'home'|'lock'|'both'} [target] 设置位置，缺省为桌面
  * @returns {Promise<'applied'|'confirm'|'missing'|'error'>}
  *   applied 已调起协议
  *   confirm 本浏览器从没记录过安装，没有调用任何协议
  *   missing 确认没装，直接给安装引导
  *   error   壁纸数据里没有可用图片地址
  */
-export async function applyWallpaperWithDetection(item) {
-  const url = buildWallpaperUrlForItem(item)
+export async function applyWallpaperWithDetection(item, target) {
+  const url = buildWallpaperUrlForItem(item, target)
 
   if (!url) {
     return 'error'
@@ -372,7 +383,7 @@ export async function applyWallpaperWithDetection(item) {
 
   // 装过（本次会话或历史记录）：直接调起，一次点击就生效
   if (state === 'installed') {
-    return applyWallpaperNow(item)
+    return applyWallpaperNow(item, target)
   }
 
   // 确认没装：不碰协议，免得弹商店
