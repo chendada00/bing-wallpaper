@@ -1278,6 +1278,11 @@ function stopHeroCountdown() {
   }
 }
 
+// 背景切换参数：CSS 中 .ambient-background-layer.active 的淡入时长必须与之保持一致
+const BACKGROUND_FADE_MS = 1500
+const BACKGROUND_LOCK_MS = BACKGROUND_FADE_MS + 60
+const BACKGROUND_HOVER_DEBOUNCE_MS = 130
+
 const backgroundLayers = ref([
   null,
   null
@@ -1287,7 +1292,17 @@ const backgroundIndex = ref(0)
 const leavingIndex = ref(-1)
 let backgroundLeaveTimer = null
 let backgroundSwitchTimer = null
+let backgroundPendingFrame = null
 let pendingBackgroundItem = null
+// 动画锁定期最后一次悬停目标；解锁后立刻补切换，不再要求用户重新划入
+let queuedBackgroundItem = null
+let backgroundUnmounted = false
+
+function isSameBackground(first, second) {
+  if (!first || !second) return false
+  if (first.date && second.date) return first.date === second.date
+  return first.base64 === second.base64
+}
 
 
 const loadMoreTrigger=ref(null)
@@ -1724,10 +1739,9 @@ function openViewer(item){
 
 
 /*
- * 鼠标划过卡片时切换背景。核心规则：动画期间（1.5s）完全锁定，
- * 期间无论鼠标再怎么划都不响应，背景在整个动画里纹丝不动。
- * 这样快速划过时就绝不会因中途换图而跳变；只有一次动画彻底
- * 结束后，才会响应新的 hover 开始下一次切换。
+ * 鼠标划过卡片时切换背景。
+ * 动画期间不打断当前淡入，但会记住最后一次悬停目标；动画结束后立刻补切换，
+ * 避免用户必须把鼠标移出再移回才生效。
  */
 function setBackground(item) {
 
@@ -1735,8 +1749,9 @@ function setBackground(item) {
     return
   }
 
-  // 淡入动画进行中：直接忽略本次 hover，背景保持不动
+  // 淡入动画进行中：只记录目标，不重启动画
   if (backgroundLeaveTimer !== null) {
+    queuedBackgroundItem = item
     return
   }
 
@@ -1751,71 +1766,103 @@ function setBackground(item) {
     backgroundSwitchTimer = null
     const target = pendingBackgroundItem
     pendingBackgroundItem = null
-    if (target) {
-      applyBackground(target)
+    if (!target) return
+
+    // 防抖等待期间可能已经进入新一轮动画，改为排队而不是丢弃
+    if (backgroundLeaveTimer !== null) {
+      queuedBackgroundItem = target
+      return
     }
-  }, 130)
+
+    applyBackground(target)
+  }, BACKGROUND_HOVER_DEBOUNCE_MS)
 }
 
 
 /*
- * 真正执行背景切换：新层在旧层之上用 1.5s 平滑淡入覆盖，
- * 旧层满不透明托底直到新层完全盖住后才撤下，全程亮度恒定、不闪。
+ * 真正执行背景切换：新层在旧层之上平滑淡入覆盖，旧层满不透明托底，
+ * 直到新层完全盖住后才撤下。全程两层都满不透明，亮度恒定、不闪。
  */
 function applyBackground(item) {
 
-  updateIntroTheme(item)
+  if (!item?.base64) {
+    return
+  }
 
   const current =
     backgroundLayers.value[
       backgroundIndex.value
     ]
 
-  if (current?.date === item.date) {
+  if (isSameBackground(current, item)) {
+    // 目标与当前一致时，清掉队列里的同一目标，避免解锁后空转一次
+    if (isSameBackground(queuedBackgroundItem, item)) {
+      queuedBackgroundItem = null
+    }
     return
   }
 
-  // 动画锁定期间（1.5s）不响应任何切换：背景必须完整播完这一次淡入，
-  // 中途绝不换图、绝不新起一轮，从根上杜绝快速划过时的跳变。
-  // setBackground 已在入口拦截，这里再兜底一次。
+  // 兜底：动画锁定期不并发启动新动画，只记录最后一次目标
   if (backgroundLeaveTimer !== null) {
+    queuedBackgroundItem = item
     return
   }
+
+  updateIntroTheme(item)
 
   const nextIndex =
     backgroundIndex.value === 0
       ? 1
       : 0
 
-  backgroundLayers.value = [
+  const nextLayers = [...backgroundLayers.value]
+  nextLayers[nextIndex] = item
+  backgroundLayers.value = nextLayers
 
-    ...backgroundLayers.value.slice(
-      0,
-      nextIndex
-    ),
-
-    item,
-
-    ...backgroundLayers.value.slice(
-      nextIndex + 1
-    )
-
-  ]
-
-  // 旧层保持满不透明托底，新层在它上面平滑淡入覆盖；
-  // 过渡完成后（1.5s）再撤下旧层，全程亮度恒定。
+  // 旧层保持满不透明托底，新层在它上面淡入覆盖
   leavingIndex.value =
     backgroundIndex.value
 
-  // 动画锁定时长 = 淡入时长(1.5s) + 少量余量，期间 backgroundLeaveTimer 非空，
-  // setBackground 会忽略一切新 hover。等新层完全覆盖、旧层撤下后才解锁。
-  backgroundLeaveTimer = window.setTimeout(() => {
-    leavingIndex.value = -1
-    backgroundLeaveTimer = null
-  }, 1560)
-
   backgroundIndex.value =
     nextIndex
+
+  // 动画锁定时长 = 淡入时长 + 少量余量。期间只允许排队，不允许打断。
+  backgroundLeaveTimer = window.setTimeout(() => {
+    backgroundLeaveTimer = null
+
+    // 旧层失去 leaving 后必须瞬间回到透明，不能带着一次缓慢淡出被下次复用，
+    // 否则下一次切换会让新图从半透明突然出现，看起来就是“跳一下”。
+    leavingIndex.value = -1
+
+    const target = queuedBackgroundItem
+    queuedBackgroundItem = null
+
+    if (
+      !target ||
+      isSameBackground(
+        target,
+        backgroundLayers.value[backgroundIndex.value]
+      )
+    ) {
+      return
+    }
+
+    // 等 Vue 把旧层复位为透明并提交到 DOM 后，再复用它淡入新图。
+    // 这里必须用两帧 rAF：一帧只等 DOM 更新还不够，浏览器可能把复位和复用
+    // 合并成同一次样式计算，导致 opacity 从 1 直接变 1，动画被吞掉。
+    // 两帧之间会经过一次真实的样式计算/绘制，新层才会从 0 慢慢淡到 1。
+    nextTick(() => {
+      if (backgroundUnmounted) return
+
+      backgroundPendingFrame = window.requestAnimationFrame(() => {
+        backgroundPendingFrame = window.requestAnimationFrame(() => {
+          backgroundPendingFrame = null
+          if (backgroundUnmounted || backgroundLeaveTimer !== null) return
+          applyBackground(target)
+        })
+      })
+    })
+  }, BACKGROUND_LOCK_MS)
 }
 
 
@@ -2420,13 +2467,21 @@ onBeforeUnmount(()=>{
   if (mouseEnergyTimer !== null) {
     clearTimeout(mouseEnergyTimer)
   }
+  backgroundUnmounted = true
   if (backgroundLeaveTimer !== null) {
     clearTimeout(backgroundLeaveTimer)
+    backgroundLeaveTimer = null
   }
   if (backgroundSwitchTimer !== null) {
     clearTimeout(backgroundSwitchTimer)
+    backgroundSwitchTimer = null
+  }
+  if (backgroundPendingFrame !== null) {
+    cancelAnimationFrame(backgroundPendingFrame)
+    backgroundPendingFrame = null
   }
   pendingBackgroundItem = null
+  queuedBackgroundItem = null
   document.body.style.overflow=''
 })
 
@@ -2749,8 +2804,10 @@ html[data-theme="dark"] .ambient-background {
 
   z-index: 0;
 
+  /* 关键：普通层不带 opacity 过渡。旧层撤下时必须瞬间回到 0，
+     否则它会带着 1.5s 淡出被下次复用，新图从中途透明度出现就会跳一下。
+     只有 active / leaving 层才启用下面的 opacity 过渡。 */
   transition:
-    opacity 1.5s cubic-bezier(.25, 0.1, .25, 1),
     transform 0.8s cubic-bezier(.2, .8, .2, 1),
     filter 0.55s ease;
 
@@ -2772,17 +2829,24 @@ html[data-theme="dark"] .ambient-background {
   pointer-events: none;
 }
 
-/* 正在淡入的新层：盖在最上，缓慢淡入到完全不透明 */
-.ambient-background-layer.active {
-  opacity: 1;
-
-  z-index: 2;
-}
-
-/* 即将退场的旧层：保持满不透明作为托底，直到新层完全覆盖后再撤下 */
+/* 正在淡入的新层 / 满不透明托底的旧层：只有这两种状态需要 opacity 过渡 */
+.ambient-background-layer.active,
 .ambient-background-layer.leaving {
   opacity: 1;
 
+  transition:
+    opacity 1.5s cubic-bezier(.25, 0.1, .25, 1),
+    transform 0.8s cubic-bezier(.2, .8, .2, 1),
+    filter 0.55s ease;
+}
+
+/* 正在淡入的新层：盖在最上，缓慢淡入到完全不透明 */
+.ambient-background-layer.active {
+  z-index: 2;
+}
+
+/* 即将退场的旧层：保持满不透明作为托底，直到新层完全覆盖后再瞬间撤下 */
+.ambient-background-layer.leaving {
   z-index: 1;
 }
 
@@ -3614,6 +3678,8 @@ html[data-theme="dark"] .history-result-more button:hover {
 
 }
 @media (prefers-reduced-motion: reduce) {
+  /* 只影响普通层的位移/滤镜；active/leaving 的交叉淡入必须保留，
+     否则背景就只是延迟后瞬间换图，反而更刺眼。 */
   .ambient-background-layer {
     transition: none;
     transform: scale(1.1);
