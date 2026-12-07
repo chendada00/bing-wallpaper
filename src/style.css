@@ -44,11 +44,11 @@ button {
 
 /* 背景白蒙层统一调参入口：数值越小越淡、壁纸越清楚 */
 :root {
-  --ambient-overlay-glow: 0.18;
-  --ambient-overlay-top: 0.3;
-  --ambient-overlay-mid: 0.4;
-  --ambient-overlay-bottom: 0.52;
-  --ambient-active-opacity: 0.68;
+  --ambient-overlay-glow: 0.05;
+  --ambient-overlay-top: 0.10;
+  --ambient-overlay-mid: 0.14;
+  --ambient-overlay-bottom: 0.20;
+  --ambient-active-opacity: 0.55;
 }
 
 .app {
