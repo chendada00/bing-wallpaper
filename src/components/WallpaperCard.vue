@@ -2014,4 +2014,69 @@ watch(
     transition: none !important;
   }
 }
+
+
+/* ================================
+   深色模式
+   ================================ */
+
+/* 图片占位与加载态：卡片底改成深灰，避免加载时出现纯黑方块 */
+html[data-theme="dark"] .wallpaper-card {
+  background: #1a1c1f;
+}
+
+/* 深色下图片整体压一档亮度，夜里翻列表不会刺眼 */
+html[data-theme="dark"] .wallpaper-image {
+  filter: brightness(0.94) saturate(0.98);
+}
+
+html[data-theme="dark"] .wallpaper-card:hover .wallpaper-image {
+  filter: brightness(1) saturate(1);
+}
+
+/* 底部文字遮罩再加深一点，保证白字对比度 */
+html[data-theme="dark"] .image-mask {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.12) 0%,
+      rgba(0, 0, 0, 0.04) 34%,
+      rgba(0, 0, 0, 0.84) 100%
+    );
+}
+
+html[data-theme="dark"] .date-badge {
+  background: rgba(12, 13, 16, 0.46);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .color-dot {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+html[data-theme="dark"] .card-action {
+  color: color-mix(
+    in srgb,
+    var(--accent-color) 62%,
+    #e8e8e8
+  );
+}
+
+html[data-theme="dark"] .card-wallpaper-hint {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+html[data-theme="dark"] .retry-button {
+  background: rgba(26, 28, 32, 0.88);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+html[data-theme="dark"] .retry-button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+html[data-theme="dark"] .color-fingerprint-info {
+  background: rgba(18, 19, 22, 0.94);
+  border-color: rgba(255, 255, 255, 0.1);
+}
 </style>

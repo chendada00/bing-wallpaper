@@ -31,6 +31,11 @@ body {
       transparent 42%
     ),
     #f7f7f7;
+
+  /* 主题切换时文字与底色平滑过渡，配合高光扫过遮住渐变瞬间的跳变 */
+  transition:
+    color 0.45s ease,
+    background-color 0.45s ease;
 }
 
 
@@ -182,18 +187,16 @@ body {
     letter-spacing: 0.6px;
   }
 }
-@media (prefers-color-scheme: dark) {
-  body {
-    color: #eee;
+html[data-theme="dark"] body {
+  color: #eee;
 
-    background:
-      radial-gradient(
-        circle at 50% -20%,
-        rgba(255, 255, 255, 0.055),
-        transparent 42%
-      ),
-      #101010;
-  }
+  background:
+    radial-gradient(
+      circle at 50% -20%,
+      rgba(255, 255, 255, 0.055),
+      transparent 42%
+    ),
+    #101010;
 }
 
 

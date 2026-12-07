@@ -260,68 +260,20 @@
 
 
 /* =========================================================
-   6. 背景壁纸切换：放大退散 + 新图缓缓铺开
+   6. 背景壁纸切换：新图淡入覆盖旧图，全程不露白底
    ========================================================= */
 
-.ambient-background-layer.leaving {
-  animation: ambient-wallpaper-out 2s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-.ambient-background-layer.active:not(.leaving) {
-  animation: ambient-wallpaper-in 2.2s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-@keyframes ambient-wallpaper-in {
-  from {
-    opacity: 0;
-    transform:
-      translate3d(
-        calc(var(--mouse-x, 0) * 10px),
-        calc(var(--mouse-y, 0) * 10px),
-        0
-      )
-      scale(1.16);
-    filter: blur(50px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
-  }
-
-  to {
-    opacity: 0.68;
-    transform:
-      translate3d(
-        calc(var(--mouse-x, 0) * 6px),
-        calc(var(--mouse-y, 0) * 6px),
-        0
-      )
-      scale(1.12);
-    filter: blur(42px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
-  }
-}
-
-@keyframes ambient-wallpaper-out {
-  from {
-    opacity: 0.68;
-    transform:
-      translate3d(
-        calc(var(--mouse-x, 0) * 6px),
-        calc(var(--mouse-y, 0) * 6px),
-        0
-      )
-      scale(1.12);
-    filter: blur(42px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
-  }
-
-  to {
-    opacity: 0;
-    transform:
-      translate3d(
-        calc(var(--mouse-x, 0) * 12px),
-        calc(var(--mouse-y, 0) * 12px),
-        0
-      )
-      scale(1.24);
-    filter: blur(56px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
-  }
-}
+/*
+ * 旧背景保持完全可见作为托底，不淡出；新背景叠在它上面淡入。
+ * 这样任意时刻至少有一层不透明的壁纸铺满，不会出现两层都半透明、
+ * 透出 body 白底造成的「闪白」。定时器到点后移除 leaving 类，
+ * 旧层才淡出，而此时新层已经完全覆盖，看不见这个过程。
+ */
+/*
+ * 交叉淡入由 App.vue 的 .active/.leaving + transition 统一驱动，不在这里用 keyframe。
+ * （旧实现用 animation 写死 opacity 0.68，与 --ambient-active-opacity:0.55 不一致，
+ *   且旧层退场瞬间露出白底，是「切换完成后又跳一下/闪一下」的根因。）
+ */
 
 
 /* =========================================================

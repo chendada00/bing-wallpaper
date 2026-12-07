@@ -18,6 +18,12 @@
         <!-- 深色遮罩 -->
         <div class="viewer-overlay" />
 
+        <!-- 液态玻璃氛围层：柔光渐变 + 缓慢流动的高光 + 极淡磨砂颗粒 -->
+        <div
+          class="viewer-glass-bg"
+          aria-hidden="true"
+        />
+
         <!-- =====================================================
         * 关闭按钮
         * ===================================================== -->
@@ -2467,6 +2473,105 @@ onBeforeUnmount(() => {
 
 
 /* =========================================================
+ * 液态玻璃氛围层
+ * 在取色光斑之上叠一层「玻璃表面」：边缘高光、缓慢流动的光带、
+ * 极淡的磨砂颗粒。所有高光都保持很低的不透明度，
+ * 既不刺眼，也不影响正文与表格的可读性。
+ * ========================================================= */
+
+.viewer-glass-bg {
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 1;
+
+  pointer-events: none;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      115% 82% at 8% 0%,
+      rgba(255, 255, 255, 0.085),
+      transparent 56%
+    ),
+    radial-gradient(
+      90% 76% at 94% 100%,
+      rgba(162, 202, 255, 0.055),
+      transparent 62%
+    ),
+    radial-gradient(
+      72% 58% at 52% 44%,
+      rgba(255, 255, 255, 0.028),
+      transparent 74%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.024),
+      rgba(255, 255, 255, 0.004) 44%,
+      rgba(2, 4, 8, 0.2)
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.085),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.02),
+    inset 0 0 140px rgba(0, 0, 0, 0.2);
+}
+
+/* 缓慢漂移的高光带：玻璃折射出的柔光 */
+.viewer-glass-bg::before {
+  content: '';
+
+  position: absolute;
+
+  inset: -35% -25%;
+
+  background:
+    linear-gradient(
+      112deg,
+      transparent 32%,
+      rgba(255, 255, 255, 0.05) 45%,
+      rgba(255, 255, 255, 0.018) 52%,
+      transparent 64%
+    );
+
+  animation: viewer-glass-flow 26s ease-in-out infinite alternate;
+}
+
+/* 极淡的磨砂颗粒，消除大面积渐变的色带 */
+.viewer-glass-bg::after {
+  content: '';
+
+  position: absolute;
+
+  inset: 0;
+
+  opacity: 0.05;
+
+  mix-blend-mode: soft-light;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes viewer-glass-flow {
+  from {
+    transform: translate3d(-8%, -2%, 0) rotate(-1.5deg);
+  }
+
+  to {
+    transform: translate3d(8%, 3%, 0) rotate(1.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer-glass-bg::before {
+    animation: none;
+  }
+}
+
+
+/* =========================================================
  * 唯一滚动区域
  * ========================================================= */
 
@@ -4532,6 +4637,51 @@ onBeforeUnmount(() => {
   .flower-loader {
     animation: none;
   }
+}
+
+/* =========================================================
+   深色模式：大图查看器整体是沉浸深色，把纯白按钮压一档
+   ========================================================= */
+html[data-theme="dark"] .download-button {
+  color: #17191c;
+  background: rgba(220, 226, 232, 0.9);
+}
+
+html[data-theme="dark"] .download-button:hover {
+  background: rgba(234, 239, 243, 0.96);
+}
+
+html[data-theme="dark"] .viewer-progress-bar,
+html[data-theme="dark"] .viewer-progress-indeterminate {
+  background: rgba(226, 232, 238, 0.85);
+}
+
+/* 显示器外壳在深色下改成深灰，避免一圈白色边框照亮整个沉浸页 */
+html[data-theme="dark"] .viewer-monitor-bezel {
+  background: linear-gradient(145deg, #30343a 0%, #23262b 42%, #1b1e22 100%);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .viewer-monitor-neck {
+  background: linear-gradient(90deg, #24272c 0%, #3a3f46 45%, #202329 100%);
+  box-shadow:
+    inset 1px 0 rgba(255, 255, 255, 0.06),
+    inset -1px 0 rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .viewer-monitor-base {
+  background: linear-gradient(180deg, #3a3f46 0%, #25282d 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .viewer-monitor-brand {
+  background: rgba(180, 190, 200, 0.18);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 </style>

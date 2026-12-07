@@ -911,92 +911,91 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 深色系统主题 */
-@media (prefers-color-scheme: dark) {
-  .month-trigger {
+/* 深色主题 */
+html[data-theme="dark"] .month-trigger {
     border-color: rgba(255, 255, 255, 0.1);
     background: rgba(35, 35, 35, 0.7);
     color: #eee;
   }
 
-  .month-trigger:hover,
-  .month-trigger.active {
+html[data-theme="dark"] .month-trigger:hover,
+html[data-theme="dark"] .month-trigger.active {
     background: rgba(55, 55, 55, 0.9);
     border-color: rgba(255, 255, 255, 0.2);
   }
 
-  .month-backdrop {
+html[data-theme="dark"] .month-backdrop {
     background: rgba(0, 0, 0, 0.46);
   }
 
-  .month-dialog {
+html[data-theme="dark"] .month-dialog {
     border-color: rgba(255, 255, 255, 0.17);
     background: rgba(35, 36, 34, 0.78);
     color: #eee;
   }
 
-  .month-heading h2,
-  .month-summary strong,
-  .year-heading h3 {
+html[data-theme="dark"] .month-heading h2,
+html[data-theme="dark"] .month-summary strong,
+html[data-theme="dark"] .year-heading h3 {
     color: #f0f0eb;
   }
 
-  .month-heading p,
-  .month-eyebrow,
-  .month-summary,
-  .year-heading span,
-  .month-number,
-  .month-count,
-  .month-footer-note {
+html[data-theme="dark"] .month-heading p,
+html[data-theme="dark"] .month-eyebrow,
+html[data-theme="dark"] .month-summary,
+html[data-theme="dark"] .year-heading span,
+html[data-theme="dark"] .month-number,
+html[data-theme="dark"] .month-count,
+html[data-theme="dark"] .month-footer-note {
     color: #b2b3aa;
   }
 
-  .month-summary {
+html[data-theme="dark"] .month-summary {
     border-color: rgba(255, 255, 255, 0.1);
     background: rgba(255, 255, 255, 0.055);
   }
 
-  .summary-divider {
+html[data-theme="dark"] .summary-divider {
     background: rgba(255, 255, 255, 0.17);
   }
 
-  .month-close,
-  .month-cancel,
-  .month-retry {
+html[data-theme="dark"] .month-close,
+html[data-theme="dark"] .month-cancel,
+html[data-theme="dark"] .month-retry {
     border-color: rgba(255, 255, 255, 0.12);
     background: rgba(255, 255, 255, 0.07);
     color: #eee;
   }
 
-  .month-close:hover,
-  .month-cancel:hover {
+html[data-theme="dark"] .month-close:hover,
+html[data-theme="dark"] .month-cancel:hover {
     background: rgba(255, 255, 255, 0.14);
   }
 
-  .month-option {
+html[data-theme="dark"] .month-option {
     border-color: rgba(255, 255, 255, 0.1);
     background: rgba(255, 255, 255, 0.045);
     color: #eee;
   }
 
-  .month-option:hover:not(:disabled) {
+html[data-theme="dark"] .month-option:hover:not(:disabled) {
     border-color: rgba(255, 255, 255, 0.2);
     background: rgba(255, 255, 255, 0.1);
   }
 
-  .month-option.selected {
+html[data-theme="dark"] .month-option.selected {
     border-color: #8a987d;
     background: rgba(100, 119, 85, 0.35);
   }
 
-  .month-option.selected .month-name {
+html[data-theme="dark"] .month-option.selected .month-name {
     color: #e8eedf;
   }
 
-  .month-dialog-footer {
+html[data-theme="dark"] .month-dialog-footer {
     border-top-color: rgba(255, 255, 255, 0.1);
   }
-}
+
 
 @media (prefers-reduced-motion: reduce) {
   .month-trigger,

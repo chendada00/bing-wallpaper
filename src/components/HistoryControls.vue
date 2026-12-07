@@ -412,19 +412,39 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .history-more-button:hover,
-  .history-more-button.active { background: rgba(255,255,255,.08); }
-  .history-menu,
-  .history-dialog { background: rgba(28,28,28,.94); color: #eee; border-color: rgba(255,255,255,.1); }
-  .history-menu-copy strong,
-  .history-dialog h2 { color: #eee; }
-  .history-menu-copy small,
-  .history-dialog p { color: #aaa; }
-  .history-menu-item:hover { background: rgba(255,255,255,.06); }
-  .history-menu-icon { background: rgba(255,255,255,.08); }
-  .history-shortcut kbd { border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
-  .history-cancel { border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.06); color: #bbb; }
-  .history-confirm { background: #fff; color: #111; }
+html[data-theme="dark"] .history-more-button:hover,
+html[data-theme="dark"] .history-more-button.active { background: rgba(255,255,255,.08); }
+html[data-theme="dark"] .history-menu,
+html[data-theme="dark"] .history-dialog { background: rgba(28,28,28,.94); color: #eee; border-color: rgba(255,255,255,.1); }
+html[data-theme="dark"] .history-menu-copy strong,
+html[data-theme="dark"] .history-dialog h2 { color: #eee; }
+html[data-theme="dark"] .history-menu-copy small,
+html[data-theme="dark"] .history-dialog p { color: #aaa; }
+html[data-theme="dark"] .history-menu-item:hover { background: rgba(255,255,255,.06); }
+html[data-theme="dark"] .history-menu-icon { background: rgba(255,255,255,.08); }
+html[data-theme="dark"] .history-shortcut kbd { border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
+html[data-theme="dark"] .history-cancel { border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.06); color: #bbb; }
+html[data-theme="dark"] .history-confirm { background: #d9dee3; color: #17191c; }
+html[data-theme="dark"] .history-dialog-tip { color: #b0b0b0 !important; }
+
+/* 深色模式：弹窗内部细节 */
+html[data-theme="dark"] .history-dialog-icon {
+  background: rgba(255,255,255,.08);
+  color: #ddd;
 }
+
+html[data-theme="dark"] .history-dialog-backdrop {
+  background: rgba(0,0,0,.6);
+}
+
+html[data-theme="dark"] .history-shortcut kbd {
+  color: #b5b5b5;
+  border-color: rgba(255,255,255,.1);
+  background: rgba(255,255,255,.04);
+}
+
+html[data-theme="dark"] .history-more-dot {
+  opacity: .55;
+}
+
 </style>

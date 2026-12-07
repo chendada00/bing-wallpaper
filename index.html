@@ -7,12 +7,42 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0"
     />
-  
+
     <meta
       name="theme-color"
-      content="#111827"
+      content="#f7f7f7"
     />
-  
+
+    <!-- 深色模式：在首屏渲染前确定主题，避免页面先白后黑闪烁 -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var mode = 'system';
+
+        try {
+          var saved = localStorage.getItem('bing-wallpaper-theme');
+          if (saved === 'dark' || saved === 'light' || saved === 'system') {
+            mode = saved;
+          }
+        } catch (err) {}
+
+        var dark =
+          mode === 'dark' ||
+          (mode === 'system' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        var theme = dark ? 'dark' : 'light';
+
+        root.setAttribute('data-theme', theme);
+        root.style.colorScheme = theme;
+
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+          meta.setAttribute('content', dark ? '#101010' : '#f7f7f7');
+        }
+      })();
+    </script>
+
     <meta
       name="description"
       content="每日 Bing 高清壁纸收藏，永久保存历史壁纸，支持浏览、搜索和下载历史 Bing Wallpaper。"

@@ -786,75 +786,98 @@ const guideVisible = ref(false)
    深色模式
 ================================= */
 
-@media (prefers-color-scheme: dark) {
-  .site-footer {
-    background: rgba(25, 25, 25, 0.78);
-    border-top-color: rgba(255, 255, 255, 0.09);
-  }
+html[data-theme="dark"] .site-footer {
+  background: rgba(25, 25, 25, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
 
-  .footer-meta {
-    border-top-color: rgba(255, 255, 255, 0.09);
-  }
+html[data-theme="dark"] .footer-meta {
+  border-top-color: rgba(255, 255, 255, 0.09);
+}
 
-  .gc-trigger {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.08);
-    color: #bbb;
-  }
+html[data-theme="dark"] .gc-trigger {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.08);
+  color: #bbb;
+}
 
-  .gc-trigger strong {
-    color: #eee;
-  }
+html[data-theme="dark"] .gc-trigger strong {
+  color: #eee;
+}
 
-  .back-top {
-    background: rgba(255, 255, 255, 0.09);
-  }
+html[data-theme="dark"] .back-top {
+  background: rgba(255, 255, 255, 0.09);
+}
 
   /* 深色下换成半透明蓝紫，保持「高亮但不过分」 */
-  .wallpaper-guide-trigger {
-    border-color: rgba(147, 197, 253, 0.45);
+html[data-theme="dark"] .wallpaper-guide-trigger {
+  border-color: rgba(147, 197, 253, 0.45);
 
-    background:
-      linear-gradient(
-        135deg,
-        rgba(96, 165, 250, 0.26),
-        rgba(129, 140, 248, 0.26)
-      );
+  background:
+    linear-gradient(
+      135deg,
+      rgba(96, 165, 250, 0.26),
+      rgba(129, 140, 248, 0.26)
+    );
 
-    color: #dbeafe;
-  }
-
-  .wallpaper-guide-trigger-icon {
-    background: rgba(147, 197, 253, 0.2);
-
-    color: #dbeafe;
-  }
-
-  .gc-panel {
-    background: rgba(35, 35, 35, 0.96);
-    color: #eee;
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-
-  .gc-panel-heading {
-    border-bottom-color: rgba(255, 255, 255, 0.1);
-  }
-
-  .gc-stat-grid,
-  .gc-panel-footer {
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-
-  .gc-panel-heading span,
-  .gc-total-block > span,
-  .gc-stat-item > span {
-    color: #aaa;
-  }
-
-  .gc-panel-footer {
-    color: #999;
-  }
+  color: #dbeafe;
 }
+
+html[data-theme="dark"] .wallpaper-guide-trigger-icon {
+  background: rgba(147, 197, 253, 0.2);
+
+  color: #dbeafe;
+}
+
+html[data-theme="dark"] .gc-panel {
+  background: rgba(35, 35, 35, 0.96);
+  color: #eee;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .gc-panel-heading {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .gc-stat-grid,
+html[data-theme="dark"] .gc-panel-footer {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .gc-panel-heading span,
+html[data-theme="dark"] .gc-total-block > span,
+html[data-theme="dark"] .gc-stat-item > span {
+  color: #aaa;
+}
+
+html[data-theme="dark"] .gc-panel-footer {
+  color: #999;
+}
+
+/* 深色下品牌与备案文字稍微提亮，避免灰得看不清 */
+html[data-theme="dark"] .brand-wrapper {
+  color: #dcdcdc;
+}
+
+html[data-theme="dark"] .at-symbol,
+html[data-theme="dark"] .link-item,
+html[data-theme="dark"] .copyright {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .back-top {
+  color: #c4c4c4;
+}
+
+html[data-theme="dark"] .back-top:hover {
+  color: #e8e8e8;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .personal-link:hover {
+  color: #93b4ff;
+}
+
 
 /* =================================
    减少动态效果

@@ -900,19 +900,13 @@ function leaveTimeline() {
    深色模式
    ========================================================= */
 
-@media (prefers-color-scheme: dark) {
-  .timeline {
-    --timeline-text:
-      rgba(235, 235, 235, 0.5);
+html[data-theme="dark"] .timeline {
+  --timeline-text: rgba(235, 235, 235, 0.5);
+  --timeline-text-hover: rgba(255, 255, 255, 0.86);
+  --timeline-text-active: #ffffff;
+}
 
-    --timeline-text-hover:
-      rgba(255, 255, 255, 0.86);
-
-    --timeline-text-active:
-      #ffffff;
-  }
-
-  .timeline-shell {
+html[data-theme="dark"] .timeline-shell {
     border-color:
       rgba(255, 255, 255, 0.12);
 
@@ -928,12 +922,12 @@ function leaveTimeline() {
       inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
-  .timeline-action {
+html[data-theme="dark"] .timeline-action {
     color:
       rgba(255, 255, 255, 0.48);
   }
 
-  .timeline-action:hover {
+html[data-theme="dark"] .timeline-action:hover {
     color:
       rgba(255, 255, 255, 0.9);
 
@@ -941,7 +935,7 @@ function leaveTimeline() {
       rgba(255, 255, 255, 0.08);
   }
 
-  .timeline-node-ring {
+html[data-theme="dark"] .timeline-node-ring {
     border-color:
       rgba(220, 220, 220, 0.34);
 
@@ -949,12 +943,12 @@ function leaveTimeline() {
       rgba(30, 30, 30, 0.5);
   }
 
-  .timeline-node-core {
+html[data-theme="dark"] .timeline-node-core {
     background:
       rgba(230, 230, 230, 0.48);
   }
 
-  .timeline-item:hover .timeline-node-ring {
+html[data-theme="dark"] .timeline-item:hover .timeline-node-ring {
     border-color:
       rgba(255, 255, 255, 0.65);
 
@@ -962,7 +956,7 @@ function leaveTimeline() {
       rgba(40, 40, 40, 0.7);
   }
 
-  .timeline-item.active .timeline-node-halo {
+html[data-theme="dark"] .timeline-item.active .timeline-node-halo {
     background:
       rgba(255, 255, 255, 0.045);
 
@@ -971,7 +965,7 @@ function leaveTimeline() {
       0 0 18px rgba(255, 255, 255, 0.08);
   }
 
-  .timeline-item.active .timeline-node-ring {
+html[data-theme="dark"] .timeline-item.active .timeline-node-ring {
     border-color:
       rgba(255, 255, 255, 0.92);
 
@@ -982,9 +976,14 @@ function leaveTimeline() {
       0 0 0 3px rgba(255, 255, 255, 0.04);
   }
 
-  .timeline-item.active .timeline-node-core {
+html[data-theme="dark"] .timeline-item.active .timeline-node-core {
     background: #ffffff;
-  }
+}
+
+/* 深色下箭头按钮的可用态更清晰 */
+
+html[data-theme="dark"] .timeline-action:disabled {
+  opacity: 0.35;
 }
 
 

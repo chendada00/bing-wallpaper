@@ -575,35 +575,7 @@ function clear() {
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .color-menu {
-    color: #eee;
-    background: rgba(34, 35, 33, .80);
-    border-color: rgba(255, 255, 255, .13);
-    box-shadow: 0 16px 42px rgba(0, 0, 0, .35);
-  }
 
-  .color-title,
-  .preset-title {
-    color: #eee;
-  }
-
-  .current-color {
-    color: #ddd;
-  }
-
-  .current-color small {
-    color: #aaa;
-  }
-
-  .divider {
-    background: rgba(255, 255, 255, .13);
-  }
-
-  .dot.active {
-    border-color: #fff;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .color-menu {
@@ -779,4 +751,87 @@ function clear() {
 
 }
 
+
+html[data-theme="dark"] .color-menu {
+  color: #eee;
+  background: rgba(34, 35, 33, .80);
+  border-color: rgba(255, 255, 255, .13);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .35);
+}
+
+html[data-theme="dark"] .color-title,
+html[data-theme="dark"] .preset-title {
+  color: #eee;
+}
+
+html[data-theme="dark"] .current-color {
+  color: #ddd;
+}
+
+html[data-theme="dark"] .current-color small {
+  color: #aaa;
+}
+
+html[data-theme="dark"] .divider {
+  background: rgba(255, 255, 255, .13);
+}
+
+html[data-theme="dark"] .dot.active {
+  border-color: #fff;
+}
+
+
+/* ================================
+   深色模式：搜索框本体
+   （浅色玻璃底在深色下会发白，这里整体换成深灰玻璃）
+   ================================ */
+
+html[data-theme="dark"] .search-box {
+  background: rgba(32, 34, 37, 0.78);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="dark"] .search-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+html[data-theme="dark"] .search-scope {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .search-scope button {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .search-scope button.active {
+  color: #f0f0f0;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .search-box input {
+  color: #ededed;
+}
+
+html[data-theme="dark"] .search-box input::placeholder {
+  color: #8a8a8a;
+}
+
+html[data-theme="dark"] .search-submit {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d6d6d6;
+}
+
+html[data-theme="dark"] .search-submit:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+html[data-theme="dark"] .clear {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .color-icon {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16);
+}
 </style>

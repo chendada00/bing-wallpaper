@@ -411,4 +411,57 @@ onBeforeUnmount(() => {
 .update-fade-leave-to {
   opacity: 0;
 }
+
+
+/* ================================
+   深色模式
+   ================================ */
+
+html[data-theme="dark"] .app-update-dialog {
+  background: #1c1e21;
+  color: #ececec;
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="dark"] .app-update-subtitle {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .app-update-versions {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+html[data-theme="dark"] .app-update-versions small,
+html[data-theme="dark"] .app-update-versions > span {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .app-update-versions .latest {
+  color: #f08a92;
+}
+
+html[data-theme="dark"] .app-update-notes p {
+  color: #a8a8a8;
+}
+
+html[data-theme="dark"] .app-update-download {
+  background: #e9e9e9;
+  color: #1a1a1a;
+}
+
+html[data-theme="dark"] .app-update-later {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .app-update-release {
+  color: #8a8a8a;
+}
+
+html[data-theme="dark"] .app-update-feedback {
+  background: rgba(40, 42, 46, 0.95);
+  color: #ececec;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
 </style>

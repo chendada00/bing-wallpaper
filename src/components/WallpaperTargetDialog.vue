@@ -361,6 +361,48 @@ function close() {
   opacity: .5;
 }
 
+/* 深色模式：这是 App 端选壁纸目标的弹窗，浅色下原本是整块纯白，夜里会刺眼 */
+html[data-theme="dark"] .wallpaper-target-dialog {
+  color: #ededed;
+  background: rgba(28, 30, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .wallpaper-target-subtitle {
+  color: #a2a2a2;
+}
+
+html[data-theme="dark"] .wallpaper-target-option {
+  color: #e6e6e6;
+}
+
+html[data-theme="dark"] .wallpaper-target-option:active {
+  background: #34383f;
+}
+
+html[data-theme="dark"] .wallpaper-target-option-icon {
+  color: #d6d9dd;
+  background: #333940;
+}
+
+html[data-theme="dark"] .wallpaper-target-option-content small {
+  color: #9a9a9a;
+}
+
+html[data-theme="dark"] .wallpaper-target-arrow {
+  color: #8a8a8a;
+}
+
+html[data-theme="dark"] .wallpaper-target-note {
+  color: #b7bac0;
+  background: #2b2e34;
+}
+
+html[data-theme="dark"] .wallpaper-target-cancel {
+  color: #d8d8d8;
+  background: #31353b;
+}
+
 .wallpaper-target-dialog-enter-active,
 .wallpaper-target-dialog-leave-active {
   transition: opacity .2s ease;

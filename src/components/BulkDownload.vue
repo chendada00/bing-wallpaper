@@ -2116,182 +2116,7 @@ onBeforeUnmount(() => {
 }
 
 /* Dark mode */
-@media (prefers-color-scheme: dark) {
-  .bulk-download-trigger {
-    color: #eee;
-    background: rgba(38, 40, 43, 0.84);
-    border-color: rgba(255, 255, 255, 0.14);
-  }
 
-  .bulk-download-trigger:hover {
-    background: rgba(52, 55, 59, 0.95);
-  }
-
-  .bulk-dialog {
-    color: #e9ecef;
-    background: rgba(35, 38, 41, 0.98);
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-
-  .bulk-dialog-header h2,
-  .bulk-progress-heading h3,
-  .bulk-quality-copy strong,
-  .bulk-progress-summary strong,
-  .bulk-range-heading strong,
-  .bulk-calendar-header strong,
-  .bulk-calendar-selection strong,
-  .bulk-settings-heading strong,
-  .bulk-ai-info-item strong,
-  .bulk-limit strong {
-    color: #edf0f2;
-  }
-
-  .bulk-dialog-header p,
-  .bulk-hint,
-  .bulk-dialog-footer,
-  .bulk-range-heading small,
-  .bulk-settings-heading small,
-  .bulk-ai-info-item small,
-  .bulk-quality-copy small,
-  .bulk-limit,
-  .bulk-presets-hint {
-    color: #a5adb4;
-  }
-
-  .bulk-close,
-  .bulk-calendar-nav,
-  .bulk-date-presets button,
-  .bulk-secondary {
-    color: #d8dde1;
-    background: #30363b;
-    border-color: #4a5157;
-  }
-
-  .bulk-range-card,
-  .bulk-calendar,
-  .bulk-settings-content {
-    background: rgba(40, 45, 49, 0.72);
-    border-color: #41494f;
-  }
-
-  .bulk-count-badge {
-    color: #a7d4bc;
-    background: rgba(67, 118, 90, 0.28);
-  }
-
-  .bulk-range-count {
-    color: #c3d4e0;
-    background: rgba(114, 137, 154, 0.22);
-  }
-
-  .bulk-calendar-day {
-    color: #dce2e6;
-  }
-
-  .bulk-calendar-day:hover:not(:disabled):not(.is-selected) {
-    background: #333c42;
-  }
-
-  .bulk-calendar-day.is-outside {
-    color: #666f76;
-  }
-
-  .bulk-calendar-day.is-in-range {
-    color: #d6e2e9;
-    background: #34434d;
-  }
-
-  .bulk-calendar-day.is-selected {
-    color: #fff;
-    background: #607f94;
-  }
-
-  .bulk-quality-option,
-  .bulk-ai-info-item {
-    background: #292e33;
-    border-color: #444b51;
-  }
-
-  .bulk-quality-option.selected {
-    background: #303c45;
-    border-color: #72899a;
-  }
-
-  .bulk-quality-tag,
-  .bulk-settings-icon,
-  .bulk-ai-info-icon {
-    color: #c0ced7;
-    background: #323c44;
-    border-color: #465761;
-  }
-
-  .bulk-settings-note {
-    color: #c0ced7;
-    background: rgba(52, 65, 74, 0.58);
-    border-color: #465761;
-  }
-
-  .bulk-settings-note-icon {
-    color: #c0ced7;
-    border-color: #718a9b;
-  }
-
-  .bulk-notice {
-    color: #d5bd91;
-    background: #393329;
-    border-color: #62543e;
-  }
-
-  .bulk-primary {
-    color: #20262b;
-    background: #d7e0e6;
-    border-color: #d7e0e6;
-  }
-
-  .bulk-primary:hover:not(:disabled) {
-    background: #e8eef2;
-  }
-
-  .bulk-danger {
-    color: #e0a3a3;
-    background: #392b2b;
-    border-color: #614040;
-  }
-
-  .bulk-progress-track {
-    background: #3a4147;
-  }
-
-  .bulk-stats {
-    border-color: #41484e;
-  }
-
-  .bulk-stats strong {
-    color: #e0e5e8;
-  }
-
-  .bulk-dialog-footer {
-    background: rgba(25, 27, 30, 0.96);
-    border-color: #41484e;
-  }
-
-  .bulk-mode-switch {
-    background: rgba(255, 255, 255, 0.04);
-    border-color: #41494f;
-  }
-
-  .bulk-mode-slider {
-    background: #d7e0e6;
-  }
-
-  .bulk-mode-option.selected {
-    color: #20262b;
-  }
-
-  .bulk-mode-option:not(.selected) {
-    color: #c5cdd3;
-  }
-}
 
 /* Mobile & narrow viewport adjustments */
 @media (max-width: 680px) {
@@ -2505,5 +2330,222 @@ onBeforeUnmount(() => {
   .bulk-mode-switch.is-ai .bulk-mode-slider {
     transform: none !important;
   }
+}
+
+html[data-theme="dark"] .bulk-download-trigger {
+  color: #eee;
+  background: rgba(38, 40, 43, 0.84);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .bulk-download-trigger:hover {
+  background: rgba(52, 55, 59, 0.95);
+}
+
+html[data-theme="dark"] .bulk-dialog {
+  color: #e9ecef;
+  background: rgba(35, 38, 41, 0.98);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .bulk-dialog-header h2,
+html[data-theme="dark"] .bulk-progress-heading h3,
+html[data-theme="dark"] .bulk-quality-copy strong,
+html[data-theme="dark"] .bulk-progress-summary strong,
+html[data-theme="dark"] .bulk-range-heading strong,
+html[data-theme="dark"] .bulk-calendar-header strong,
+html[data-theme="dark"] .bulk-calendar-selection strong,
+html[data-theme="dark"] .bulk-settings-heading strong,
+html[data-theme="dark"] .bulk-ai-info-item strong,
+html[data-theme="dark"] .bulk-limit strong {
+  color: #edf0f2;
+}
+
+html[data-theme="dark"] .bulk-dialog-header p,
+html[data-theme="dark"] .bulk-hint,
+html[data-theme="dark"] .bulk-dialog-footer,
+html[data-theme="dark"] .bulk-range-heading small,
+html[data-theme="dark"] .bulk-settings-heading small,
+html[data-theme="dark"] .bulk-ai-info-item small,
+html[data-theme="dark"] .bulk-quality-copy small,
+html[data-theme="dark"] .bulk-limit,
+html[data-theme="dark"] .bulk-presets-hint {
+  color: #a5adb4;
+}
+
+html[data-theme="dark"] .bulk-close,
+html[data-theme="dark"] .bulk-calendar-nav,
+html[data-theme="dark"] .bulk-date-presets button,
+html[data-theme="dark"] .bulk-secondary {
+  color: #d8dde1;
+  background: #30363b;
+  border-color: #4a5157;
+}
+
+html[data-theme="dark"] .bulk-range-card,
+html[data-theme="dark"] .bulk-calendar,
+html[data-theme="dark"] .bulk-settings-content {
+  background: rgba(40, 45, 49, 0.72);
+  border-color: #41494f;
+}
+
+html[data-theme="dark"] .bulk-count-badge {
+  color: #a7d4bc;
+  background: rgba(67, 118, 90, 0.28);
+}
+
+html[data-theme="dark"] .bulk-range-count {
+  color: #c3d4e0;
+  background: rgba(114, 137, 154, 0.22);
+}
+
+html[data-theme="dark"] .bulk-calendar-day {
+  color: #dce2e6;
+}
+
+html[data-theme="dark"] .bulk-calendar-day:hover:not(:disabled):not(.is-selected) {
+  background: #333c42;
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-outside {
+  color: #666f76;
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-in-range {
+  color: #d6e2e9;
+  background: #34434d;
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-selected {
+  color: #fff;
+  background: #607f94;
+}
+
+html[data-theme="dark"] .bulk-quality-option,
+html[data-theme="dark"] .bulk-ai-info-item {
+  background: #292e33;
+  border-color: #444b51;
+}
+
+html[data-theme="dark"] .bulk-quality-option.selected {
+  background: #303c45;
+  border-color: #72899a;
+}
+
+html[data-theme="dark"] .bulk-quality-tag,
+html[data-theme="dark"] .bulk-settings-icon,
+html[data-theme="dark"] .bulk-ai-info-icon {
+  color: #c0ced7;
+  background: #323c44;
+  border-color: #465761;
+}
+
+html[data-theme="dark"] .bulk-settings-note {
+  color: #c0ced7;
+  background: rgba(52, 65, 74, 0.58);
+  border-color: #465761;
+}
+
+html[data-theme="dark"] .bulk-settings-note-icon {
+  color: #c0ced7;
+  border-color: #718a9b;
+}
+
+html[data-theme="dark"] .bulk-notice {
+  color: #d5bd91;
+  background: #393329;
+  border-color: #62543e;
+}
+
+html[data-theme="dark"] .bulk-primary {
+  color: #1a1e22;
+  background: #c4ced6;
+  border-color: #c4ced6;
+}
+
+html[data-theme="dark"] .bulk-primary:hover:not(:disabled) {
+  background: #d6dfe6;
+}
+
+html[data-theme="dark"] .bulk-danger {
+  color: #e0a3a3;
+  background: #392b2b;
+  border-color: #614040;
+}
+
+html[data-theme="dark"] .bulk-progress-track {
+  background: #3a4147;
+}
+
+html[data-theme="dark"] .bulk-stats {
+  border-color: #41484e;
+}
+
+html[data-theme="dark"] .bulk-stats strong {
+  color: #e0e5e8;
+}
+
+html[data-theme="dark"] .bulk-dialog-footer {
+  background: rgba(25, 27, 30, 0.96);
+  border-color: #41484e;
+}
+
+html[data-theme="dark"] .bulk-mode-switch {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: #41494f;
+}
+
+html[data-theme="dark"] .bulk-mode-slider {
+  background: #d7e0e6;
+}
+
+html[data-theme="dark"] .bulk-mode-option.selected {
+  color: #20262b;
+}
+
+html[data-theme="dark"] .bulk-mode-option:not(.selected) {
+  color: #c5cdd3;
+}
+
+
+/* ==========================================================
+   深色模式：后半段覆盖样式（补充在浅色规则之后）
+   ========================================================== */
+
+html[data-theme="dark"] .bulk-mode-switch {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme="dark"] .bulk-mode-slider {
+  background: linear-gradient(135deg, #4a5c69, #38474f);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .bulk-mode-switch.is-ai .bulk-mode-slider {
+  background: linear-gradient(135deg, #5b6b52, #47553f);
+}
+
+html[data-theme="dark"] .bulk-mode-option.selected {
+  color: #f2f5f7;
+}
+
+html[data-theme="dark"] .bulk-calendar-nav:hover:not(:disabled) {
+  background: #3a4249;
+  border-color: #56646e;
+}
+
+html[data-theme="dark"] .bulk-settings-content {
+  background: rgba(40, 45, 49, 0.72);
+}
+
+html[data-theme="dark"] .bulk-ai-panel {
+  background: rgba(38, 46, 38, 0.72);
+  border-color: rgba(126, 152, 118, 0.24);
+}
+
+html[data-theme="dark"] .bulk-dialog-mask {
+  background: rgba(0, 0, 0, 0.62);
 }
 </style>

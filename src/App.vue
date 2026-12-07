@@ -5,6 +5,13 @@
     :style="{ '--chrome-header-height': chromeHeaderHeight + 'px' }"
   >
 
+    <!-- 主题切换高光扫过：一道柔光从左掠到右，切换瞬间被光带遮住 -->
+    <div
+      v-if="themeSweeping"
+      class="theme-sweep"
+      aria-hidden="true"
+    />
+
     <div class="ambient-background">
 
       <div
@@ -495,38 +502,113 @@
     
     <NotificationToast />
 
-    <!-- 主页面导航显隐：所有客户端（含 App）均可使用 -->
-    <button
-      v-if="!viewerVisible"
-      type="button"
-      class="chrome-toggle"
-      :class="{ 'is-collapsed': chromeHidden }"
-      :aria-label="chromeHidden ? '显示顶部和底部导航' : '隐藏顶部和底部导航'"
-      :aria-pressed="chromeHidden"
-      :title="chromeHidden ? '显示导航栏' : '隐藏导航栏'"
-      @click="toggleChrome"
+    <!--
+      右下角悬浮控件组：
+      1. 主题切换（跟随系统 / 深色 / 浅色）
+      2. 顶部底栏显隐
+      两个按钮同一列、同一种玻璃质感，视觉上是一组，不额外抢占版面。
+      查看大图时只保留主题按钮（沉浸模式下导航按钮无意义）。
+    -->
+    <div
+      class="floating-controls"
+      :class="{ 'is-viewer': viewerVisible }"
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="22"
-        height="22"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
+      <button
+        type="button"
+        class="chrome-toggle theme-toggle"
+        :class="`is-${themeMode}`"
+        :aria-label="themeButtonLabel"
+        :aria-pressed="isDark"
+        :data-tip="themeButtonTitle"
+        @click="toggleTheme"
       >
-        <path
-          d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"
-        />
-        <circle cx="12" cy="12" r="2.8" />
-        <path
-          v-if="chromeHidden"
-          d="M4 4 20 20"
-        />
-      </svg>
-    </button>
+        <!-- 跟随系统：半日半月 -->
+        <svg
+          v-if="themeMode === 'system'"
+          viewBox="0 0 24 24"
+          width="21"
+          height="21"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="8" />
+          <path
+            d="M12 4a8 8 0 0 1 0 16Z"
+            fill="currentColor"
+            stroke="none"
+          />
+        </svg>
+
+        <!-- 手动深色：月亮 -->
+        <svg
+          v-else-if="themeMode === 'dark'"
+          viewBox="0 0 24 24"
+          width="21"
+          height="21"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5 8.6 8.6 0 1 0 20.5 14.3Z" />
+        </svg>
+
+        <!-- 手动浅色：太阳 -->
+        <svg
+          v-else
+          viewBox="0 0 24 24"
+          width="21"
+          height="21"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+        </svg>
+      </button>
+
+      <button
+        v-if="!viewerVisible"
+        type="button"
+        class="chrome-toggle"
+        :class="{ 'is-collapsed': chromeHidden }"
+        :aria-label="chromeHidden ? '显示顶部和底部导航' : '隐藏顶部和底部导航'"
+        :aria-pressed="chromeHidden"
+        :data-tip="chromeHidden ? '显示导航栏' : '隐藏导航栏'"
+        @click="toggleChrome"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"
+          />
+          <circle cx="12" cy="12" r="2.8" />
+          <path
+            v-if="chromeHidden"
+            d="M4 4 20 20"
+          />
+        </svg>
+      </button>
+    </div>
 
   </div>
 </template>
@@ -572,6 +654,45 @@ import {
 import {
   useHistoryIndex
 } from './composables/useHistoryIndex'
+
+import {
+  useTheme
+} from './composables/useTheme'
+
+// 主题：默认跟随系统，可手动切换
+const {
+  mode: themeMode,
+  isDark,
+  sweepKey: themeSweepKey,
+  toggleTheme
+} = useTheme()
+
+// 主题切换高光扫过：sweepKey 变化时重新挂载扫光层以重播动画
+const themeSweeping = ref(false)
+let themeSweepTimer = null
+watch(themeSweepKey, key => {
+  if (!key) return
+  themeSweeping.value = false
+  nextTick(() => {
+    themeSweeping.value = true
+    if (themeSweepTimer) clearTimeout(themeSweepTimer)
+    themeSweepTimer = setTimeout(() => {
+      themeSweeping.value = false
+    }, 900)
+  })
+})
+
+const themeButtonTitle = computed(() => {
+  if (themeMode.value === 'dark') return '当前：深色（点击切换为浅色）'
+  if (themeMode.value === 'light') return '当前：浅色（点击切换为跟随系统）'
+  return `当前：跟随系统（点击切换为深色${isDark.value ? '，系统为深色' : '，系统为浅色'}）`
+})
+
+const themeButtonLabel = computed(() => {
+  if (themeMode.value === 'dark') return '切换主题：当前深色，点击切换为浅色'
+  if (themeMode.value === 'light') return '切换主题：当前浅色，点击切换为跟随系统'
+  return '切换主题：当前跟随系统，点击切换为深色'
+})
 
 const {
   items,
@@ -1165,6 +1286,7 @@ const backgroundLayers = ref([
 const backgroundIndex = ref(0)
 const leavingIndex = ref(-1)
 let backgroundLeaveTimer = null
+let backgroundSwitchTimer = null
 let pendingBackgroundItem = null
 
 
@@ -1601,43 +1723,69 @@ function openViewer(item){
 }
 
 
+/*
+ * 鼠标划过卡片时切换背景。核心规则：动画期间（1.5s）完全锁定，
+ * 期间无论鼠标再怎么划都不响应，背景在整个动画里纹丝不动。
+ * 这样快速划过时就绝不会因中途换图而跳变；只有一次动画彻底
+ * 结束后，才会响应新的 hover 开始下一次切换。
+ */
 function setBackground(item) {
 
   if (!item?.base64) {
     return
   }
 
+  // 淡入动画进行中：直接忽略本次 hover，背景保持不动
+  if (backgroundLeaveTimer !== null) {
+    return
+  }
 
-  /*
-   * 背景改变时同步更新首页品牌颜色。
-   */
+  // 短防抖：快速滑过多张卡片期间不切换，停稳约 130ms 后才开始一次切换
+  pendingBackgroundItem = item
+
+  if (backgroundSwitchTimer !== null) {
+    clearTimeout(backgroundSwitchTimer)
+  }
+
+  backgroundSwitchTimer = window.setTimeout(() => {
+    backgroundSwitchTimer = null
+    const target = pendingBackgroundItem
+    pendingBackgroundItem = null
+    if (target) {
+      applyBackground(target)
+    }
+  }, 130)
+}
+
+
+/*
+ * 真正执行背景切换：新层在旧层之上用 1.5s 平滑淡入覆盖，
+ * 旧层满不透明托底直到新层完全盖住后才撤下，全程亮度恒定、不闪。
+ */
+function applyBackground(item) {
+
   updateIntroTheme(item)
-
 
   const current =
     backgroundLayers.value[
       backgroundIndex.value
     ]
 
-
-  if (
-    current?.date === item.date
-  ) {
+  if (current?.date === item.date) {
     return
   }
 
-  // 过渡期间不反复重启动画，记录最后一次悬停目标，结束后再补切换。
+  // 动画锁定期间（1.5s）不响应任何切换：背景必须完整播完这一次淡入，
+  // 中途绝不换图、绝不新起一轮，从根上杜绝快速划过时的跳变。
+  // setBackground 已在入口拦截，这里再兜底一次。
   if (backgroundLeaveTimer !== null) {
-    pendingBackgroundItem = item
     return
   }
-
 
   const nextIndex =
     backgroundIndex.value === 0
       ? 1
       : 0
-
 
   backgroundLayers.value = [
 
@@ -1654,31 +1802,17 @@ function setBackground(item) {
 
   ]
 
-
-  // 旧背景先放大退散，新背景从更紧的取景缓缓铺开，
-  // 避免卡片切换时两层同时淡入淡出造成闪烁。
+  // 旧层保持满不透明托底，新层在它上面平滑淡入覆盖；
+  // 过渡完成后（1.5s）再撤下旧层，全程亮度恒定。
   leavingIndex.value =
     backgroundIndex.value
 
-  if (backgroundLeaveTimer !== null) {
-    clearTimeout(backgroundLeaveTimer)
-  }
-
+  // 动画锁定时长 = 淡入时长(1.5s) + 少量余量，期间 backgroundLeaveTimer 非空，
+  // setBackground 会忽略一切新 hover。等新层完全覆盖、旧层撤下后才解锁。
   backgroundLeaveTimer = window.setTimeout(() => {
     leavingIndex.value = -1
     backgroundLeaveTimer = null
-
-    const pending = pendingBackgroundItem
-    pendingBackgroundItem = null
-
-    if (
-      pending?.date &&
-      pending.date !==
-        backgroundLayers.value[backgroundIndex.value]?.date
-    ) {
-      setBackground(pending)
-    }
-  }, 2200)
+  }, 1560)
 
   backgroundIndex.value =
     nextIndex
@@ -2289,6 +2423,9 @@ onBeforeUnmount(()=>{
   if (backgroundLeaveTimer !== null) {
     clearTimeout(backgroundLeaveTimer)
   }
+  if (backgroundSwitchTimer !== null) {
+    clearTimeout(backgroundSwitchTimer)
+  }
   pendingBackgroundItem = null
   document.body.style.overflow=''
 })
@@ -2460,6 +2597,81 @@ function updateIntroTheme(item) {
 
 <style scoped>
 /* =========================================================
+   主题切换：高光扫过动画
+   ========================================================= */
+
+.theme-sweep {
+  position: fixed;
+
+  inset: 0;
+
+  z-index: 10030;
+
+  overflow: hidden;
+
+  pointer-events: none;
+}
+
+.theme-sweep::before {
+  content: '';
+
+  position: absolute;
+
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+
+  width: 62vw;
+
+  /* 一条斜向柔光带：中心是亮白，两侧带一点冷色，浅色深色下都看得见 */
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(168, 186, 255, 0.12) 26%,
+    rgba(255, 255, 255, 0.62) 48%,
+    rgba(255, 255, 255, 0.78) 52%,
+    rgba(168, 186, 255, 0.12) 74%,
+    transparent 100%
+  );
+
+  filter: blur(2px);
+
+  transform: translateX(-90%) skewX(-14deg);
+
+  animation: theme-sweep-run 0.85s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+/* 深色主题下白光已经足够明显，适当压低避免刺眼 */
+html[data-theme="dark"] .theme-sweep::before {
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(168, 186, 255, 0.06) 26%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 255, 255, 0.28) 52%,
+    rgba(168, 186, 255, 0.06) 74%,
+    transparent 100%
+  );
+}
+
+@keyframes theme-sweep-run {
+  from {
+    transform: translateX(-90%) skewX(-14deg);
+  }
+
+  to {
+    transform: translateX(240%) skewX(-14deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-sweep {
+    display: none;
+  }
+}
+
+
+/* =========================================================
    页面骨架与首屏样式（由全局 style.css 迁入，仅作用于本组件）
    ========================================================= */
 
@@ -2490,6 +2702,13 @@ function updateIntroTheme(item) {
   pointer-events: none;
 
   z-index: 0;
+
+  /* 兜底底色：与 body 同色，切换瞬间即使出现透明间隙也不会闪白 */
+  background: #f7f7f7;
+}
+
+html[data-theme="dark"] .ambient-background {
+  background: #101010;
 }
 
 
@@ -2523,10 +2742,15 @@ function updateIntroTheme(item) {
       )
     );
 
+  /* 双缓冲交叉淡入：平时完全透明，切换时淡入到 1 完全盖住旧层。
+     用下面 ::after 的内层蒙版做「冲淡」，观感与原先的半透明一致，
+     但层本体始终不透，任意时刻总有一层铺满，杜绝透底闪白与亮度跳变。 */
   opacity: 0;
 
+  z-index: 0;
+
   transition:
-    opacity 0.65s ease,
+    opacity 1.5s cubic-bezier(.25, 0.1, .25, 1),
     transform 0.8s cubic-bezier(.2, .8, .2, 1),
     filter 0.55s ease;
 
@@ -2536,9 +2760,30 @@ function updateIntroTheme(item) {
     filter;
 }
 
+/* 等效冲淡层：把满不透明的壁纸压到原先 0.68 的观感（约透出 32% 底色） */
+.ambient-background-layer::after {
+  content: '';
 
+  position: absolute;
+  inset: 0;
+
+  background: rgba(247, 247, 247, 0.32);
+
+  pointer-events: none;
+}
+
+/* 正在淡入的新层：盖在最上，缓慢淡入到完全不透明 */
 .ambient-background-layer.active {
-  opacity: var(--ambient-active-opacity);
+  opacity: 1;
+
+  z-index: 2;
+}
+
+/* 即将退场的旧层：保持满不透明作为托底，直到新层完全覆盖后再撤下 */
+.ambient-background-layer.leaving {
+  opacity: 1;
+
+  z-index: 1;
 }
 
 
@@ -2559,6 +2804,35 @@ function updateIntroTheme(item) {
       rgba(255, 255, 255, var(--ambient-overlay-mid)) 42%,
       rgba(255, 255, 255, var(--ambient-overlay-bottom)) 100%
     );
+
+  transition: background 0.45s ease;
+}
+
+/* 深色模式：白色蒙层换成深色蒙层，壁纸不会把整页照得发灰 */
+html[data-theme="dark"] .ambient-background-overlay {
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(255, 255, 255, calc(var(--ambient-overlay-glow) * 0.5)),
+      transparent 48%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(10, 11, 13, calc(var(--ambient-overlay-top) + 0.42)) 0%,
+      rgba(10, 11, 13, calc(var(--ambient-overlay-mid) + 0.46)) 42%,
+      rgba(10, 11, 13, calc(var(--ambient-overlay-bottom) + 0.5)) 100%
+    );
+}
+
+html[data-theme="dark"] .ambient-background-layer {
+  filter:
+    blur(42px)
+    saturate(calc(1.02 + var(--mouse-energy, 0) * 0.04))
+    brightness(0.7);
+}
+
+html[data-theme="dark"] .ambient-background-layer::after {
+  background: rgba(11, 12, 15, 0.34);
 }
 
 
@@ -2956,6 +3230,78 @@ function updateIntroTheme(item) {
 }
 
 
+/* ================================
+   深色模式：主图区
+   ================================ */
+
+/* 主图里的白色毛玻璃胶囊在深色下改为深色玻璃，避免局部过亮 */
+html[data-theme="dark"] .hero-brand-text,
+html[data-theme="dark"] .hero-label,
+html[data-theme="dark"] .hero-refresh {
+  background: rgba(16, 18, 22, 0.42);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+html[data-theme="dark"] .hero-refresh:hover {
+  background: rgba(20, 22, 26, 0.68);
+}
+
+html[data-theme="dark"] .hero-countdown {
+  background: rgba(16, 18, 22, 0.46);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 3px 12px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .hero-countdown-progress {
+  stroke: rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme="dark"] .hero-shade {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.2) 0%,
+      rgba(0, 0, 0, 0.06) 20%,
+      transparent 38%,
+      rgba(0, 0, 0, 0.2) 56%,
+      rgba(0, 0, 0, 0.78) 100%
+    );
+}
+
+html[data-theme="dark"] .hero-photo {
+  filter: brightness(0.95) saturate(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="dark"] .hero-image:hover .hero-photo {
+    filter: brightness(1) saturate(1);
+  }
+}
+
+/* 主图 CTA：深色下不要整块纯白，改成浅灰底深色字 */
+html[data-theme="dark"] .hero-view-button {
+  color: #14161a;
+  background: rgba(198, 205, 213, 0.88);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="dark"] .hero-view-button:hover {
+  background: rgba(216, 223, 230, 0.94);
+}
+
+html[data-theme="dark"] .hero-image {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="dark"] .hero-image:hover {
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+}
+
+
 /* 底部文案 */
 .hero-content {
   position: absolute;
@@ -3184,17 +3530,24 @@ function updateIntroTheme(item) {
     gap: 12px;
   }
 }
-@media (prefers-color-scheme: dark) {
-  .site-header {
-    border-color: rgba(255, 255, 255, 0.055);
+html[data-theme="dark"] .site-header {
+  border-color: rgba(255, 255, 255, 0.055);
 
-    background: rgba(16, 16, 16, 0.72);
-  }
+  background: rgba(16, 16, 16, 0.72);
+}
 
-  .brand-icon {
-    color: #111;
-    background: #fff;
-  }
+html[data-theme="dark"] .brand-icon {
+  color: #111;
+  background: #fff;
+}
+
+html[data-theme="dark"] .brand-title {
+  color: #ededed;
+}
+
+html[data-theme="dark"] .brand-subtitle,
+html[data-theme="dark"] .header-info {
+  color: #8f8f8f !important;
 }
 
 
@@ -3241,17 +3594,16 @@ function updateIntroTheme(item) {
 }
 
 
-@media (prefers-color-scheme: dark) {
-  .history-result-more button {
-    border-color: rgba(255,255,255,.08);
-    background: rgba(255,255,255,.06);
-    color: #bbb;
-  }
-
-  .history-result-more button:hover {
-    background: rgba(255,255,255,.1);
-  }
+html[data-theme="dark"] .history-result-more button {
+  border-color: rgba(255,255,255,.08);
+  background: rgba(255,255,255,.06);
+  color: #bbb;
 }
+
+html[data-theme="dark"] .history-result-more button:hover {
+  background: rgba(255,255,255,.1);
+}
+
 
 
 @media (hover: none), (pointer: coarse) {
@@ -3419,36 +3771,35 @@ function updateIntroTheme(item) {
 }
 
 
-@media (prefers-color-scheme: dark) {
-  .error-state {
-    border-color: rgba(255, 255, 255, 0.09);
-    color: #eee;
-    background: rgba(30, 30, 30, 0.88);
-  }
-
-  .error-state-title {
-    color: #f0e8e3;
-  }
-
-  .error-state-message {
-    color: #aaa09a;
-  }
-
-  .error-state-icon {
-    color: #e0a184;
-    background: rgba(224, 161, 132, 0.10);
-  }
-
-  .error-retry-button {
-    border-color: rgba(255, 255, 255, 0.1);
-    color: #eee;
-    background: #444;
-  }
-
-  .error-retry-button:hover:not(:disabled) {
-    background: #555;
-  }
+html[data-theme="dark"] .error-state {
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #eee;
+  background: rgba(30, 30, 30, 0.88);
 }
+
+html[data-theme="dark"] .error-state-title {
+  color: #f0e8e3;
+}
+
+html[data-theme="dark"] .error-state-message {
+  color: #aaa09a;
+}
+
+html[data-theme="dark"] .error-state-icon {
+  color: #e0a184;
+  background: rgba(224, 161, 132, 0.10);
+}
+
+html[data-theme="dark"] .error-retry-button {
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #eee;
+  background: #444;
+}
+
+html[data-theme="dark"] .error-retry-button:hover:not(:disabled) {
+  background: #555;
+}
+
 
 
 @media (max-width: 520px) {
@@ -3728,46 +4079,45 @@ function updateIntroTheme(item) {
 
 
 /* 深色系统主题 */
-@media (prefers-color-scheme: dark) {
-  .github-menu-trigger {
-    color: #ededed;
-    background: rgba(35, 35, 35, 0.8);
-    border-color: #444;
-  }
-
-  .github-menu-trigger:hover,
-  .github-menu-trigger[aria-expanded="true"] {
-    background: #353535;
-    border-color: #555;
-  }
-
-  .github-menu-popover {
-    color: #ededed;
-    background: rgba(35, 35, 35, .78);
-    border-color: rgba(255, 255, 255, .12);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, .35);
-  }
-
-  .github-menu-heading-note,
-  .github-menu-arrow {
-    color: #999;
-  }
-
-  .github-menu-item:hover {
-    background: rgba(255, 255, 255, .09) !important;
-    border-color: rgba(255, 255, 255, .10) !important;
-  }
-
-  .github-menu-item-mark {
-    color: #ddd;
-    background: #333;
-    border-color: #404040;
-  }
-
-  .github-menu-item-copy small {
-    color: #aaa;
-  }
+html[data-theme="dark"] .github-menu-trigger {
+  color: #ededed;
+  background: rgba(35, 35, 35, 0.8);
+  border-color: #444;
 }
+
+html[data-theme="dark"] .github-menu-trigger:hover,
+html[data-theme="dark"] .github-menu-trigger[aria-expanded="true"] {
+  background: #353535;
+  border-color: #555;
+}
+
+html[data-theme="dark"] .github-menu-popover {
+  color: #ededed;
+  background: rgba(35, 35, 35, .78);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .35);
+}
+
+html[data-theme="dark"] .github-menu-heading-note,
+html[data-theme="dark"] .github-menu-arrow {
+  color: #999;
+}
+
+html[data-theme="dark"] .github-menu-item:hover {
+  background: rgba(255, 255, 255, .09) !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+
+html[data-theme="dark"] .github-menu-item-mark {
+  color: #ddd;
+  background: #333;
+  border-color: #404040;
+}
+
+html[data-theme="dark"] .github-menu-item-copy small {
+  color: #aaa;
+}
+
 
 
 /* 移动端：弹窗靠右显示，但完整保留文字 */
@@ -3796,6 +4146,24 @@ function updateIntroTheme(item) {
   .github-menu-leave-active {
     transition: none;
   }
+}
+
+
+/* ==========================================
+   深色模式：月份归档导航 / 分页按钮补充
+========================================== */
+
+html[data-theme="dark"] .archive-nav {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+  color: #e6e6e6;
+}
+
+html[data-theme="dark"] .archive-nav-back:hover {
+  color: #fff;
+}
+
+html[data-theme="dark"] .history-result-more span {
+  color: #8f8f8f;
 }
 
 
@@ -4217,12 +4585,29 @@ function updateIntroTheme(item) {
   transform: translateY(110%);
 }
 
-.chrome-toggle {
+/* 悬浮控件组：主题切换 + 导航显隐，垂直排列在右下角 */
+.floating-controls {
   position: fixed;
   z-index: 10010;
 
   right: 16px;
   bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+
+  pointer-events: none;
+}
+
+/* 查看大图时，按钮组单独上移一点，避开底部的图片信息 */
+.floating-controls.is-viewer {
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.chrome-toggle {
+  pointer-events: auto;
 
   display: inline-flex;
   align-items: center;
@@ -4247,6 +4632,7 @@ function updateIntroTheme(item) {
 
   transition:
     background 0.2s ease,
+    border-color 0.2s ease,
     transform 0.2s ease;
 }
 
@@ -4259,14 +4645,159 @@ function updateIntroTheme(item) {
   transform: scale(0.96);
 }
 
+.chrome-toggle:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 3px;
+}
+
+/* 自定义玻璃提示：替代浏览器原生 title 的白底黑框 */
+.chrome-toggle {
+  position: relative;
+}
+
+/* 按钮内圈高光：让圆形按钮有一点玻璃厚度，而不是一个纯色圆饼 */
+.chrome-toggle::before {
+  content: '';
+
+  position: absolute;
+
+  inset: 0;
+
+  border-radius: inherit;
+
+  border: 1px solid rgba(255, 255, 255, 0.1);
+
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+  pointer-events: none;
+}
+
+.chrome-toggle::after {
+  content: attr(data-tip);
+
+  position: absolute;
+
+  top: 50%;
+  right: calc(100% + 12px);
+
+  z-index: 2;
+
+  transform: translate(6px, -50%);
+
+  padding: 9px 14px;
+
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(255, 255, 255, 0.1),
+      transparent 60%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(30, 34, 42, 0.95),
+      rgba(18, 21, 27, 0.96)
+    );
+
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  color: rgba(255, 255, 255, 0.92);
+
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+
+  pointer-events: none;
+
+  opacity: 0;
+  visibility: hidden;
+
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0.22s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chrome-toggle:hover::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(0, -50%);
+  }
+}
+
+.chrome-toggle:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
+}
+
 .chrome-toggle.is-collapsed {
   background: rgba(59, 130, 246, 0.86);
 }
 
+/* 主题按钮：不做高亮色块，只靠图标区分状态，避免抢视线 */
+.theme-toggle svg {
+  display: block;
+}
+
+/* 跟随系统：图标略淡，表示「由系统决定」 */
+.theme-toggle.is-system {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* 手动浅色：按钮沿用深色玻璃底（liquid-glass.css 统一定义），
+   图标必须用浅色，否则在深色底上会看不见。 */
+.theme-toggle.is-light {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.theme-toggle.is-light:hover {
+  color: #fff;
+}
+
+/* 深色模式：按钮自身也压暗，避免深色页面上出现一块亮斑 */
+html[data-theme="dark"] .chrome-toggle {
+  background: rgba(28, 31, 36, 0.86);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .chrome-toggle:hover {
+  background: rgba(44, 49, 57, 0.94);
+}
+
+html[data-theme="dark"] .chrome-toggle.is-collapsed {
+  background: rgba(59, 130, 246, 0.72);
+}
+
+html[data-theme="dark"] .theme-toggle.is-light {
+  color: #d8dbe0;
+  background: rgba(30, 33, 38, 0.88);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .theme-toggle.is-light:hover {
+  background: rgba(46, 51, 58, 0.94);
+}
+
 @media (max-width: 700px) {
-  .chrome-toggle {
+  .floating-controls {
     right: 12px;
     bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .floating-controls.is-viewer {
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chrome-toggle {
     width: 42px;
     height: 42px;
   }
@@ -4279,6 +4810,39 @@ function updateIntroTheme(item) {
   .hero-section {
     transition: none !important;
   }
+}
+
+
+/* ================================================================
+   深色模式最终覆盖层
+   —— 必须放在浅色规则之后，避免同特异度下被浅色样式反向覆盖
+   ================================================================ */
+
+html[data-theme="dark"] .hero-view-button {
+  color: #14161a;
+  background: rgba(198, 205, 213, 0.88);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="dark"] .hero-view-button:hover {
+  background: rgba(216, 223, 230, 0.94);
+}
+
+html[data-theme="dark"] .header-info {
+  color: #8f8f8f !important;
+}
+
+html[data-theme="dark"] .archive-nav {
+  color: #d6d6d6;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .archive-nav-back {
+  color: #c9c9c9;
+}
+
+html[data-theme="dark"] .archive-nav-back:hover {
+  color: #f0f0f0;
 }
 
 </style>
