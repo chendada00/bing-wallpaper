@@ -42,6 +42,15 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 背景白蒙层统一调参入口：数值越小越淡、壁纸越清楚 */
+:root {
+  --ambient-overlay-glow: 0.18;
+  --ambient-overlay-top: 0.3;
+  --ambient-overlay-mid: 0.4;
+  --ambient-overlay-bottom: 0.52;
+  --ambient-active-opacity: 0.68;
+}
+
 .app {
   position: relative;
 
@@ -138,7 +147,7 @@ body {
 }
 
 .ambient-background-layer.active {
-  opacity: 0.68;
+  opacity: var(--ambient-active-opacity);
 }
 
 
@@ -149,14 +158,14 @@ body {
   background:
     radial-gradient(
       circle at 50% 35%,
-      rgba(255, 255, 255, 0.18),
+      rgba(255, 255, 255, var(--ambient-overlay-glow)),
       transparent 48%
     ),
     linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0.30) 0%,
-      rgba(255, 255, 255, 0.40) 42%,
-      rgba(255, 255, 255, 0.52) 100%
+      rgba(255, 255, 255, var(--ambient-overlay-top)) 0%,
+      rgba(255, 255, 255, var(--ambient-overlay-mid)) 42%,
+      rgba(255, 255, 255, var(--ambient-overlay-bottom)) 100%
     );
 }
  

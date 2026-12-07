@@ -260,6 +260,7 @@ import {
 } from 'vue'
 
 import { exportAiStoryImage, downloadAiStoryBlob } from '../utils/aiStoryImageExporter'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const props = defineProps({
   item: {
@@ -280,6 +281,9 @@ const props = defineProps({
 const dialogId = useId()
 
 const isOpen = ref(false)
+const overlayHistory = useOverlayHistory('ai-story', () => {
+  isOpen.value = false
+})
 const triggerRef = ref(null)
 const closeRef = ref(null)
 const dialogRef = ref(null)
@@ -369,6 +373,12 @@ watch(() => props.item?.preview, () => {
   previewFailed.value = false
 })
 
+watch(() => props.item?.date, () => {
+  if (!isOpen.value) return
+  overlayHistory.reset()
+  isOpen.value = false
+})
+
 const palette = computed(() => {
   const colors = props.item?.color || {}
 
@@ -411,12 +421,13 @@ function formatDate(value) {
 }
 
 function open() {
-  if (!hasStory.value) return
+  if (!hasStory.value || isOpen.value) return
   isOpen.value = true
+  overlayHistory.open()
 }
 
 function close() {
-  isOpen.value = false
+  overlayHistory.close()
 }
 
 

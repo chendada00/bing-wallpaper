@@ -10,7 +10,8 @@
       <div
         class="ambient-background-layer"
         :class="{
-          active: backgroundIndex === 0
+          active: backgroundIndex === 0,
+          leaving: leavingIndex === 0
         }"
         :style="{
           backgroundImage:
@@ -23,7 +24,8 @@
       <div
         class="ambient-background-layer"
         :class="{
-          active: backgroundIndex === 1
+          active: backgroundIndex === 1,
+          leaving: leavingIndex === 1
         }"
         :style="{
           backgroundImage:
@@ -33,10 +35,10 @@
         }"
       />
 
-      <div class="ambient-background-sheen" />
       <div class="ambient-background-overlay" />
 
     </div>
+
 <header ref="siteHeader" class="site-header">
 
         <div class="header-inner">
@@ -1161,6 +1163,9 @@ const backgroundLayers = ref([
 ])
 
 const backgroundIndex = ref(0)
+const leavingIndex = ref(-1)
+let backgroundLeaveTimer = null
+let pendingBackgroundItem = null
 
 
 const loadMoreTrigger=ref(null)
@@ -1621,6 +1626,12 @@ function setBackground(item) {
     return
   }
 
+  // 过渡期间不反复重启动画，记录最后一次悬停目标，结束后再补切换。
+  if (backgroundLeaveTimer !== null) {
+    pendingBackgroundItem = item
+    return
+  }
+
 
   const nextIndex =
     backgroundIndex.value === 0
@@ -1643,6 +1654,31 @@ function setBackground(item) {
 
   ]
 
+
+  // 旧背景先放大退散，新背景从更紧的取景缓缓铺开，
+  // 避免卡片切换时两层同时淡入淡出造成闪烁。
+  leavingIndex.value =
+    backgroundIndex.value
+
+  if (backgroundLeaveTimer !== null) {
+    clearTimeout(backgroundLeaveTimer)
+  }
+
+  backgroundLeaveTimer = window.setTimeout(() => {
+    leavingIndex.value = -1
+    backgroundLeaveTimer = null
+
+    const pending = pendingBackgroundItem
+    pendingBackgroundItem = null
+
+    if (
+      pending?.date &&
+      pending.date !==
+        backgroundLayers.value[backgroundIndex.value]?.date
+    ) {
+      setBackground(pending)
+    }
+  }, 2200)
 
   backgroundIndex.value =
     nextIndex
@@ -1993,10 +2029,14 @@ function handleWindowScroll(){
 
 let mouseMoveFrame = null
 let mouseEnergyTimer = null
+
 function handleMouseMove(event){
 
 
   showTimeline()
+
+  const pointerX = event.clientX
+  const pointerY = event.clientY
 
   if (mouseMoveFrame !== null) {
     return
@@ -2005,14 +2045,14 @@ function handleMouseMove(event){
   mouseMoveFrame = requestAnimationFrame(() => {
     const x =
       (
-        event.clientX /
+        pointerX /
         window.innerWidth -
         0.5
       ) * 2
 
     const y =
       (
-        event.clientY /
+        pointerY /
         window.innerHeight -
         0.5
       ) * 2
@@ -2043,7 +2083,7 @@ function handleMouseMove(event){
       )
 
       mouseEnergyTimer = null
-    }, 260)
+    }, 420)
 
     mouseMoveFrame = null
   })
@@ -2246,6 +2286,10 @@ onBeforeUnmount(()=>{
   if (mouseEnergyTimer !== null) {
     clearTimeout(mouseEnergyTimer)
   }
+  if (backgroundLeaveTimer !== null) {
+    clearTimeout(backgroundLeaveTimer)
+  }
+  pendingBackgroundItem = null
   document.body.style.overflow=''
 })
 

@@ -8,6 +8,7 @@ import {
 } from 'vue'
 
 import { isNativeApp } from '../utils/platform'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 /*
  * 沉浸式浏览入口只按真实运行环境隐藏：
@@ -79,6 +80,9 @@ const emit = defineEmits(['action'])
 const panelRef = ref(null)
 
 const open = ref(false)
+const overlayHistory = useOverlayHistory('toolbar', () => {
+  open.value = false
+})
 const dragging = ref(false)
 
 const position = ref({
@@ -222,7 +226,7 @@ function onPointerMove(event) {
     pointerStart.moved = true
 
     // 只有确认用户开始拖动，才关闭工具栏
-    open.value = false
+    overlayHistory.close()
   }
 
   if (!pointerStart.moved) {
@@ -284,11 +288,14 @@ function togglePanel() {
     return
   }
 
-  open.value = !open.value
-
   if (open.value) {
-    updatePanelPlacement()
+    overlayHistory.close()
+    return
   }
+
+  open.value = true
+  overlayHistory.open()
+  updatePanelPlacement()
 }
 
 function handleAction(action) {
@@ -300,7 +307,7 @@ function handleAction(action) {
   }
 
   // 其他普通操作执行后关闭工具栏
-  open.value = false
+  overlayHistory.close()
 }
 
 function handleOutsideClick(event) {
@@ -314,12 +321,12 @@ function handleOutsideClick(event) {
     return
   }
 
-  open.value = false
+  overlayHistory.close()
 }
 
 function handleKeydown(event) {
   if (event.key === 'Escape' && open.value) {
-    open.value = false
+    overlayHistory.close()
   }
 }
 

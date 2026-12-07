@@ -175,6 +175,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const props = defineProps({
   months: {
@@ -202,6 +203,9 @@ const props = defineProps({
 const emit = defineEmits(['open', 'select', 'retry'])
 
 const open = ref(false)
+const overlayHistory = useOverlayHistory('month-picker', () => {
+  open.value = false
+})
 
 const groupedMonths = computed(() => {
   const groups = new Map()
@@ -230,10 +234,17 @@ function openPicker() {
   if (props.loading) return
 
   open.value = true
+  overlayHistory.open()
   emit('open')
 }
 
 function closePicker() {
+  overlayHistory.close()
+}
+
+/* 父级数据加载成功后关闭：不应该回退浏览器历史 */
+function dismissPickerProgrammatically() {
+  overlayHistory.reset()
   open.value = false
 }
 
@@ -265,7 +276,7 @@ watch(
   () => props.selectedMonth,
   (value, oldValue) => {
     if (value && value !== oldValue) {
-      closePicker()
+      dismissPickerProgrammatically()
     }
   }
 )
@@ -286,7 +297,7 @@ watch(
       !value &&
       props.selectedMonth === oldValue
     ) {
-      closePicker()
+      dismissPickerProgrammatically()
     }
   }
 )

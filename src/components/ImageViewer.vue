@@ -66,7 +66,7 @@
           :platform="wallpaperTargetPlatform"
           :busy="wallpaperChecking"
           @select="handleWallpaperTarget"
-          @close="wallpaperTargetDialogVisible = false"
+          @close="closeTargetDialog(true)"
         />
 
 
@@ -489,6 +489,7 @@ import AiStoryPanel from './AiStoryPanel.vue'
 import FloatingToolbar from './FloatingToolbar.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 import WallpaperTargetDialog from './WallpaperTargetDialog.vue'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const highResImageUrl = computed(() => {
   return getHighResImageUrl(
@@ -626,6 +627,12 @@ const wallpaperApplied = ref(false)
  * 壁纸设置位置选择框
  */
 const wallpaperTargetDialogVisible = ref(false)
+const targetOverlay = useOverlayHistory(
+  'wallpaper-target',
+  () => {
+    wallpaperTargetDialogVisible.value = false
+  }
+)
 
 const wallpaperTargetPlatform = ref('android')
 
@@ -686,7 +693,7 @@ async function applyAndroidWallpaper(target) {
     both: '锁屏和桌面'
   }
 
-  wallpaperTargetDialogVisible.value = false
+  closeTargetDialog(false)
   wallpaperChecking.value = true
 
   showOperationToast(
@@ -735,8 +742,56 @@ const wallpaperNeedsHelper = ref(false)
 
 // 引导弹窗
 const guideVisible = ref(false)
+const guideOverlay = useOverlayHistory('wallpaper-guide', () => {
+  guideVisible.value = false
+})
 
 const guideMode = ref('install')
+
+watch(
+  () => props.visible,
+  visible => {
+    if (visible) return
+
+    guideOverlay.reset()
+    targetOverlay.reset()
+    guideVisible.value = false
+    wallpaperTargetDialogVisible.value = false
+  }
+)
+
+function openTargetDialog(platform) {
+  wallpaperTargetPlatform.value = platform
+  wallpaperTargetDialogVisible.value = true
+  targetOverlay.open()
+}
+
+function closeTargetDialog(rollback = true) {
+  if (rollback) {
+    targetOverlay.close()
+    return
+  }
+
+  targetOverlay.reset()
+  wallpaperTargetDialogVisible.value = false
+}
+
+function openGuide() {
+  guideMode.value = 'install'
+  guideVisible.value = true
+  guideOverlay.open()
+}
+
+function closeGuide(rollback = true) {
+  if (rollback) {
+    guideOverlay.close()
+    wallpaperNeedsHelper.value = false
+    return
+  }
+
+  guideOverlay.reset()
+  guideVisible.value = false
+}
 
 let wallpaperTimer = null
 
@@ -756,14 +811,12 @@ async function applyDesktopWallpaper() {
 
   // Android 原生 App：锁屏 / 桌面 / 两者
   if (isAndroidApp()) {
-    wallpaperTargetPlatform.value = 'android'
-    wallpaperTargetDialogVisible.value = true
+    openTargetDialog('android')
     return
   }
 
   // Windows / macOS：先选位置，再交给桌面助手
-  wallpaperTargetPlatform.value = getDesktopPlatform()
-  wallpaperTargetDialogVisible.value = true
+  openTargetDialog(getDesktopPlatform())
 }
 
 /**
@@ -784,7 +837,7 @@ async function applyDesktopWallpaperTarget(target) {
   }
 
   pendingWallpaperTarget.value = target
-  wallpaperTargetDialogVisible.value = false
+  closeTargetDialog(false)
   wallpaperChecking.value = true
 
   try {
@@ -832,8 +885,7 @@ async function applyDesktopWallpaperTarget(target) {
 
 function handleWallpaperFailure() {
   wallpaperNeedsHelper.value = true
-  guideMode.value = 'install'
-  guideVisible.value = true
+  openGuide()
 }
 
 /**
@@ -841,7 +893,7 @@ function handleWallpaperFailure() {
  */
 
 function applyWallpaperFromGuide() {
-  guideVisible.value = false
+  closeGuide(false)
 
   const result = applyWallpaperNow(
     props.item,
@@ -872,10 +924,8 @@ function applyWallpaperFromGuide() {
  * 关掉引导：只收起弹窗，不动「装过没有」的结论。
  */
 function closeWallpaperGuide() {
-  guideVisible.value = false
-
   // 清掉提示，避免顶部一直挂着「需要安装」
-  wallpaperNeedsHelper.value = false
+  closeGuide(true)
 }
 
 function markWallpaperApplied() {
@@ -893,8 +943,7 @@ function markWallpaperApplied() {
 }
 
 function openWallpaperGuide() {
-  guideMode.value = 'install'
-  guideVisible.value = true
+  openGuide()
 }
 
 const descriptionExpanded = ref(false)

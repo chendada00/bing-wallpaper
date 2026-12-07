@@ -86,14 +86,13 @@
                 <div class="bulk-range-heading">
                   <div>
                     <strong>选择下载日期</strong>
-                    <small>点击起止日期或使用快捷范围</small>
                   </div>
                   <div class="bulk-range-badges">
                     <span v-if="selectedDayCount > 0" class="bulk-count-badge">
-                      {{ downloadType === 'aiStory' ? `至多 ${selectedDayCount} 张` : `共 ${selectedDayCount} 张` }}
+                      {{ `共 ${selectedDayCount} 张` }}
                     </span>
                     <span class="bulk-range-count">
-                      {{ selectedMonthCount }} / {{ maxMonths }} 个月
+                     最多 {{ selectedMonthCount }} / {{ maxMonths }} 个月
                     </span>
                   </div>
                 </div>
@@ -402,6 +401,7 @@ import {
 } from '@zip.js/zip.js'
 
 import { exportAiStoryImage } from '../utils/aiStoryImageExporter'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const props = defineProps({
   dataBaseUrl: {
@@ -420,6 +420,9 @@ const UHD_BASE_URL = (
 ).replace(/\/$/, '')
 
 const visible = ref(false)
+const overlayHistory = useOverlayHistory('bulk-download', () => {
+  visible.value = false
+})
 const startDate = ref('')
 const endDate = ref('')
 const quality = ref('preview')
@@ -646,6 +649,7 @@ function shiftDate(dateString, days) {
 
 function openDialog() {
   visible.value = true
+  overlayHistory.open()
 
   if (!startDate.value || !endDate.value) {
     endDate.value = todayString
@@ -661,7 +665,7 @@ function openDialog() {
 
 function closeDialog() {
   if (busy.value) return
-  visible.value = false
+  overlayHistory.close()
 }
 
 function safeFilePart(value) {
@@ -2373,6 +2377,117 @@ onBeforeUnmount(() => {
     flex-direction: column;
     gap: 4px;
   }
+}
+
+/* ==========================================================
+   批量下载弹窗：组件与文字协调性调整
+   ========================================================== */
+
+.bulk-dialog {
+  backdrop-filter: blur(34px) saturate(170%);
+  -webkit-backdrop-filter: blur(34px) saturate(170%);
+}
+
+.bulk-mode-switch {
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(120, 135, 148, 0.10);
+}
+
+.bulk-mode-slider {
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 12px) / 2);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6b8598, #4f6a7d);
+  box-shadow:
+    0 4px 14px rgba(50, 70, 85, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.bulk-mode-switch.is-ai .bulk-mode-slider {
+  background: linear-gradient(135deg, #849879, #62795d);
+}
+
+.bulk-mode-option {
+  min-height: 38px;
+  gap: 6px;
+}
+
+.bulk-mode-title {
+  font-size: 12px;
+}
+
+.bulk-mode-desc {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.bulk-calendar-nav {
+  transition:
+    transform 0.22s var(--motion-spring),
+    background 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.bulk-calendar-nav:hover:not(:disabled) {
+  background: #fff;
+  border-color: #a9bcc9;
+  transform: translateY(-1px);
+}
+
+.bulk-calendar-footer-row {
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.bulk-calendar-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bulk-calendar-selection > div {
+  min-width: 0;
+}
+
+.bulk-calendar-selection strong {
+  display: block;
+  white-space: nowrap;
+  font-size: 10px;
+  letter-spacing: -0.2px;
+}
+
+.bulk-calendar-selection-arrow {
+  margin-top: 10px;
+}
+
+.bulk-presets-hint {
+  white-space: nowrap;
+}
+
+.bulk-settings-content {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.bulk-quality-option {
+  min-height: 46px;
+}
+
+.bulk-quality-copy small {
+  line-height: 1.45;
+}
+
+.bulk-quality-tag {
+  align-self: center;
+}
+
+.bulk-ai-panel {
+  border-color: rgba(95, 120, 91, 0.24);
+  background: rgba(247, 250, 245, 0.82);
 }
 
 @media (prefers-reduced-motion: reduce) {

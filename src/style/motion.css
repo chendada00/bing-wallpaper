@@ -1,27 +1,414 @@
-/* =========================================
-   Wallpaper List Leave
-========================================= */
+/* =========================================================
+   全站动效系统
+
+   这个文件才是页面动效的单一入口。之前它只负责壁纸列表的退场，
+   现在把视图切换、列表入场、按钮反馈、弹层进出和进度反馈都收进来，
+   方便统一调节节奏，也方便在 prefers-reduced-motion 下整体降级。
+   ========================================================= */
+
+:root {
+  --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-smooth: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+
+/* =========================================================
+   1. 首页 / 月份归档视图切换
+   ========================================================= */
+
+.view-switch-enter-active,
+.view-switch-leave-active {
+  transition:
+    opacity 0.32s var(--motion-smooth),
+    transform 0.38s var(--motion-spring),
+    filter 0.32s ease !important;
+}
+
+.view-switch-enter-from {
+  opacity: 0 !important;
+  transform: translateY(14px) scale(0.99) !important;
+  filter: blur(3px) !important;
+}
+
+.view-switch-leave-to {
+  opacity: 0 !important;
+  transform: translateY(-10px) scale(0.99) !important;
+  filter: blur(3px) !important;
+}
+
+
+/* =========================================================
+   2. 壁纸列表：带轻微错峰的入场 + 模糊退场
+   ========================================================= */
+
+.wallpaper-list-enter-active {
+  transition:
+    opacity 0.5s var(--motion-smooth),
+    transform 0.55s var(--motion-spring) !important;
+}
+
+.wallpaper-list-enter-from {
+  opacity: 0 !important;
+  transform: translateY(18px) scale(0.985) !important;
+}
+
+/* 三列布局下逐列错峰，让列表出现时有流动感 */
+.wallpaper-list-enter-active:nth-child(3n + 2) {
+  transition-delay: 45ms !important;
+}
+
+.wallpaper-list-enter-active:nth-child(3n + 3) {
+  transition-delay: 90ms !important;
+}
 
 .wallpaper-list-leave-active {
-    transition:
-      opacity 0.5s ease,
-      filter 0.5s ease;
+  transition:
+    opacity 0.32s ease,
+    filter 0.32s ease,
+    transform 0.32s ease !important;
+}
+
+.wallpaper-list-leave-to {
+  opacity: 0 !important;
+  filter: blur(4px) !important;
+  transform: scale(0.985) !important;
+}
+
+
+/* =========================================================
+   3. 弹层进出：统一弹性曲线
+   ========================================================= */
+
+.github-menu-enter-active,
+.github-menu-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s var(--motion-spring) !important;
+}
+
+.github-menu-enter-from,
+.github-menu-leave-to {
+  opacity: 0 !important;
+  transform: translateY(-6px) scale(0.97) !important;
+}
+
+.month-dialog-enter-active,
+.month-dialog-leave-active,
+.bulk-dialog-enter-active,
+.bulk-dialog-leave-active {
+  transition: opacity 0.24s ease !important;
+}
+
+.month-dialog-enter-active .month-dialog,
+.month-dialog-leave-active .month-dialog,
+.bulk-dialog-enter-active .bulk-dialog,
+.bulk-dialog-leave-active .bulk-dialog {
+  transition: transform 0.36s var(--motion-spring) !important;
+}
+
+.month-dialog-enter-from,
+.month-dialog-leave-to,
+.bulk-dialog-enter-from,
+.bulk-dialog-leave-to {
+  opacity: 0 !important;
+}
+
+.month-dialog-enter-from .month-dialog,
+.month-dialog-leave-to .month-dialog,
+.bulk-dialog-enter-from .bulk-dialog,
+.bulk-dialog-leave-to .bulk-dialog {
+  transform: translateY(14px) scale(0.975) !important;
+}
+
+.floating-panel-enter-active,
+.floating-panel-leave-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.32s var(--motion-spring) !important;
+}
+
+.floating-panel-enter-from,
+.floating-panel-leave-to {
+  opacity: 0 !important;
+  transform: scale(0.94) !important;
+}
+
+
+/* =========================================================
+   4. 按钮：弹性悬停 + 明确按压 + 键盘焦点
+   ========================================================= */
+
+:is(
+  .hero-refresh,
+  .hero-view-button,
+  .month-trigger,
+  .github-menu-trigger,
+  .search-submit,
+  .color-btn,
+  .clear,
+  .month-close,
+  .month-option,
+  .month-cancel,
+  .month-retry,
+  .archive-nav-back,
+  .history-result-more button,
+  .error-retry-button,
+  .chrome-toggle,
+  .floating-trigger,
+  .floating-action,
+  .bulk-calendar-nav,
+  .bulk-date-presets button,
+  .bulk-primary,
+  .bulk-secondary,
+  .viewer-close,
+  .viewer-nav
+) {
+  transition:
+    transform 0.28s var(--motion-spring),
+    background 0.28s ease,
+    background-color 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.28s ease,
+    opacity 0.2s ease !important;
+}
+
+:is(
+  .hero-refresh,
+  .hero-view-button,
+  .month-trigger,
+  .github-menu-trigger,
+  .search-submit,
+  .color-btn,
+  .clear,
+  .month-close,
+  .month-option,
+  .month-cancel,
+  .month-retry,
+  .archive-nav-back,
+  .history-result-more button,
+  .error-retry-button,
+  .chrome-toggle,
+  .floating-action,
+  .bulk-calendar-nav,
+  .bulk-date-presets button,
+  .bulk-primary,
+  .bulk-secondary,
+  .viewer-close
+):active:not(:disabled) {
+  transform: scale(0.965) !important;
+}
+
+.viewer-nav:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.94) !important;
+}
+
+:is(
+  .hero-refresh,
+  .hero-view-button,
+  .month-trigger,
+  .github-menu-trigger,
+  .search-submit,
+  .color-btn,
+  .clear,
+  .month-close,
+  .month-option,
+  .month-cancel,
+  .chrome-toggle,
+  .floating-action,
+  .bulk-calendar-nav,
+  .bulk-primary,
+  .viewer-close,
+  .viewer-nav
+):focus-visible {
+  outline: 2px solid rgba(120, 150, 255, 0.65) !important;
+  outline-offset: 3px !important;
+}
+
+
+/* =========================================================
+   5. 进度条：缓慢流光，让下载过程更“活”
+   ========================================================= */
+
+.bulk-progress-fill,
+.viewer-progress-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.bulk-progress-fill::after,
+.viewer-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.48) 50%,
+    transparent 100%
+  );
+
+  transform: translateX(-100%);
+  animation: motion-progress-sheen 1.8s ease-in-out infinite;
+}
+
+@keyframes motion-progress-sheen {
+  to {
+    transform: translateX(100%);
   }
-  
-  .wallpaper-list-leave-to {
+}
+
+
+/* =========================================================
+   6. 背景壁纸切换：放大退散 + 新图缓缓铺开
+   ========================================================= */
+
+.ambient-background-layer.leaving {
+  animation: ambient-wallpaper-out 2s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.ambient-background-layer.active:not(.leaving) {
+  animation: ambient-wallpaper-in 2.2s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes ambient-wallpaper-in {
+  from {
     opacity: 0;
-  
-    filter: blur(4px);
+    transform:
+      translate3d(
+        calc(var(--mouse-x, 0) * 10px),
+        calc(var(--mouse-y, 0) * 10px),
+        0
+      )
+      scale(1.16);
+    filter: blur(50px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
   }
-  
-  
-  /* =========================================
-     Reduced Motion
-  ========================================= */
-  
-  @media (prefers-reduced-motion: reduce) {
-    .wallpaper-list-leave-active {
-      transition-duration: 0.01ms;
-      transition-delay: 0ms;
-    }
+
+  to {
+    opacity: 0.68;
+    transform:
+      translate3d(
+        calc(var(--mouse-x, 0) * 6px),
+        calc(var(--mouse-y, 0) * 6px),
+        0
+      )
+      scale(1.12);
+    filter: blur(42px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
   }
+}
+
+@keyframes ambient-wallpaper-out {
+  from {
+    opacity: 0.68;
+    transform:
+      translate3d(
+        calc(var(--mouse-x, 0) * 6px),
+        calc(var(--mouse-y, 0) * 6px),
+        0
+      )
+      scale(1.12);
+    filter: blur(42px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
+  }
+
+  to {
+    opacity: 0;
+    transform:
+      translate3d(
+        calc(var(--mouse-x, 0) * 12px),
+        calc(var(--mouse-y, 0) * 12px),
+        0
+      )
+      scale(1.24);
+    filter: blur(56px) saturate(calc(1.12 + var(--mouse-energy, 0) * 0.04));
+  }
+}
+
+
+/* =========================================================
+   7. 减少动态效果：统一降级
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-spring: linear;
+    --motion-smooth: linear;
+  }
+
+  .view-switch-enter-active,
+  .view-switch-leave-active,
+  .wallpaper-list-enter-active,
+  .wallpaper-list-leave-active,
+  .github-menu-enter-active,
+  .github-menu-leave-active,
+  .month-dialog-enter-active,
+  .month-dialog-leave-active,
+  .bulk-dialog-enter-active,
+  .bulk-dialog-leave-active,
+  .floating-panel-enter-active,
+  .floating-panel-leave-active {
+    transition: none !important;
+  }
+
+  .view-switch-enter-from,
+  .view-switch-leave-to,
+  .wallpaper-list-enter-from,
+  .wallpaper-list-leave-to,
+  .github-menu-enter-from,
+  .github-menu-leave-to,
+  .month-dialog-enter-from,
+  .month-dialog-leave-to,
+  .bulk-dialog-enter-from,
+  .bulk-dialog-leave-to,
+  .floating-panel-enter-from,
+  .floating-panel-leave-to {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
+  .month-dialog-enter-from .month-dialog,
+  .month-dialog-leave-to .month-dialog,
+  .bulk-dialog-enter-from .bulk-dialog,
+  .bulk-dialog-leave-to .bulk-dialog {
+    transform: none !important;
+  }
+
+  :is(
+    .hero-refresh,
+    .hero-view-button,
+    .month-trigger,
+    .github-menu-trigger,
+    .search-submit,
+    .color-btn,
+    .clear,
+    .month-close,
+    .month-option,
+    .month-cancel,
+    .month-retry,
+    .archive-nav-back,
+    .history-result-more button,
+    .error-retry-button,
+    .chrome-toggle,
+    .floating-trigger,
+    .floating-action,
+    .bulk-calendar-nav,
+    .bulk-date-presets button,
+    .bulk-primary,
+    .bulk-secondary,
+    .viewer-close,
+    .viewer-nav
+  ):active:not(:disabled) {
+    transform: none !important;
+  }
+
+  .viewer-nav:active:not(:disabled) {
+    transform: translateY(-50%) !important;
+  }
+
+  .bulk-progress-fill::after,
+  .viewer-progress-bar::after,
+  .ambient-background-layer.leaving,
+  .ambient-background-layer.active:not(.leaving) {
+    animation: none !important;
+  }
+}
