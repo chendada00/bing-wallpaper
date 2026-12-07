@@ -105,8 +105,7 @@
 .search-box,
 .color-menu,
 .month-trigger,
-.month-dialog,
-.month-view-heading {
+.month-dialog {
   background:
     var(--glass-sheen-soft),
     linear-gradient(
@@ -153,7 +152,6 @@
 .search-box:focus-within,
 .month-trigger:hover:not(:disabled),
 .month-trigger.active,
-.month-view-heading:hover,
 .color-menu:hover {
   background:
     var(--glass-sheen),
@@ -271,21 +269,6 @@
 }
 
 
-/* 移动端月份栏：深色模式下保持原有文字对比度 */
-@media (max-width: 700px) and (prefers-color-scheme: dark) {
-  .month-view-heading {
-    background:
-      var(--glass-sheen-soft),
-      rgba(30, 30, 30, 0.86) !important;
-
-    border-color: rgba(255, 255, 255, 0.14) !important;
-    box-shadow:
-      0 8px 26px rgba(0, 0, 0, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-  }
-}
-
-
 /* =========================================================
    6. 兼容与无障碍降级
    ========================================================= */
@@ -295,15 +278,14 @@
     background: rgba(247, 247, 247, 0.96) !important;
   }
 
-  .github-menu-popover,
-  .search-box,
-  .color-menu,
-  .month-trigger,
-  .month-dialog,
-  .bulk-dialog,
-  .month-view-heading {
-    background: rgba(255, 255, 255, 0.96) !important;
-  }
+.github-menu-popover,
+.search-box,
+.color-menu,
+.month-trigger,
+.month-dialog,
+.bulk-dialog {
+  background: rgba(255, 255, 255, 0.96) !important;
+}
 
   .hero-brand-text,
   .hero-label,

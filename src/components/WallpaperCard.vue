@@ -862,6 +862,24 @@ watch(
 </script>
 
 <style scoped>
+/* 卡片在列表中的渲染优化（由全局 style.css 迁入） */
+
+/* V1 低风险渲染优化：只跳过离屏绘制，不做虚拟滚动。 */
+.wallpaper-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-card {
+    transition: none;
+  }
+
+  .wallpaper-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}
+
 .wallpaper-card {
   scroll-margin-top: 110px;
 
