@@ -211,6 +211,16 @@
 
         </div>
 
+        <!--
+          月份条：吸在导航下方，与导航共用同一块玻璃底。
+          这样右侧不再有任何浮层，壁纸可以铺满整屏，平板上也不会压住卡片。
+        -->
+        <MonthBar
+          v-if="!viewerVisible && !selectedMonth"
+          :items="items"
+          :active-month="activeMonth"
+          @select="scrollToMonth"
+        />
 
       </header>
 
@@ -485,22 +495,6 @@
       <SiteFooter/>
 
 
-      <Timeline
-        v-if="!viewerVisible && !selectedMonth"
-        :items="items"
-        :active-month="activeMonth"
-        :visible="timelineVisible"
-        :progress="scrollProgress"
-        :at-top="atTop"
-        :at-bottom="atBottom"
-        @select="scrollToMonth"
-        @top="scrollToTop"
-        @bottom="scrollToBottom"
-        @mouseenter="keepTimelineVisible"
-        @mouseleave="allowTimelineFade"
-      />
-
-
       <ImageViewer
         :visible="viewerVisible"
         :item="currentItem"
@@ -640,7 +634,7 @@ import ImageViewer from './components/ImageViewer.vue'
 import LoadingState from './components/LoadingState.vue'
 import EndState from './components/EndState.vue'
 import SearchPanel from './components/SearchPanel.vue'
-import Timeline from './components/Timeline.vue'
+import MonthBar from './components/MonthBar.vue'
 import NotificationToast from './components/NotificationToast.vue'
 import MonthPicker from './components/MonthPicker.vue'
 
@@ -1322,7 +1316,6 @@ function isSameBackground(first, second) {
 
 const loadMoreTrigger=ref(null)
 
-const timelineVisible=ref(false)
 const activeMonth=ref('')
 const scrollProgress=ref(0)
 const atTop=ref(true)
@@ -1346,9 +1339,7 @@ function toggleChrome(){
   chromeHidden.value=!chromeHidden.value
 }
 
-let timelineHideTimer=null
 let scrollUpdateFrame=null
-let timelineMouseInside=false
 // 时间轴主动跳转目标
 let timelineTargetMonth = null
 // 时间轴主动跳转期间，暂时不根据滚动位置修改月份
@@ -1756,11 +1747,6 @@ watch(
 function openViewer(item){
   currentItem.value=item
   viewerVisible.value=true
-  timelineVisible.value=false
-  if(timelineHideTimer){
-    clearTimeout(timelineHideTimer)
-    timelineHideTimer=null
-  }
   document.body.style.overflow='hidden'
 }
 
@@ -1898,7 +1884,6 @@ function closeViewer(){
   currentItem.value=null
   document.body.style.overflow=''
   updateScrollState()
-  showTimeline()
 }
 
 
@@ -1924,37 +1909,6 @@ function changeViewer(item) {
 
 
 
-
-function showTimeline(){
-  if(viewerVisible.value){
-    return
-  }
-  timelineVisible.value=true
-  if(timelineHideTimer){
-    clearTimeout(timelineHideTimer)
-  }
-  if(!timelineMouseInside){
-    timelineHideTimer=setTimeout(()=>{
-      if(!timelineMouseInside && !viewerVisible.value){
-        timelineVisible.value=false
-      }
-    },3000)
-  }
-}
-
-function keepTimelineVisible(){
-  timelineMouseInside=true
-  if(timelineHideTimer){
-    clearTimeout(timelineHideTimer)
-    timelineHideTimer=null
-  }
-  timelineVisible.value=true
-}
-
-function allowTimelineFade(){
-  timelineMouseInside=false
-  showTimeline()
-}
 
 function scrollToMonth(month){
 
@@ -1986,7 +1940,6 @@ function scrollToMonth(month){
    */
   timelineScrolling=true
 
-  showTimeline()
 
   /*
    * 不再使用 scrollIntoView。
@@ -2136,12 +2089,10 @@ function updateScrollPositionOnly(){
 
 function scrollToTop(){
   window.scrollTo({top:0,behavior:'smooth'})
-  showTimeline()
 }
 
 function scrollToBottom(){
   window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'})
-  showTimeline()
 }
 
 function updateActiveMonth(){
@@ -2257,7 +2208,6 @@ function updateScrollState(force = true){
 }
 
 function handleWindowScroll(){
-  showTimeline()
   if(scrollUpdateFrame!==null){
     return
   }
@@ -2281,7 +2231,6 @@ function handleMouseMove(event){
     return
   }
 
-  showTimeline()
 
   const pointerX = event.clientX
   const pointerY = event.clientY
@@ -2531,9 +2480,6 @@ onBeforeUnmount(()=>{
   }
   window.removeEventListener('scroll',handleWindowScroll)
   window.removeEventListener('mousemove',handleMouseMove)
-  if(timelineHideTimer){
-    clearTimeout(timelineHideTimer)
-  }
   if(scrollUpdateFrame!==null){
     cancelAnimationFrame(scrollUpdateFrame)
   }
