@@ -7,4 +7,7 @@ export default defineConfig({
     target: 'es2020',
     sourcemap: false,
   },
+  server: {
+    host: '0.0.0.0', // 或 true
+  },
 })
