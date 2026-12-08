@@ -2811,10 +2811,6 @@ html[data-theme="dark"] .ambient-background {
     transform 0.8s cubic-bezier(.2, .8, .2, 1),
     filter 0.55s ease;
 
-  will-change:
-    opacity,
-    transform,
-    filter;
 }
 
 /* 等效冲淡层：把满不透明的壁纸压到原先 0.68 的观感（约透出 32% 底色） */
@@ -2838,6 +2834,17 @@ html[data-theme="dark"] .ambient-background {
     opacity 1.5s cubic-bezier(.25, 0.1, .25, 1),
     transform 0.8s cubic-bezier(.2, .8, .2, 1),
     filter 0.55s ease;
+
+  /*
+   * 只有正在显示或参与切换的图层才申请 GPU 优化。
+   *
+   * 非活动图层不再长期占用独立合成资源。
+   * 原有动画时长、曲线和视觉效果全部保留。
+   */
+  will-change:
+    opacity,
+    transform,
+    filter;
 }
 
 /* 正在淡入的新层：盖在最上，缓慢淡入到完全不透明 */
