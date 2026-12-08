@@ -4684,4 +4684,49 @@ html[data-theme="dark"] .viewer-monitor-brand {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+/* =========================================================
+   触屏降级：打开预览时的闪屏/图片撕裂
+   根因是 blur(100px) + mix-blend-mode + 无限 transform 动画 +
+   soft-light 噪点在同一层被 opacity 过渡反复合成。
+   移动端保留静态玻璃底色，去掉高成本混合与持续动画。
+   ========================================================= */
+@media (hover: none), (pointer: coarse) {
+  .viewer-color-bg {
+    filter: blur(46px) saturate(1.08) !important;
+    mix-blend-mode: normal !important;
+    transition: none !important;
+  }
+
+  .viewer-glass-bg::before,
+  .viewer-glass-bg::after {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .viewer-transition-enter-active,
+  .viewer-transition-leave-active {
+    transition: opacity 0.2s ease !important;
+  }
+
+  .viewer-transition-enter-active .viewer-color-bg,
+  .viewer-transition-leave-active .viewer-color-bg,
+  .viewer-transition-enter-active .viewer-close,
+  .viewer-transition-leave-active .viewer-close,
+  .viewer-transition-enter-active .viewer-nav,
+  .viewer-transition-leave-active .viewer-nav {
+    transition: opacity 0.2s ease !important;
+  }
+
+  /* 只做淡入，去掉显示器缩放/位移，减少整层重绘 */
+  .viewer-transition-enter-active .viewer-monitor,
+  .viewer-transition-leave-active .viewer-monitor {
+    transition: opacity 0.2s ease !important;
+  }
+
+  .viewer-transition-enter-from .viewer-monitor,
+  .viewer-transition-leave-to .viewer-monitor {
+    transform: none !important;
+  }
+}
+
 </style>

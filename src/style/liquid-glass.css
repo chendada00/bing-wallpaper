@@ -358,3 +358,33 @@ html[data-theme="dark"] {
 
   /* 其余动效降级统一在 motion.css 中处理。 */
 }
+
+
+/* =========================================================
+   触屏降级：主题切换时不要让大量 backdrop-filter 元素同时做过渡，
+   否则移动端 GPU 会在重算玻璃层时撕裂/闪屏。背景色仍会切换，
+   只是变成瞬时完成，桌面端观感保持不变。
+   ========================================================= */
+@media (hover: none), (pointer: coarse) {
+  .site-header,
+  .github-menu-popover,
+  .search-box,
+  .color-menu,
+  .month-trigger,
+  .month-dialog,
+  .bulk-dialog,
+  .hero-brand-text,
+  .hero-label,
+  .hero-refresh,
+  .hero-countdown,
+  .floating-trigger,
+  .floating-panel,
+  .chrome-toggle,
+  .theme-toggle,
+  .viewer-close,
+  .viewer-nav,
+  .notice-toast-card,
+  .operation-toast {
+    transition: none !important;
+  }
+}

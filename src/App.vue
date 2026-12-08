@@ -42,6 +42,16 @@
         }"
       />
 
+      <!--
+        冲淡层：必须放在滤镜子树「外面」。
+
+        原来它是 .ambient-background-layer::after，跟着壁纸一起被 blur 处理。
+        切主题时这一层的颜色一变，整块 1440×3200 的 24px 模糊就得整体重算，
+        一帧都撑不住 —— 移动端会直接把整页栅格降到低分辨率（糊成一片），
+        白底那一帧就是重画过程的中间态。
+      -->
+      <div class="ambient-background-wash" />
+
       <div class="ambient-background-overlay" />
 
     </div>
@@ -668,11 +678,16 @@ const {
 } = useTheme()
 
 // 主题切换高光扫过：sweepKey 变化时重新挂载扫光层以重播动画
+// 注意：只有「不支持 View Transitions」的降级路径才会触发它，
+// 支持 VT 时由浏览器自带的整页交叉淡入承担动画，不必再叠一层扫光。
 const themeSweeping = ref(false)
 let themeSweepTimer = null
+
 watch(themeSweepKey, key => {
   if (!key) return
+
   themeSweeping.value = false
+
   nextTick(() => {
     themeSweeping.value = true
     if (themeSweepTimer) clearTimeout(themeSweepTimer)
@@ -1363,10 +1378,22 @@ function handleSourceMenuEscape(event) {
 
 
 
+/*
+ * 触屏标记由 main.js 在挂载前写到 <html> 上，
+ * 这里直接读同一个来源，保证 JS 与 CSS 判定完全一致。
+ */
+const isTouchDevice =
+  typeof document !== 'undefined' &&
+  document.documentElement.classList.contains('is-touch-device')
+
 /**
  * 同时加载图片数量
+ *
+ * 移动端一次解码 9 张高清图会造成明显掉帧：解码、栅格化和
+ * 布局插入挤在同一段时间里，快速滑动就直接卡住。触屏压到 4，
+ * 桌面维持原来的 9，观感与加载速度不受影响。
  */
-const IMAGE_CONCURRENCY=9
+const IMAGE_CONCURRENCY = isTouchDevice ? 4 : 9
 
 
 
@@ -2187,13 +2214,45 @@ function updateActiveMonth(){
   activeMonth.value=date.slice(0,7)
 }
 
-function updateScrollState(){
+/*
+ * activeMonth 的计算要对页面上每一张卡片做一次 getBoundingClientRect，
+ * 这是一次强制整页布局读取。滚动时每帧执行，卡片越多开销越大，
+ * 快速滑动时会把主线程占满——表现就是页面卡顿、图片揭幕跟着掉帧。
+ *
+ * 滚动路径改成约 8 次/秒的低频更新；滚动停止后再补一次，
+ * 保证时间轴最终落点仍然准确。非滚动调用（视图切换等）不节流。
+ */
+const ACTIVE_MONTH_THROTTLE_MS = 120
+let lastActiveMonthAt = 0
+let activeMonthTrailingTimer = null
+
+function updateScrollState(force = true){
   const doc=document.documentElement
   const scrollTop=window.scrollY||window.pageYOffset||0
   const maxScroll=Math.max(0,doc.scrollHeight-window.innerHeight)
   scrollProgress.value=maxScroll===0?0:Math.min(100,Math.max(0,(scrollTop/maxScroll)*100))
   atTop.value=scrollTop<=8
   atBottom.value=scrollTop>=maxScroll-8
+
+  if(!force){
+    const now=performance.now()
+    const elapsed=now-lastActiveMonthAt
+
+    if(elapsed<ACTIVE_MONTH_THROTTLE_MS){
+      // 本次跳过：安排一次收尾更新，避免停在两次节流之间导致高亮月份不准
+      if(activeMonthTrailingTimer===null){
+        activeMonthTrailingTimer=window.setTimeout(()=>{
+          activeMonthTrailingTimer=null
+          lastActiveMonthAt=performance.now()
+          updateActiveMonth()
+        },ACTIVE_MONTH_THROTTLE_MS-elapsed)
+      }
+      return
+    }
+
+    lastActiveMonthAt=now
+  }
+
   updateActiveMonth()
 }
 
@@ -2203,7 +2262,7 @@ function handleWindowScroll(){
     return
   }
   scrollUpdateFrame=requestAnimationFrame(()=>{
-    updateScrollState()
+    updateScrollState(false)
     scrollUpdateFrame=null
   })
 }
@@ -2213,6 +2272,14 @@ let mouseEnergyTimer = null
 
 function handleMouseMove(event){
 
+  /*
+   * 触屏滚动时 WebView 仍会派发合成的 mousemove。
+   * 继续写 --mouse-x / --mouse-y / --mouse-energy，会让两个全屏背景层的
+   * blur() / saturate() 滤镜持续重算，是移动端快速滑动卡顿的主要来源之一。
+   */
+  if(isTouchDevice){
+    return
+  }
 
   showTimeline()
 
@@ -2315,7 +2382,11 @@ function resetHomeImageLoadState() {
 onMounted(async () => {
   window.addEventListener('popstate', handleWallpaperHistoryChange)
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
-  window.addEventListener('mousemove', handleMouseMove, { passive: true })
+
+  // 触屏没有鼠标视差，不注册监听，避免滚动时反复写全局 CSS 变量
+  if(!isTouchDevice){
+    window.addEventListener('mousemove', handleMouseMove, { passive: true })
+  }
 
   // 记录头部真实高度，隐藏时用负 margin 收回占位，让主图贴顶
   updateChromeHeaderHeight()
@@ -2433,6 +2504,11 @@ onBeforeUnmount(()=>{
 
   stopHeroCountdown()
 
+  if (themeSweepTimer) {
+    clearTimeout(themeSweepTimer)
+    themeSweepTimer = null
+  }
+
   headerResizeObserver?.disconnect()
   headerResizeObserver=null
 
@@ -2460,6 +2536,10 @@ onBeforeUnmount(()=>{
   }
   if(scrollUpdateFrame!==null){
     cancelAnimationFrame(scrollUpdateFrame)
+  }
+  if(activeMonthTrailingTimer!==null){
+    clearTimeout(activeMonthTrailingTimer)
+    activeMonthTrailingTimer=null
   }
   if(mouseMoveFrame !== null){
     cancelAnimationFrame(mouseMoveFrame)
@@ -2676,22 +2756,27 @@ function updateIntroTheme(item) {
   bottom: -30%;
   left: 0;
 
-  width: 62vw;
+  /* 手机竖屏下 62vw 已经占到屏幕大半，峰值 0.78 的白光扫过去
+     整屏会像闪了一下白的；收窄到 46vw，亮度也压低一档。 */
+  width: 46vw;
 
   /* 一条斜向柔光带：中心是亮白，两侧带一点冷色，浅色深色下都看得见 */
   background: linear-gradient(
     100deg,
     transparent 0%,
-    rgba(168, 186, 255, 0.12) 26%,
-    rgba(255, 255, 255, 0.62) 48%,
-    rgba(255, 255, 255, 0.78) 52%,
-    rgba(168, 186, 255, 0.12) 74%,
+    rgba(168, 186, 255, 0.08) 26%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(255, 255, 255, 0.44) 52%,
+    rgba(168, 186, 255, 0.08) 74%,
     transparent 100%
   );
 
   filter: blur(2px);
 
   transform: translateX(-90%) skewX(-14deg);
+
+  /* 独立合成层：transform 动画只在 GPU 上播放，不逐帧重画渐变 */
+  will-change: transform;
 
   animation: theme-sweep-run 0.85s cubic-bezier(0.45, 0, 0.25, 1) forwards;
 }
@@ -2701,10 +2786,10 @@ html[data-theme="dark"] .theme-sweep::before {
   background: linear-gradient(
     100deg,
     transparent 0%,
-    rgba(168, 186, 255, 0.06) 26%,
-    rgba(255, 255, 255, 0.22) 48%,
-    rgba(255, 255, 255, 0.28) 52%,
-    rgba(168, 186, 255, 0.06) 74%,
+    rgba(168, 186, 255, 0.04) 26%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.16) 52%,
+    rgba(168, 186, 255, 0.04) 74%,
     transparent 100%
   );
 }
@@ -2758,12 +2843,18 @@ html[data-theme="dark"] .theme-sweep::before {
 
   z-index: 0;
 
-  /* 兜底底色：与 body 同色，切换瞬间即使出现透明间隙也不会闪白 */
-  background: #f7f7f7;
+  /*
+   * 兜底底色：与 body 同色，切换瞬间即使出现透明间隙也不会闪白。
+   * 用 background-color 做过渡，和背景层的滤镜、蒙层同步变亮变暗，
+   * 避免「底色先跳、壁纸后跟」被看成一次提亮。
+   */
+  background-color: #f7f7f7;
+
+  transition: background-color 0.45s ease;
 }
 
 html[data-theme="dark"] .ambient-background {
-  background: #101010;
+  background-color: #101010;
 }
 
 
@@ -2775,14 +2866,18 @@ html[data-theme="dark"] .ambient-background {
   background-repeat: no-repeat;
   background-size: cover;
 
-  filter:
-    blur(42px)
-    saturate(
-      calc(
-        1.12 +
-        var(--mouse-energy, 0) * 0.04
-      )
-  );
+  /*
+   * 滤镜在浅色 / 深色下必须完全一致，切主题时「一点都不变」。
+   *
+   * 之前浅色是 blur+saturate+brightness(1)、深色是 blur+saturate+brightness(0.7)，
+   * 想靠 0.45s 过渡把亮度插值过去。问题是这层是整屏 1440×3200，
+   * 24px 模糊每帧重算一次，移动端根本跑不动，浏览器只能把栅格降到
+   * 低分辨率应急 —— 表现就是切主题瞬间整页糊掉、还夹一帧白屏。
+   *
+   * 所以变暗不再靠滤镜，改由下面的 .ambient-background-wash 用纯色蒙层
+   * 交叉淡入完成（纯色层走合成器，代价接近零）。
+   */
+  filter: blur(42px) saturate(1.1);
 
   transform:
     translate3d(
@@ -2798,7 +2893,7 @@ html[data-theme="dark"] .ambient-background {
     );
 
   /* 双缓冲交叉淡入：平时完全透明，切换时淡入到 1 完全盖住旧层。
-     用下面 ::after 的内层蒙版做「冲淡」，观感与原先的半透明一致，
+     冲淡改用独立的 .ambient-background-wash 纯色层，观感与原先的半透明一致，
      但层本体始终不透，任意时刻总有一层铺满，杜绝透底闪白与亮度跳变。 */
   opacity: 0;
 
@@ -2806,23 +2901,49 @@ html[data-theme="dark"] .ambient-background {
 
   /* 关键：普通层不带 opacity 过渡。旧层撤下时必须瞬间回到 0，
      否则它会带着 1.5s 淡出被下次复用，新图从中途透明度出现就会跳一下。
-     只有 active / leaving 层才启用下面的 opacity 过渡。 */
+     只有 active / leaving 层才启用下面的 opacity 过渡。
+     滤镜不再参与过渡（切主题时它根本不变），省掉整屏模糊的逐帧重算。 */
   transition:
-    transform 0.8s cubic-bezier(.2, .8, .2, 1),
-    filter 0.55s ease;
+    transform 0.8s cubic-bezier(.2, .8, .2, 1);
 
+  /*
+   * 两个背景层常驻 GPU 合成层，避免 active/leaving 间来回切换时
+   * 合成层反复创建销毁带来的撕裂。
+   *
+   * 这里不再声明 filter：滤镜已经是静态值，声明它只会让浏览器
+   * 一直保留一份整屏模糊纹理（约 20MB/层），内存吃紧时反而更容易
+   * 触发「整页降分辨率」。
+   */
+  will-change:
+    opacity,
+    transform;
 }
 
-/* 等效冲淡层：把满不透明的壁纸压到原先 0.68 的观感（约透出 32% 底色） */
-.ambient-background-layer::after {
-  content: '';
-
+/*
+ * 冲淡层：把满不透明的壁纸压到原先约 0.68 的观感（透出约 32% 底色）。
+ *
+ * 它是一块纯色层，压在两个模糊层之上、蒙层之下，不在任何 filter 子树里。
+ * 主题切换只改它的 background-color —— 一次纯色重绘，
+ * 不会触发整屏模糊重算，也就不会再把整页栅格拖崩。
+ */
+.ambient-background-wash {
   position: absolute;
+
   inset: 0;
 
-  background: rgba(247, 247, 247, 0.32);
+  /* 压在两块壁纸层（z 0/1/2）之上，蒙层照旧在它后面 */
+  z-index: 3;
+
+  background-color: rgba(247, 247, 247, 0.32);
+
+  transition: background-color 0.45s ease;
 
   pointer-events: none;
+}
+
+/* 深色：叠一层深色底，等效替代原来的 brightness(0.7) */
+html[data-theme="dark"] .ambient-background-wash {
+  background-color: rgba(11, 12, 15, 0.54);
 }
 
 /* 正在淡入的新层 / 满不透明托底的旧层：只有这两种状态需要 opacity 过渡 */
@@ -2832,19 +2953,7 @@ html[data-theme="dark"] .ambient-background {
 
   transition:
     opacity 1.5s cubic-bezier(.25, 0.1, .25, 1),
-    transform 0.8s cubic-bezier(.2, .8, .2, 1),
-    filter 0.55s ease;
-
-  /*
-   * 只有正在显示或参与切换的图层才申请 GPU 优化。
-   *
-   * 非活动图层不再长期占用独立合成资源。
-   * 原有动画时长、曲线和视觉效果全部保留。
-   */
-  will-change:
-    opacity,
-    transform,
-    filter;
+    transform 0.8s cubic-bezier(.2, .8, .2, 1);
 }
 
 /* 正在淡入的新层：盖在最上，缓慢淡入到完全不透明 */
@@ -2863,6 +2972,30 @@ html[data-theme="dark"] .ambient-background {
   position: absolute;
   inset: 0;
 
+  /*
+   * 这里本身不绘制。浅色 / 深色两套蒙层分别由 ::before / ::after 承担，
+   * 靠 opacity 交叉淡入淡出。
+   *
+   * 原来直接对 gradient 的 background 做 0.45s 过渡，但 gradient 在多数
+   * WebView 里不参与插值，等于切换瞬间直接换图 —— 白蒙层一秒变深蒙层，
+   * 整屏亮度突变，就是背景闪的来源之一。
+   */
+}
+
+.ambient-background-overlay::before,
+.ambient-background-overlay::after {
+  content: '';
+
+  position: absolute;
+  inset: 0;
+
+  pointer-events: none;
+
+  transition: opacity 0.45s ease;
+}
+
+/* 浅色蒙层：淡淡一层白，把壁纸抬亮 */
+.ambient-background-overlay::before {
   background:
     radial-gradient(
       circle at 50% 35%,
@@ -2876,11 +3009,11 @@ html[data-theme="dark"] .ambient-background {
       rgba(255, 255, 255, var(--ambient-overlay-bottom)) 100%
     );
 
-  transition: background 0.45s ease;
+  opacity: 1;
 }
 
-/* 深色模式：白色蒙层换成深色蒙层，壁纸不会把整页照得发灰 */
-html[data-theme="dark"] .ambient-background-overlay {
+/* 深色蒙层：压暗壁纸，避免整页发灰 */
+.ambient-background-overlay::after {
   background:
     radial-gradient(
       circle at 50% 35%,
@@ -2893,18 +3026,24 @@ html[data-theme="dark"] .ambient-background-overlay {
       rgba(10, 11, 13, calc(var(--ambient-overlay-mid) + 0.46)) 42%,
       rgba(10, 11, 13, calc(var(--ambient-overlay-bottom) + 0.5)) 100%
     );
+
+  opacity: 0;
 }
 
-html[data-theme="dark"] .ambient-background-layer {
-  filter:
-    blur(42px)
-    saturate(calc(1.02 + var(--mouse-energy, 0) * 0.04))
-    brightness(0.7);
+/* 两层同时按同一时长交叉：总遮蔽是两端的线性插值，中间不会出现亮度低谷 */
+html[data-theme="dark"] .ambient-background-overlay::before {
+  opacity: 0;
 }
 
-html[data-theme="dark"] .ambient-background-layer::after {
-  background: rgba(11, 12, 15, 0.34);
+html[data-theme="dark"] .ambient-background-overlay::after {
+  opacity: 1;
 }
+
+/*
+ * 深色主题下背景层的 filter 与浅色完全一致，这里故意不再覆写。
+ * 一切都靠 .ambient-background-wash / .ambient-background-overlay 的纯色层
+ * 交叉淡入完成，切主题时整屏模糊一次都不用重算。
+ */
 
 
 /* ================================
@@ -3677,13 +3816,51 @@ html[data-theme="dark"] .history-result-more button:hover {
 
 
 
-@media (hover: none), (pointer: coarse) {
-  .ambient-background-layer {
-    transform: scale(1.1);
-  }
+/*
+ * 触屏的主题切换与背景降级全部由 html.is-touch-device 统一管理，
+ * 不再单独写媒体查询块，避免两套规则互相用 !important 覆盖 ——
+ * 之前那条 transition ... !important 会盖掉普通层的 transition: none，
+ * 导致旧层撤下时仍带 1.5s 淡出，和新层淡入叠加就是一次亮度跳变。
+ */
 
+/* ==========================================
+   触屏统一降级：html.is-touch-device
 
+   用 class 而不是纯媒体查询，才能覆盖「平板 + 外接鼠标」这类
+   hover: hover 但依然触屏滚动的设备，也保证与 JS 判定完全一致。
+   ========================================== */
+html.is-touch-device {
+  /* 原生惯性滚动不需要 smooth 参与，避免程序化滚动与惯性叠加 */
+  scroll-behavior: auto;
 }
+
+/* 触屏扫光去掉 blur：光带本来就靠渐变柔化，省掉滤镜少一次全屏处理 */
+html.is-touch-device .theme-sweep::before {
+  filter: none;
+}
+
+/*
+ * 背景层：模糊半径 42px → 24px，will-change 只留 opacity，
+ * 滤镜在浅色 / 深色下保持同一个值（切主题时一点都不变）。
+ *
+ * 两层全屏 blur 再挂 will-change: filter，在移动端等于常驻两个大尺寸
+ * 滤镜合成层；一旦过渡里还带着 filter，切主题的那 0.45s 就是每帧
+ * 重算一次 1440×3200 的 24px 模糊 —— 移动端直接掉到低分辨率栅格，
+ * 整页糊成一片、中间还夹一帧白。现在变暗交给纯色蒙层，模糊不再参与过渡。
+ */
+html.is-touch-device .ambient-background-layer {
+  filter: blur(24px) saturate(1.08);
+  transform: scale(1.1);
+  transition: none;
+  will-change: opacity;
+}
+
+html.is-touch-device .ambient-background-layer.active,
+html.is-touch-device .ambient-background-layer.leaving {
+  /* 壁纸交叉淡入保留 1.5s；滤镜不参与，避免整屏模糊逐帧重算 */
+  transition: opacity 1.5s cubic-bezier(.25, 0.1, .25, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* 只影响普通层的位移/滤镜；active/leaving 的交叉淡入必须保留，
      否则背景就只是延迟后瞬间换图，反而更刺眼。 */

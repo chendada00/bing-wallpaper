@@ -480,11 +480,30 @@ function markApplied() {
 
 const cardElement = ref(null)
 
-const cardVisible = ref(false)
+/*
+ * 触屏统一判定：优先读 main.js 写在 <html> 上的 class，
+ * 与 CSS 使用同一个来源，避免 JS 认为自己是触屏、CSS 却还在跑
+ * 桌面那一套滤镜动画——上一轮移动端闪烁正是这种不一致。
+ * 平板外接鼠标时媒体查询会返回 hover: hover，所以 class 才是准的。
+ */
+const isTouchDevice =
+  typeof document !== 'undefined' &&
+  (document.documentElement.classList.contains('is-touch-device') ||
+    window.matchMedia?.('(hover: none), (pointer: coarse)').matches)
+
+// 触屏设备不做「进入视口才揭幕」，也不等图片揭幕动画，加载完即可稳定显示
+const cardVisible = ref(Boolean(isTouchDevice))
 
 let cardObserver = null
 
 onMounted(() => {
+  // 触屏设备直接显示：快速滑动时 IntersectionObserver 来不及回调，
+  // 卡片会停在 opacity:0 的深色占位状态。
+  if (isTouchDevice) {
+    cardVisible.value = true
+    return
+  }
+
   // 兼容不支持 IntersectionObserver 的浏览器
   if (!('IntersectionObserver' in window)) {
     cardVisible.value = true
@@ -511,8 +530,8 @@ onMounted(() => {
       // 卡片进入视口一定比例后开始动画
       threshold: 0.08,
 
-      // 不提前触发，真正进入视口附近才触发
-      rootMargin: '0px 0px -40px 0px'
+      // 提前一点触发，避免快速滚动时卡片还是透明的
+      rootMargin: '200px 0px 200px 0px'
     }
   )
 
@@ -823,6 +842,13 @@ function handleKeyboardClick() {
 function handleLoaded() {
   imageLoaded.value = true
 
+  // 触屏兜底：图片既然已经加载，就不要再等 IntersectionObserver，
+  // 否则快速上滑时卡片仍是 opacity:0 + 深色底，看起来就是黑屏。
+  if (isTouchDevice) {
+    cardVisible.value = true
+    cardObserver?.disconnect()
+  }
+
   emit('image-loaded', props.item.date)
 }
 
@@ -864,10 +890,14 @@ watch(
 <style scoped>
 /* 卡片在列表中的渲染优化（由全局 style.css 迁入） */
 
-/* V1 低风险渲染优化：只跳过离屏绘制，不做虚拟滚动。 */
-.wallpaper-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 220px;
+/* V1 渲染优化只对桌面细指针生效。
+   触屏设备上快速滚动时，content-visibility 会让离屏卡片跳过绘制，
+   即使图片早已加载，也会先显示卡片底色（深色下就是黑块），停稳才补画。 */
+@media (hover: hover) and (pointer: fine) {
+  .wallpaper-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wallpaper-card {
@@ -1034,6 +1064,91 @@ watch(
   transform: scale(1);
 
   filter: blur(0);
+}
+
+
+/* ================================
+   Touch Device: 去掉揭幕滤镜
+   ================================
+   移动端快速滑动时，多张卡片会同时做 blur(10px)→0、scale(1.08)→1，
+   占位层还挂着一个 blur(18px) 的滤镜。解码 + 滤镜 + 合成挤在同一帧，
+   GPU 直接打满，表现就是闪一下又掉帧。
+
+   触屏直接跳过这套效果：图片插入即可见，占位保留清晰缩略图。
+   桌面端的渐显、模糊、缩放动画完全不动。
+*/
+html.is-touch-device .wallpaper-card {
+  opacity: 1;
+
+  translate: 0 0;
+
+  transition: none;
+}
+
+html.is-touch-device .wallpaper-card::after {
+  display: none;
+}
+
+html.is-touch-device .card-placeholder {
+  filter: none;
+
+  transform: none;
+
+  transition: opacity 0.2s ease;
+}
+
+/*
+ * 图片仍然会揭幕，但只做极短的透明度淡入。
+ * opacity 走合成器，开销远小于 blur / scale，不会把滚动拖回卡顿；
+ * 完全不淡入时高清图会「啪」地出现，观感太生硬。
+ */
+html.is-touch-device .wallpaper-image {
+  opacity: 0;
+
+  transform: none;
+
+  filter: none;
+
+  transition: opacity 0.22s ease;
+}
+
+html.is-touch-device .wallpaper-image.loaded {
+  opacity: 1;
+
+  transform: none;
+
+  filter: none;
+}
+
+/* 触屏 :hover 会粘滞：手指离开后效果仍留在卡片上，既占合成层又影响观感 */
+html.is-touch-device .wallpaper-card:hover {
+  transform: none;
+
+  box-shadow: none;
+}
+
+html.is-touch-device .wallpaper-card:hover .wallpaper-image {
+  transform: none;
+
+  filter: none;
+}
+
+html.is-touch-device .wallpaper-card:hover .image-mask {
+  opacity: 0.72;
+}
+
+html.is-touch-device .wallpaper-card:hover .date-badge {
+  transform: none;
+}
+
+/* 每张卡一个 backdrop-filter，滚动时会各自重新采样身后背景，
+   一屏十几张叠起来开销很明显；触屏换成等价的半透明实色。 */
+html.is-touch-device .date-badge {
+  backdrop-filter: none;
+
+  -webkit-backdrop-filter: none;
+
+  background: rgba(0, 0, 0, 0.42);
 }
 
 

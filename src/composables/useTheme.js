@@ -74,10 +74,7 @@ function persistMode(value) {
  * - color-scheme：让原生控件（滚动条、表单、输入框）跟随主题
  * - theme-color：移动端浏览器 / App 状态栏背景
  */
-function applyToDocument() {
-  if (typeof document === 'undefined') return
-
-  const theme = resolvedTheme.value
+function writeThemeToDocument(theme) {
   const root = document.documentElement
 
   root.dataset.theme = theme
@@ -92,6 +89,134 @@ function applyToDocument() {
   }
 
   meta.setAttribute('content', THEME_COLOR[theme])
+}
+
+function applyToDocument() {
+  if (typeof document === 'undefined') return
+
+  writeThemeToDocument(resolvedTheme.value)
+}
+
+/**
+ * 切换主题的「提交」动作：先关过渡，再翻主题。
+ *
+ * 顺序非常关键，这是之前反复闪的根源：
+ * 原来是先改 data-theme、再到 Vue watcher（下一个微任务）里加抑制类，
+ * 第一帧的 0.45s 过渡已经启动，随后又被 transition: none 掐断，
+ * 于是每次点击都先「跳一下」再「定住」。连点就是连闪。
+ *
+ * 现在两件事在同一个任务里完成，只触发一次样式重算 + 一次绘制；
+ * 抑制类用两层 rAF 移除（单层 rAF 还在同一帧绘制前，抑制不了这一次重绘）。
+ */
+// 抑制类的「令牌」：连续切换时，旧的那次过渡结束时不能把新过渡的抑制一起摘掉。
+let suppressionSeq = 0
+
+function commitTheme(theme, holdSignal) {
+  if (typeof document === 'undefined') return
+
+  const root = document.documentElement
+  const token = ++suppressionSeq
+
+  root.classList.add('theme-switching')
+
+  writeThemeToDocument(theme)
+
+  const release = () => {
+    // 两层 rAF：单层 rAF 仍在本次绘制之前，抑制不住这一次重绘
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        // 期间又发生了新的切换：由新的那次负责摘除
+        if (token !== suppressionSeq) return
+
+        root.classList.remove('theme-switching')
+      })
+    })
+  }
+
+  /*
+   * 有整页过渡（View Transition）时，抑制类必须一直挂到过渡播完。
+   *
+   * 如果只挂两帧就摘掉，页面会在快照「背后」启动那批 0.45s 的主题过渡：
+   * 每帧重涂三张整屏纯色层 + 几十张卡片 —— 移动端顶不住，浏览器会把整页
+   * 栅格降采样，糊屏就是这么来的。快照播完再摘，整页只重绘一次。
+   */
+  if (holdSignal && typeof holdSignal.then === 'function') {
+    Promise.resolve(holdSignal)
+      .catch(() => {})
+      .then(release)
+    return
+  }
+
+  release()
+}
+
+/**
+ * 用 View Transitions 做主题切换动画。
+ *
+ * 浏览器会在切换前后各截一张整页快照，然后在合成层里交叉淡入 ——
+ * 页面本身只重绘一次，不存在「逐帧重排上千个元素」的重绘风暴。
+ * 这是目前 Chromium / Safari / Firefox 都推荐的做法，
+ * 也是 Material、GitHub、Vercel 等站点现在用的方案。
+ */
+let activeViewTransition = null
+
+function runViewTransition() {
+  const theme = resolvedTheme.value
+
+  // 上一次还没播完：直接跳到终点再开新的，避免动画叠加错位
+  if (activeViewTransition) {
+    try {
+      activeViewTransition.skipTransition()
+    } catch (err) {
+      // skipTransition 不可用（早期实现）时忽略
+    }
+    activeViewTransition = null
+  }
+
+  let settle = null
+  const hold = new Promise(resolve => {
+    settle = resolve
+  })
+
+  let transition = null
+
+  try {
+    transition = document.startViewTransition(() => {
+      commitTheme(theme, hold)
+    })
+  } catch (err) {
+    // 页面不可见 / 已有其它整页过渡时可能抛错：退回瞬时翻色
+    settle()
+    commitTheme(theme)
+    return
+  }
+
+  if (!transition) {
+    settle()
+    return
+  }
+
+  activeViewTransition = transition
+
+  const finish = () => {
+    settle()
+    if (activeViewTransition === transition) {
+      activeViewTransition = null
+    }
+  }
+
+  Promise.resolve(transition.finished).catch(() => {}).then(finish, finish)
+
+  // 兜底：finished 万一不 resolve，也不能让抑制类永久挂在 <html> 上
+  setTimeout(finish, 1200)
+}
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
 }
 
 /**
@@ -122,15 +247,53 @@ function setMode(next) {
   mode.value = next
   persistMode(next)
 
-  // 只有实际主题颜色发生变化时才播放扫光，避免「深色 -> 深色」这类无效切换闪烁
-  const willChange = resolvedTheme.value !== document.documentElement.dataset.theme
+  // 只有实际主题颜色发生变化时才播放动画，避免「深色 -> 深色」这类无效切换
+  const willChange =
+    resolvedTheme.value !== document.documentElement.dataset.theme
 
-  if (willChange && typeof document !== 'undefined') {
-    sweepKey.value += 1
+  if (!willChange) {
+    applyToDocument()
+    scheduleNativeStatusBar()
+    return
   }
 
-  applyToDocument()
-  syncNativeStatusBar()
+  const reduceMotion = prefersReducedMotion()
+  const canUseViewTransition =
+    typeof document.startViewTransition === 'function'
+
+  if (canUseViewTransition && !reduceMotion) {
+    // 推荐路径：整页快照交叉淡入，页面只重绘一次
+    runViewTransition()
+  } else {
+    // 降级路径：瞬时翻色 + 两帧内关过渡，扫光带作为视觉过渡
+    commitTheme(resolvedTheme.value)
+    if (!reduceMotion) {
+      sweepKey.value += 1
+    }
+  }
+
+  // 原生状态栏延后同步：见 scheduleNativeStatusBar 说明
+  scheduleNativeStatusBar()
+}
+
+/**
+ * 原生状态栏 / 手势条样式延后同步。
+ *
+ * SystemBars.setStyle 会切换状态栏图标的前景模式。部分机型（尤其 MIUI）
+ * 会连带触发 WebView 的 inset 重新计算，如果和页面翻色撞在同一帧，
+ * 表现就是「切主题时整页闪一下」。等翻色结束（约 0.5s）再同步，
+ * 肉眼几乎察觉不到延迟。
+ */
+let barSyncTimer = null
+
+function scheduleNativeStatusBar(delay = 520) {
+  if (!isNativeApp()) return
+
+  if (barSyncTimer) clearTimeout(barSyncTimer)
+  barSyncTimer = setTimeout(() => {
+    barSyncTimer = null
+    syncNativeStatusBar()
+  }, delay)
 }
 
 /**

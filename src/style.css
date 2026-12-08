@@ -7,6 +7,16 @@
 
 html {
   scroll-behavior: smooth;
+
+  /*
+   * canvas 底色跟主题对齐：WebView 整页重绘时会先用这层颜色铺底，
+   * 如果它是默认白，深色主题下重绘的中间帧就会闪一下白。
+   */
+  background-color: #f7f7f7;
+}
+
+html[data-theme="dark"] {
+  background-color: #101010;
 }
 
 
@@ -222,4 +232,38 @@ html[data-theme="dark"] body {
 /* 3. IE / 旧版 Edge */
 body {
   -ms-overflow-style: none !important;
+}
+
+
+/* =========================================================
+   主题切换：正确姿势
+
+   1. `theme-switching` 只在切换的那两帧内挂上，用来掐掉所有过渡。
+      顺序必须是「先挂类，再改 data-theme」，否则第一帧过渡已经启动，
+      随后被掐断 —— 每次点击都会先跳一下再定住，连点就是连闪。
+
+   2. 动画交给 View Transitions：浏览器在切换前后各截一张整页快照，
+      在合成层里交叉淡入。页面只重绘一次，不存在逐帧重排。
+   ========================================================= */
+
+:root.theme-switching,
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 减少动态效果：让快照直接替换，不做淡入淡出 */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.01s;
+  }
 }
