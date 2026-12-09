@@ -89,14 +89,14 @@
       <div class="image-mask" />
 
 
-      <!-- 最新壁纸金标：独立定位在图片右上角 -->
+      <!-- 今日更新标记：只有日期等于设备当天的壁纸才会显示 -->
       <div
         v-if="isLatest"
         class="latest-badge"
-        aria-label="最新壁纸"
+        :style="todayBadgeStyle"
+        aria-label="今日更新"
       >
-        <span class="latest-badge-star">✦</span>
-        <span>最新</span>
+        今日更新
       </div>
 
 
@@ -794,6 +794,45 @@ const accentColor = computed(() => {
     color.DarkMuted ||
     ''
   )
+})
+
+/*
+ * 「今日更新」角标跟随这张图的主色调，但必须一眼看得清。
+ *
+ * 关键：文字和玻璃底不能同色相。之前文字用高饱和主色，和同样带主色的
+ * 玻璃底糊在一起发虚。现在文字去饱和 —— 往中性深/浅色混合，只留一点
+ * 主色倾向，把对比真正拉开；主色调交给玻璃底 tint 去呼应。
+ *   - 浅色主题：近黑深字 + 偏白的浅色玻璃底
+ *   - 暗色主题：近白浅字 + 偏黑的深色玻璃底
+ */
+const todayBadgeStyle = computed(() => {
+  const hex = accentColor.value
+
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) {
+    return {}
+  }
+
+  const r = parseInt(hex.slice(1, 3), 16)
+  const g = parseInt(hex.slice(3, 5), 16)
+  const b = parseInt(hex.slice(5, 7), 16)
+
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)))
+  const toHex = (v) => clamp(v).toString(16).padStart(2, '0')
+
+  // 文字：主色只占一小部分，其余交给中性深/浅色，保证对比
+  const deepText = [clamp(r * 0.18 + 22 * 0.82), clamp(g * 0.18 + 22 * 0.82), clamp(b * 0.18 + 22 * 0.82)]
+  const paleText = [clamp(r * 0.16 + 255 * 0.84), clamp(g * 0.16 + 255 * 0.84), clamp(b * 0.16 + 255 * 0.84)]
+
+  // 玻璃底 tint：浅色主题偏白、暗色主题偏黑，都带一点主色
+  const lightTint = [clamp(r * 0.32 + 255 * 0.68), clamp(g * 0.32 + 255 * 0.68), clamp(b * 0.32 + 255 * 0.68)]
+  const darkTint = [clamp(r * 0.3 + 18 * 0.7), clamp(g * 0.3 + 18 * 0.7), clamp(b * 0.3 + 18 * 0.7)]
+
+  return {
+    '--badge-text': `#${toHex(deepText[0])}${toHex(deepText[1])}${toHex(deepText[2])}`,
+    '--badge-text-on-dark': `#${toHex(paleText[0])}${toHex(paleText[1])}${toHex(paleText[2])}`,
+    '--badge-tint': `rgba(${lightTint[0]}, ${lightTint[1]}, ${lightTint[2]}, 0.55)`,
+    '--badge-tint-dark': `rgba(${darkTint[0]}, ${darkTint[1]}, ${darkTint[2]}, 0.7)`,
+  }
 })
 
 const hasAiStory = computed(() => {
@@ -2011,37 +2050,53 @@ html.is-touch-device .date-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
 
-  padding: 5px 9px;
+  padding: 5px 10px;
 
-  color: #77551c;
+  color: var(--badge-text, #2b2b2b);
+
   background:
     linear-gradient(
       135deg,
-      #fff4c7 0%,
-      #efd38a 48%,
-      #d7b15b 100%
+      rgba(255, 255, 255, 0.72) 0%,
+      var(--badge-tint, rgba(245, 228, 221, 0.55)) 100%
     );
 
-  border: 1px solid rgba(255, 246, 211, 0.95);
-  border-radius: 7px;
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
 
   box-shadow:
-    0 2px 7px rgba(70, 48, 8, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 10px rgba(0, 0, 0, 0.06);
 
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.02em;
 
   pointer-events: none;
 }
 
-.latest-badge-star {
-  font-size: 11px;
-  line-height: 1;
+html[data-theme="dark"] .latest-badge {
+  color: var(--badge-text-on-dark, #f3c4b6);
+
+  border-color: rgba(255, 255, 255, 0.14);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      var(--badge-tint-dark, rgba(60, 30, 24, 0.7)) 100%
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 10px rgba(0, 0, 0, 0.24);
+
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 /* 标题与 AI 解读入口并排，按钮点击由组件内部 stop 阻止卡片跳转 */

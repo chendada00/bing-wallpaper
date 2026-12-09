@@ -1,30 +1,98 @@
 <template>
+  <!--
+    月份行默认收起，顶部只留一枚小拉手。
+    展开后作为 header 第二行，左右两端固定「回到顶部 / 回到底部」两个按钮。
+  -->
   <div
     v-if="months.length > 1"
+    ref="barRef"
     class="month-bar"
-    role="tablist"
-    aria-label="按月份浏览壁纸"
+    :class="{ 'is-expanded': expanded }"
     @wheel="onWheel"
   >
+    <button
+      type="button"
+      class="month-toggle"
+      :aria-expanded="expanded"
+      aria-controls="month-chip-list"
+      :aria-label="expanded ? '收起月份列表' : '展开月份列表'"
+      :title="expanded ? '收起月份列表' : '展开月份列表'"
+      @click.stop="expanded = !expanded"
+    >
+      <svg
+        class="toggle-chevron"
+        viewBox="0 0 12 12"
+        aria-hidden="true"
+      >
+        <path
+          d="M2.8 4.4 6 7.6 9.2 4.4"
+          fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+
     <div
-      ref="scrollerRef"
-      class="month-bar-inner"
+      class="month-row"
+      :aria-hidden="!expanded"
+      :inert="!expanded"
+      @click.stop
     >
       <button
-        v-for="month in months"
-        :key="month.key"
         type="button"
-        role="tab"
-        class="month-chip"
-        :class="{ active: month.key === activeMonth }"
-        :style="{ '--accent': month.accent, '--accent-l': `${month.accentLight}%` }"
-        :data-month="month.key"
-        :aria-selected="month.key === activeMonth"
-        :title="`跳转到 ${month.label}`"
-        @click="emit('select', month)"
+        class="edge-button edge-top"
+        aria-label="回到顶部"
+        title="回到顶部"
+        @click="emit('top')"
       >
-        <span class="chip-dot" aria-hidden="true" />
-        <span class="chip-label">{{ month.label }}</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path
+            d="M3 5 6 2.2 9 5M3 9.2 6 6.4 9 9.2"
+            fill="none" stroke="currentColor" stroke-width="1.4"
+            stroke-linecap="round" stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+
+      <div
+        id="month-chip-list"
+        ref="scrollerRef"
+        class="month-chips"
+        role="tablist"
+        aria-label="按月份浏览壁纸"
+      >
+        <button
+          v-for="month in months"
+          :key="month.key"
+          type="button"
+          role="tab"
+          class="month-chip"
+          :class="{ active: month.key === activeMonth }"
+          :style="{ '--accent': month.accent, '--accent-l': `${month.accentLight}%` }"
+          :data-month="month.key"
+          :aria-selected="month.key === activeMonth"
+          :title="`跳转到 ${month.label}`"
+          @click="handleSelect(month)"
+        >
+          <span class="chip-dot" aria-hidden="true" />
+          <span class="chip-label">{{ month.label }}</span>
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="edge-button edge-bottom"
+        aria-label="回到底部"
+        title="回到底部"
+        @click="emit('bottom')"
+      >
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path
+            d="M3 2.8 6 5.6 9 2.8M3 7 6 9.8 9 7"
+            fill="none" stroke="currentColor" stroke-width="1.4"
+            stroke-linecap="round" stroke-linejoin="round"
+          />
+        </svg>
       </button>
     </div>
   </div>
@@ -45,7 +113,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'top', 'bottom'])
 
 /*
  * 每个月份一个独立的色相，沿着一年走一圈完整的色环。
@@ -105,6 +173,19 @@ const months = computed(() => {
 })
 
 const scrollerRef = ref(null)
+const barRef = ref(null)
+
+/*
+ * 月份条默认收起：导航下面只留一个小拉手，不占任何一行高度。
+ * 展开后是悬浮在内容之上的月份面板；选完月份自动收起。
+ */
+const expanded = ref(false)
+
+function handleSelect(month) {
+  expanded.value = false
+  // 等收起后的布局生效再跳转，避免页面 ScrollTo 时 header 高度正在变化
+  nextTick(() => emit('select', month))
+}
 
 /*
  * 当前月份始终滚到可视区中间。
@@ -115,7 +196,8 @@ const scrollerRef = ref(null)
 function centerActive(smooth = true) {
   const el = scrollerRef.value
 
-  if (!el || !props.activeMonth) {
+  // 收起时容器是 display:none，此时算出来的尺寸都是 0，不要滚
+  if (!expanded.value || !el || !props.activeMonth) {
     return
   }
 
@@ -148,7 +230,7 @@ let smoothRestoreTimer = 0
 function onWheel(event) {
   const el = scrollerRef.value
 
-  if (!el) {
+  if (!expanded.value || !el) {
     return
   }
 
@@ -213,44 +295,198 @@ watch(
   { flush: 'post' }
 )
 
+// 展开后把当前月份滚到可视区；收起时容器不可见，centerActive 会直接跳过
+watch(
+  expanded,
+  async (value) => {
+    if (!value) {
+      return
+    }
+
+    await nextTick()
+    centerActive(false)
+  },
+  { flush: 'post' }
+)
+
+function onDocumentPointerDown(event) {
+  if (expanded.value && barRef.value && !barRef.value.contains(event.target)) {
+    expanded.value = false
+  }
+}
+
+function onDocumentKeydown(event) {
+  if (event.key === 'Escape' && expanded.value) {
+    expanded.value = false
+  }
+}
+
 onMounted(async () => {
   await nextTick()
   centerActive(false)
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  document.addEventListener('keydown', onDocumentKeydown)
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(smoothRestoreTimer)
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('keydown', onDocumentKeydown)
 })
 </script>
 
 <style scoped>
 /*
- * 尺寸落在和 .header-inner 同一个栅格里：同样的 max-width、同样的左右留白，
- * 这样月份条的左右边界和上方导航严丝合缝，不会看起来像另贴上去的一条。
- */
-/*
- * 不再画分隔线。
- * 导航本身就是一块玻璃，加一条横线会把它切成「两条并排的工具栏」；
- * 靠留白和胶囊本身区分层级，反而更像同一条导航的第二行。
+ * 月份条本身回到文档流里，展开时作为 header 的第二行，和导航共用同一块玻璃。
+ * 收起时它高度为 0，只有一枚绝对定位的小拉手挂在导航正中下方，不占任何一行。
  */
 .month-bar {
   position: relative;
+
+  --month-row-max: 44px;
 }
 
 
-.month-bar-inner {
-  position: relative;
+/* =========================================================
+   小拉手：收起时贴在导航底边；展开时跟着月份行滑到它的下沿
+   ========================================================= */
 
+.month-toggle {
+  position: absolute;
+
+  top: 0;
+  left: 50%;
+
+  z-index: 2;
+
+  transform: translateX(-50%);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 17px;
+
+  padding: 0;
+
+  border:
+    1px solid
+    rgba(0, 0, 0, 0.07);
+
+  border-top: 0;
+
+  border-radius: 0 0 11px 11px;
+
+  background:
+    rgba(247, 247, 247, 0.82);
+
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+
+  color:
+    rgba(45, 48, 56, 0.5);
+
+  cursor: pointer;
+
+  transition:
+    top 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.month-bar.is-expanded .month-toggle {
+  top: 100%;
+}
+
+.month-toggle .toggle-chevron {
+  width: 11px;
+  height: 11px;
+
+  opacity: 0.8;
+
+  transition:
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+
+/* 收起时箭头朝下（点开）；展开后翻成朝上（可收起） */
+.month-toggle[aria-expanded="true"] .toggle-chevron {
+  transform: rotate(180deg);
+}
+
+.month-toggle:hover {
+  color:
+    rgba(20, 22, 28, 0.86);
+
+  background:
+    rgba(255, 255, 255, 0.95);
+}
+
+.month-toggle:active .toggle-chevron {
+  opacity: 0.55;
+}
+
+.month-toggle:focus-visible {
+  outline:
+    2px solid
+    rgba(80, 120, 200, 0.5);
+
+  outline-offset: 2px;
+}
+
+
+/* =========================================================
+   月份行：和导航同一块玻璃，左右两端固定跳转按钮
+   ========================================================= */
+
+.month-row {
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+
+  width: min(1500px, calc(100% - 44px));
+
+  min-width: 0;
+
+  max-height: 0;
+
+  margin: 0 auto;
+
+  padding: 0;
+
+  opacity: 0;
+
+  overflow: hidden;
+
+  pointer-events: none;
+
+  transition:
+    max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.22s ease;
+}
+
+.month-bar.is-expanded .month-row {
+  max-height: var(--month-row-max);
+
+  padding: 4px 0 9px;
+
+  opacity: 1;
+
+  pointer-events: auto;
+}
+
+.month-chips {
   display: flex;
   align-items: center;
 
   gap: 6px;
 
-  width: min(1500px, calc(100% - 44px));
+  flex: 1 1 auto;
 
-  margin: 0 auto;
-
-  padding: 4px 0 9px;
+  min-width: 0;
 
   overflow-x: auto;
 
@@ -261,8 +497,70 @@ onBeforeUnmount(() => {
   overscroll-behavior-x: contain;
 }
 
-.month-bar-inner::-webkit-scrollbar {
+.month-chips::-webkit-scrollbar {
   display: none;
+}
+
+
+/* 左 / 右两端按钮：不随月份横向滚动，始终固定在行的边缘 */
+.edge-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 0 0 auto;
+
+  width: 27px;
+  height: 27px;
+
+  padding: 0;
+
+  border:
+    1px solid
+    rgba(0, 0, 0, 0.07);
+
+  border-radius: 999px;
+
+  background:
+    rgba(255, 255, 255, 0.55);
+
+  color:
+    rgba(45, 48, 56, 0.58);
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.edge-button svg {
+  width: 12px;
+  height: 12px;
+}
+
+.edge-button:hover {
+  color:
+    rgba(20, 22, 28, 0.9);
+
+  background:
+    rgba(255, 255, 255, 0.92);
+
+  transform: translateY(-1px);
+}
+
+.edge-button:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.edge-button:focus-visible {
+  outline:
+    2px solid
+    rgba(80, 120, 200, 0.5);
+
+  outline-offset: 2px;
 }
 
 
@@ -433,34 +731,88 @@ html[data-theme="dark"] .month-chip.active .chip-dot {
     0 0 0 3px hsl(var(--accent) 70% 62% / 0.18);
 }
 
+html[data-theme="dark"] .month-toggle {
+  color:
+    rgba(230, 235, 242, 0.6);
+
+  background:
+    rgba(16, 16, 16, 0.82);
+
+  border-color:
+    rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .month-toggle:hover {
+  color:
+    rgba(248, 250, 255, 0.94);
+
+  background:
+    rgba(28, 28, 28, 0.95);
+}
+
+html[data-theme="dark"] .edge-button {
+  color:
+    rgba(230, 235, 242, 0.68);
+
+  background:
+    rgba(255, 255, 255, 0.045);
+
+  border-color:
+    rgba(255, 255, 255, 0.075);
+}
+
+html[data-theme="dark"] .edge-button:hover {
+  color:
+    rgba(248, 250, 255, 0.94);
+
+  background:
+    rgba(255, 255, 255, 0.1);
+}
 
 /* =========================================================
    响应式
    ========================================================= */
 
 @media (max-width: 900px) {
-  .month-bar-inner {
+  .month-bar {
+    --month-row-max: 40px;
+  }
+
+  .month-row {
     width: calc(100% - 28px);
 
-    padding: 6px 0 7px;
+    gap: 6px;
+  }
 
-    gap: 5px;
+  .month-bar.is-expanded .month-row {
+    padding: 6px 0 7px;
+  }
+
+  .month-chip,
+  .edge-button {
+    height: 24px;
   }
 
   .month-chip {
-    height: 24px;
-
     padding: 0 9px;
 
     font-size: 11px;
   }
+
+  .edge-button {
+    width: 24px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .month-bar-inner {
+  .month-chips {
     scroll-behavior: auto;
   }
 
+  .month-toggle,
+  .month-row,
+  .edge-button,
+  .month-toggle .toggle-chevron,
   .month-chip {
     transition: none;
   }

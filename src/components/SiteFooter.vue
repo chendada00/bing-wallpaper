@@ -29,7 +29,7 @@
         </span>
       </div>
 
-      <!-- 第一行右侧：访问统计与返回顶部 -->
+      <!-- 第一行右侧：访问统计与插件下载 -->
       <div class="footer-right">
 
         <!-- GoatCounter 统计组件 -->
@@ -106,14 +106,6 @@
             </div>
           </div>
         </div>
-
-        <a
-          href="#app"
-          class="back-top"
-          aria-label="返回顶部"
-        >
-          ↑ 顶部
-        </a>
 
         <button
           type="button"
@@ -318,8 +310,7 @@ const guideVisible = ref(false)
   transition: all 0.2s ease;
 }
 
-/* 插件下载：页脚里唯一需要用户动手的入口，做成实心高亮，
-   和旁边灰色的「顶部」区分开 */
+/* 插件下载：页脚里唯一需要用户动手的入口，做成实心高亮 */
 .wallpaper-guide-trigger {
   appearance: none;
 

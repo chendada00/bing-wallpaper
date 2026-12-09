@@ -220,6 +220,8 @@
           :items="items"
           :active-month="activeMonth"
           @select="scrollToMonth"
+          @top="scrollToTop"
+          @bottom="scrollToBottom"
         />
 
       </header>
@@ -1400,15 +1402,19 @@ const startedImages=new Set()
 
 const loadingImages=new Set()
 
-const latestWallpaperDate = computed(() => {
-  if (!items.value.length) {
-    return ''
-  }
+/*
+ * 「最新」只代表今天更新的那张壁纸，不是壁纸库里日期最大的那张。
+ * 用本地日期（不是 UTC），这样跨时区看到的「今天」和用户设备一致。
+ */
+function getLocalDateKey(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
 
-  return items.value.reduce((latest, item) => {
-    return item.date > latest ? item.date : latest
-  }, '')
-})
+const latestWallpaperDate = ref(getLocalDateKey())
+let todayKeyTimer = 0
 
 
 
@@ -2332,6 +2338,11 @@ onMounted(async () => {
   window.addEventListener('popstate', handleWallpaperHistoryChange)
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
 
+  // 页面长期不刷新时也能在跨过零点后自动切换「最新」归属
+  todayKeyTimer = window.setInterval(() => {
+    latestWallpaperDate.value = getLocalDateKey()
+  }, 60 * 1000)
+
   // 触屏没有鼠标视差，不注册监听，避免滚动时反复写全局 CSS 变量
   if(!isTouchDevice){
     window.addEventListener('mousemove', handleMouseMove, { passive: true })
@@ -2452,6 +2463,11 @@ async function initializeHome() {
 onBeforeUnmount(()=>{
 
   stopHeroCountdown()
+
+  if (todayKeyTimer) {
+    window.clearInterval(todayKeyTimer)
+    todayKeyTimer = 0
+  }
 
   if (themeSweepTimer) {
     clearTimeout(themeSweepTimer)

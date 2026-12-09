@@ -184,18 +184,12 @@
                           BEYOND THE FRAME
                         </span>
                       </div>
-
-                      <span class="ai-story-insight-symbol" aria-hidden="true">✳</span>
                     </div>
 
                     <div class="ai-story-insight-content">
                       <p class="ai-story-body ai-story-body--highlight">
                         {{ storyParagraphs.slice(1).join('\n\n') }}
                       </p>
-                    </div>
-
-                    <div class="ai-story-insight-end" aria-hidden="true">
-                      <span></span>
                     </div>
                   </div>
                 </template>
@@ -905,6 +899,9 @@ onBeforeUnmount(() => {
   line-height: 2;
   white-space: pre-line;
   overflow-wrap: anywhere;
+
+  /* 中文段落首行空两字符 */
+  text-indent: 2em;
 }
 
 .ai-story-tags {
@@ -1334,160 +1331,79 @@ onBeforeUnmount(() => {
   opacity: 0.75;
 }
 /* ================================
-   AI 核心洞察：画面之外
+   AI 核心洞察：画面之外（B · 细线引用块）
+   去掉卡片壳 / 星标 / 底部短线，只留强调色细线和淡化的英文小标，
+   标题规格与「① 光影与景致」一致，确保它仍是意境漫游下的二级小标题
 ================================ */
 
-/* 核心洞察独立容器 */
 .ai-story-subsection--highlight {
-  position: relative;
-  padding: 16px 15px 14px;
-  margin-top: 22px;
-
-  border: 1px solid color-mix(
-    in srgb,
-    var(--ai-accent) 22%,
-    rgba(255, 255, 255, 0.06)
-  );
-
-  border-radius: 15px;
-
-  background:
-    radial-gradient(
-      ellipse at top left,
-      color-mix(
-        in srgb,
-        var(--ai-accent) 9%,
-        transparent
-      ),
-      transparent 70%
-    ),
-    rgba(255, 255, 255, 0.018);
-
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  margin-top: 18px;
 }
 
-/* 标题区域 */
 .ai-story-insight-header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
 }
 
-/* 标题与英文标识 */
+/* 标题与英文标识紧贴在标题下方 */
 .ai-story-insight-heading {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
-/* 强调标题 */
+/* 标题回归普通二级规格，只保留一点强调色 */
 .ai-story-subheading--highlight {
   margin: 0;
 
   color: color-mix(
     in srgb,
-    var(--ai-accent) 78%,
-    white
+    var(--ai-accent) 52%,
+    rgba(255, 255, 255, 0.8)
   );
 
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
 }
 
-/* 标题左侧装饰线 */
+/* 保留一根普通强调色细线，不再发光 */
 .ai-story-subheading--highlight::before {
-  width: 3px;
-  height: 15px;
+  width: 2px;
+  height: 12px;
 
   background: var(--ai-accent);
-  opacity: 1;
-
-  box-shadow:
-    0 0 8px color-mix(
-      in srgb,
-      var(--ai-accent) 40%,
-      transparent
-    );
+  opacity: 0.8;
 }
 
-/* 英文辅助标识 */
+/* 英文辅助标识：弱化到不抢标题 */
 .ai-story-insight-label {
-  padding-left: 11px;
+  padding-left: 10px;
 
   color: color-mix(
     in srgb,
-    var(--ai-accent) 55%,
+    var(--ai-accent) 32%,
     rgba(255, 255, 255, 0.38)
   );
 
   font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   line-height: 1.5;
 }
 
-/* 右上角装饰 */
-.ai-story-insight-symbol {
-  flex: 0 0 auto;
-
-  color: color-mix(
-    in srgb,
-    var(--ai-accent) 65%,
-    white
-  );
-
-  font-size: 17px;
-  line-height: 1;
-
-  opacity: 0.8;
-}
-
-/* 正文区域 */
 .ai-story-insight-content {
-  margin-top: 13px;
+  margin-top: 12px;
 }
 
 /* 洞察正文 */
 .ai-story-body--highlight {
   color: color-mix(
     in srgb,
-    var(--ai-accent) 7%,
+    var(--ai-accent) 4%,
     rgba(241, 242, 246, 0.86)
   );
 
   font-size: 13px;
   line-height: 2;
-}
-
-/* 底部收束装饰 */
-.ai-story-insight-end {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 13px;
-}
-
-/* 主色渐变短线 */
-.ai-story-insight-end span {
-  display: block;
-
-  width: 34px;
-  height: 2px;
-
-  border-radius: 999px;
-
-  background: linear-gradient(
-    90deg,
-    color-mix(
-      in srgb,
-      var(--ai-accent) 35%,
-      transparent
-    ),
-    var(--ai-accent)
-  );
-
-  opacity: 0.8;
 }
 </style>
