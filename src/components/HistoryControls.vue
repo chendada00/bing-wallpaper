@@ -261,7 +261,8 @@ onBeforeUnmount(() => {
   z-index: 1000;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px
+    calc(20px + env(safe-area-inset-bottom, 0px));
   background: rgba(0,0,0,.25);
   backdrop-filter: blur(5px);
 }
@@ -341,7 +342,7 @@ onBeforeUnmount(() => {
 .history-loading-toast {
   position: fixed;
   left: 50%;
-  bottom: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   z-index: 900;
   transform: translateX(-50%);
   display: flex;

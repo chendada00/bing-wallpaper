@@ -185,7 +185,9 @@ function closeGuide() {
   z-index: 1000;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* 整体抬到系统小白条区域之上：页脚保持原始高度，小白条直接浮在页面背景上，
+     内容仍垂直居中，不会再贴上边框或压到手势条 */
+  bottom: env(safe-area-inset-bottom, 0px);
 
   box-sizing: border-box;
   width: 100%;
@@ -212,10 +214,6 @@ function closeGuide() {
 
   margin: 0 auto;
   gap: 20px;
-
-  /* 横屏/桌面布局下内容略上移，把小白条让进原来的页脚高度里，
-     不改变页脚总高度；env() 为 0 的桌面浏览器不受影响 */
-  transform: translateY(calc(-1 * env(safe-area-inset-bottom, 0px) * 0.25));
 }
 
 /* =================================
@@ -678,11 +676,7 @@ function closeGuide() {
     min-height: 0;
     gap: 8px;
 
-    /* 内容整体靠上，下方 16px 留给系统小白条；
-       页脚总高仍是原来的 42px 左右，不再靠 padding-bottom 撑高。
-       这里已用 padding 上移，就不再叠加基础规则的 transform */
-    transform: none;
-    padding: 0 0 16px;
+    padding: 7px 0;
   }
 
   .footer-left {
@@ -771,7 +765,7 @@ function closeGuide() {
 
   .footer-inner {
     gap: 6px;
-    padding: 0 0 16px;
+    padding: 6px 0;
   }
 
   .brand-wrapper {

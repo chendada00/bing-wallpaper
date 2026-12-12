@@ -605,7 +605,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px
+    calc(24px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   background: rgba(7, 9, 14, .66);
   backdrop-filter: blur(13px) saturate(115%);

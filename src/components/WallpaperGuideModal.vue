@@ -788,7 +788,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
 
-  padding: 20px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px
+    calc(20px + env(safe-area-inset-bottom, 0px));
 
   box-sizing: border-box;
 
@@ -1248,7 +1249,8 @@ onBeforeUnmount(() => {
   .guide-scroll {
     max-height: 92vh;
 
-    padding: 20px 18px 16px;
+    /* 底部抽屉贴到屏幕底边，内容要给小白条留出空间 */
+    padding: 20px 18px calc(16px + env(safe-area-inset-bottom, 0px));
   }
 }
 

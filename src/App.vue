@@ -4469,7 +4469,7 @@ html[data-theme="dark"] .github-menu-item-copy small {
 
   .github-menu-popover {
     position: fixed;
-    top: 66px;
+    top: calc(66px + env(safe-area-inset-top, 0px));
     right: 12px;
 
     width: 304px;

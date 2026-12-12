@@ -2674,7 +2674,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
 
   padding:
-    40px 24px 56px;
+    calc(40px + env(safe-area-inset-top, 0px)) 24px 56px;
 
   overscroll-behavior: contain;
 
@@ -2754,10 +2754,8 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 
   filter:
-    drop-shadow(
-      0 24px 45px
-      rgba(0, 0, 0, 0.28)
-    );
+    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.20))
+    drop-shadow(0 26px 48px rgba(0, 0, 0, 0.30));
 }
 
 
@@ -2777,25 +2775,33 @@ onBeforeUnmount(() => {
 
   border-radius: 15px;
 
+  /* 顶部斜向高光 + 金属渐变，配合多层内描边做出机身的厚度 */
   background:
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(255, 255, 255, 0) 38%
+    ),
     linear-gradient(
       145deg,
       #ffffff 0%,
-      #f4f5f6 42%,
-      #e5e7e9 100%
+      #f2f4f6 38%,
+      #dfe3e8 72%,
+      #c8ced6 100%
     );
 
   border:
     1px solid
-    rgba(0, 0, 0, 0.12);
+    rgba(0, 0, 0, 0.14);
 
   box-shadow:
-    inset 0 1px 0
-      rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0
-      rgba(0, 0, 0, 0.08),
-    0 12px 28px
-      rgba(0, 0, 0, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    inset -1px 0 0 rgba(0, 0, 0, 0.08),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.10),
+    0 2px 5px rgba(0, 0, 0, 0.10),
+    0 14px 30px rgba(0, 0, 0, 0.18),
+    0 30px 60px rgba(0, 0, 0, 0.12);
 }
 
 
@@ -2829,10 +2835,9 @@ onBeforeUnmount(() => {
   border-radius: 6px;
 
   box-shadow:
-    inset 0 0 0 1px
-      rgba(0, 0, 0, 0.55),
-    inset 0 0 18px
-      rgba(0, 0, 0, 0.32);
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 2px 12px rgba(0, 0, 0, 0.38),
+    0 1px 0 rgba(255, 255, 255, 0.34);
 }
 
 
@@ -3074,23 +3079,30 @@ onBeforeUnmount(() => {
 
   background:
     linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0) 36%
+    ),
+    linear-gradient(
       145deg,
-      #f3f4f6 0%,
-      #dcdfe5 45%,
-      #c8ccd4 100%
+      #f8f9fb 0%,
+      #e6e9ee 36%,
+      #cfd4dd 70%,
+      #b2b9c5 100%
     );
 
   border:
     1px solid
-    rgba(0, 0, 0, 0.16);
+    rgba(0, 0, 0, 0.18);
 
   box-shadow:
-    inset 0 1px 0
-      rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0
-      rgba(0, 0, 0, 0.08),
-    0 18px 40px
-      rgba(0, 0, 0, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.58),
+    inset -1px 0 0 rgba(0, 0, 0, 0.10),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+    0 3px 6px rgba(0, 0, 0, 0.12),
+    0 18px 40px rgba(0, 0, 0, 0.24),
+    0 34px 64px rgba(0, 0, 0, 0.16);
 }
 
 .viewer-monitor.is-tablet .viewer-monitor-bezel {
@@ -3108,7 +3120,11 @@ onBeforeUnmount(() => {
 
   background: #000;
 
-  box-shadow: none;
+  /* 屏幕比机身低一层：内沿高光 + 内阴影，做出玻璃嵌进金属中框的感觉 */
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 2px 12px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.38);
 }
 
 .viewer-monitor.is-tablet .viewer-image-wrapper {
@@ -3135,11 +3151,11 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
-/* 听筒（手机竖屏） */
+/* 听筒 / 摄像头（手机竖屏）：垂直居中在上边框 9px 的窄边里 */
 .viewer-device-earpiece {
   position: absolute;
 
-  top: 4px;
+  top: 2px;
 
   left: 50%;
 
@@ -3151,11 +3167,18 @@ onBeforeUnmount(() => {
 
   border-radius: 999px;
 
-  background: #2b2f36;
+  background:
+    linear-gradient(
+      180deg,
+      #41474f 0%,
+      #22272d 45%,
+      #12161a 100%
+    );
 
   box-shadow:
-    0 0 0 1px
-      rgba(0, 0, 0, 0.12);
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 1px rgba(0, 0, 0, 0.10);
 }
 
 .viewer-monitor.is-phone.is-landscape
@@ -3193,6 +3216,10 @@ onBeforeUnmount(() => {
 
   background:
     rgba(0, 0, 0, 0.34);
+
+  box-shadow:
+    0 1px 0
+      rgba(255, 255, 255, 0.45);
 }
 
 .viewer-monitor.is-phone.is-landscape
@@ -3662,7 +3689,7 @@ onBeforeUnmount(() => {
 .viewer-close {
   position: fixed;
 
-  top: 20px;
+  top: calc(20px + env(safe-area-inset-top, 0px));
 
   right: 25px;
 
@@ -4597,7 +4624,7 @@ onBeforeUnmount(() => {
   /* 滚动区域 */
   .viewer-scroll {
     padding:
-      20px 16px 40px;
+      calc(20px + env(safe-area-inset-top, 0px)) 16px 40px;
   }
 
   /* 显示器 */
@@ -4714,7 +4741,7 @@ onBeforeUnmount(() => {
 
   /* 关闭 */
   .viewer-close {
-    top: 10px;
+    top: calc(10px + env(safe-area-inset-top, 0px));
 
     right: 10px;
 
@@ -5047,33 +5074,48 @@ html[data-theme="dark"] .viewer-progress-indeterminate {
 
 /* 显示器外壳在深色下改成深灰，避免一圈白色边框照亮整个沉浸页 */
 html[data-theme="dark"] .viewer-monitor-bezel {
-  background: linear-gradient(145deg, #30343a 0%, #23262b 42%, #1b1e22 100%);
-  border-color: rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(145deg, #34383f 0%, #262a30 42%, #191c21 100%);
+  border-color: rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-    0 12px 28px rgba(0, 0, 0, 0.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 1px 0 0 rgba(255, 255, 255, 0.06),
+    inset -1px 0 0 rgba(0, 0, 0, 0.4),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.42),
+    0 2px 5px rgba(0, 0, 0, 0.30),
+    0 14px 30px rgba(0, 0, 0, 0.45),
+    0 30px 60px rgba(0, 0, 0, 0.35);
 }
 
 /* 深色主题换回深灰机身，浅色主题用上面的银灰渐变 */
 html[data-theme="dark"] .viewer-monitor.is-phone .viewer-monitor-bezel,
 html[data-theme="dark"] .viewer-monitor.is-tablet .viewer-monitor-bezel {
-  background: #14171c;
-  border-color: rgba(255, 255, 255, 0.14);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 36%),
+    linear-gradient(145deg, #22262c 0%, #191d22 45%, #0e1115 100%);
+  border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 18px 40px rgba(0, 0, 0, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 1px 0 0 rgba(255, 255, 255, 0.07),
+    inset -1px 0 0 rgba(0, 0, 0, 0.45),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.5),
+    0 3px 6px rgba(0, 0, 0, 0.34),
+    0 18px 40px rgba(0, 0, 0, 0.48),
+    0 34px 64px rgba(0, 0, 0, 0.34);
 }
 
 html[data-theme="dark"] .viewer-device-earpiece {
-  background: #050608;
+  background: linear-gradient(180deg, #1b2026 0%, #050608 100%);
   box-shadow:
-    0 0 0 1px
-      rgba(255, 255, 255, 0.06);
+    inset 0 1px 1px rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.10),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 html[data-theme="dark"] .viewer-device-home {
   background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
 
 html[data-theme="dark"] .viewer-monitor-neck {

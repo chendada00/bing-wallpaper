@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
 /* 1. 定位与结构 */
 .notice-toast-wrapper {
   position: fixed;
-  top: 96px;
+  top: calc(96px + env(safe-area-inset-top, 0px));
   right: 24px;
   z-index: 99999;
   max-width: 360px;
