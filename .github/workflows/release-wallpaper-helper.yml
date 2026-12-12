@@ -9,12 +9,12 @@ on:
         required: false
         type: string
       release_notes_file:
-        description: '更新说明文件（推荐，支持多行 Markdown）；手动输入留空时读取此文件'
+        description: '人工摘要文件（可选，多行 Markdown）；只留标题时正文完全由提交历史生成'
         required: false
         type: string
         default: "docs/release-notes.md"
       release_notes:
-        description: '手动更新说明（优先于文件）；输入框不支持换行，可用 \n 表示换行'
+        description: '手动更新说明（完全覆盖自动生成）；输入框不支持换行，可用 \n 表示换行'
         required: false
         type: string
 
@@ -99,6 +99,8 @@ jobs:
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          # 上一个已发布的 tag，供更新说明取提交范围用
+          echo "base_tag=v$LATEST" >> "$GITHUB_OUTPUT"
 
       - name: Resolve release notes
         id: notes
@@ -106,16 +108,17 @@ jobs:
         env:
           RELEASE_NOTES_FILE: ${{ inputs.release_notes_file }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
+          BASE_TAG: ${{ steps.version.outputs.base_tag }}
         run: |
           set -euo pipefail
 
           NOTES_FILE="$RUNNER_TEMP/release-notes-body.md"
 
           if [[ -n "$RELEASE_NOTES" ]]; then
-            # 手动输入优先；输入框无法换行，用字面 \n 表示换行
+            # 手动输入完全优先；输入框无法换行，用字面 \n 表示换行
             printf '%b' "$RELEASE_NOTES" > "$NOTES_FILE"
             printf '\n' >> "$NOTES_FILE"
-          elif [[ -n "$RELEASE_NOTES_FILE" ]]; then
+          else
             case "$RELEASE_NOTES_FILE" in
               ../*|*/../*|..|*/..)
                 echo "更新说明文件路径不合法：$RELEASE_NOTES_FILE"
@@ -123,14 +126,74 @@ jobs:
                 ;;
             esac
 
-            if [[ ! -f "$RELEASE_NOTES_FILE" ]]; then
-              echo "找不到更新说明文件：$RELEASE_NOTES_FILE"
-              exit 1
+            # 人工摘要是可选的：只有标题、HTML 注释或空行时视为没写，
+            # 此时正文完全由提交历史生成；写了内容就原样置顶作为摘要。
+            SUMMARY=""
+            if [[ -n "$RELEASE_NOTES_FILE" && -f "$RELEASE_NOTES_FILE" ]]; then
+              CLEANED="$(sed \
+                -e '/<!--/,/-->/d' \
+                -e '/^[[:space:]]*#/d' \
+                -e '/^[[:space:]]*$/d' \
+                "$RELEASE_NOTES_FILE")"
+
+              if [[ -n "$CLEANED" ]]; then
+                SUMMARY="$(cat "$RELEASE_NOTES_FILE")"
+              fi
+            elif [[ -n "$RELEASE_NOTES_FILE" ]]; then
+              echo "未找到摘要文件 $RELEASE_NOTES_FILE，本次仅使用提交明细"
             fi
 
-            cp "$RELEASE_NOTES_FILE" "$NOTES_FILE"
-          else
-            echo "（暂无更新说明）" > "$NOTES_FILE"
+            # 以上一个已发布 tag 为锚点，只取本次发布新增的提交。
+            # 它与版本号 +1 用的是同一个 LATEST，天然对齐。
+            if git rev-parse --verify "${BASE_TAG}^{commit}" >/dev/null 2>&1; then
+              RANGE="${BASE_TAG}..HEAD"
+            else
+              echo "未找到锚点 $BASE_TAG，改用全部提交"
+              RANGE="HEAD"
+            fi
+
+            FEAT=""
+            FIX=""
+            PERF=""
+
+            # 只保留面向用户的提交；chore 类（自动发布、数据同步）、
+            # 合并提交、纯文档提交都不会进入 Release 正文。
+            while IFS= read -r SUBJECT || [[ -n "$SUBJECT" ]]; do
+              case "$SUBJECT" in
+                feat:*) FEAT+="- ${SUBJECT#*: }"$'\n' ;;
+                fix:*) FIX+="- ${SUBJECT#*: }"$'\n' ;;
+                perf:*|refactor:*) PERF+="- ${SUBJECT#*: }"$'\n' ;;
+                *) ;;
+              esac
+            done < <(git log --pretty=format:'%s' --no-merges "$RANGE")
+
+            : > "$NOTES_FILE"
+
+            if [[ -n "$SUMMARY" ]]; then
+              printf '%s\n\n' "$SUMMARY" >> "$NOTES_FILE"
+              printf '## 提交明细\n\n' >> "$NOTES_FILE"
+            else
+              printf '## 本次更新\n\n' >> "$NOTES_FILE"
+            fi
+
+            HAS_ENTRIES=0
+            if [[ -n "$FEAT" ]]; then
+              printf '### 新增\n\n%s\n' "$FEAT" >> "$NOTES_FILE"
+              HAS_ENTRIES=1
+            fi
+            if [[ -n "$FIX" ]]; then
+              printf '### 修复\n\n%s\n' "$FIX" >> "$NOTES_FILE"
+              HAS_ENTRIES=1
+            fi
+            if [[ -n "$PERF" ]]; then
+              printf '### 优化\n\n%s\n' "$PERF" >> "$NOTES_FILE"
+              HAS_ENTRIES=1
+            fi
+            if [[ "$HAS_ENTRIES" -eq 0 ]]; then
+              printf '%s\n' '- 常规维护与数据更新。' >> "$NOTES_FILE"
+            fi
+
+            echo "本次更新说明范围：$RANGE"
           fi
 
           {
