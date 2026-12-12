@@ -8,7 +8,6 @@
     <main class="content">
       <div v-if="item?.date" class="meta">
         <i></i><span>{{ item.date }}</span>
-        <span v-if="story.generatedAt" class="generated">生成于 {{ formatDate(story.generatedAt) }}</span>
       </div>
       <div class="intro">
         <div class="title-block">
@@ -78,12 +77,6 @@ const themeStyle = computed(() => ({
   '--ai-accent-2': palette.value[1] || '#c2a2dc',
   '--ai-accent-3': palette.value[2] || '#86a9b7'
 }))
-function formatDate(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return String(value).slice(0,10)
-  return new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(date)
-}
 </script>
 
 <style scoped>
@@ -93,8 +86,10 @@ function formatDate(value) {
 .header{display:flex;align-items:center;gap:12px;padding:21px 23px 17px;border-bottom:1px solid rgba(255,255,255,.075)}
 .mark{display:grid;place-items:center;width:39px;height:39px;flex:0 0 auto;border:1px solid color-mix(in srgb,var(--ai-accent) 48%,rgba(255,255,255,.18));border-radius:13px;color:color-mix(in srgb,var(--ai-accent) 72%,white);background:color-mix(in srgb,var(--ai-accent) 25%,rgba(255,255,255,.08));font-size:20px}
 .heading{display:flex;flex:1;flex-direction:column;gap:3px}.heading strong{font-size:14px;color:rgba(255,255,255,.96)}.heading span{font-size:10px;color:rgba(255,255,255,.43);letter-spacing:.04em}
-.content{padding:20px 25px 22px}.meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:rgba(255,255,255,.43);font-size:10px;letter-spacing:.04em}.meta i{width:6px;height:6px;border-radius:50%;background:var(--ai-accent)}.generated{margin-left:auto;color:rgba(255,255,255,.32)}
-.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,220px);align-items:center;gap:18px;margin-top:18px}.title-block{min-width:0}.kicker{margin:0 0 9px;color:color-mix(in srgb,var(--ai-accent) 76%,#ddd);font-size:9px;font-weight:700;letter-spacing:.16em}.title-block h2{margin:0;color:#fff;font-size:34px;font-weight:720;line-height:1.22;letter-spacing:-.035em;overflow-wrap:anywhere}.subtitle{margin:9px 0 0;color:color-mix(in srgb,var(--ai-accent-2) 55%,rgba(255,255,255,.75));font-size:13px;line-height:1.65}
+.content{padding:20px 25px 22px}.meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:rgba(255,255,255,.43);font-size:10px;letter-spacing:.04em}.meta i{width:6px;height:6px;border-radius:50%;background:var(--ai-accent)}
+/* 全局 style.css 有同名 .intro 与 .intro > div 规则，会把标题块变成居中 flex 列；
+   这里显式覆盖，保证导出图与页面预览一样居左。 */
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,220px);align-items:center;gap:18px;margin-top:18px;text-align:left}.title-block{min-width:0;display:block;text-align:left}.kicker{margin:0 0 9px;text-align:left;color:color-mix(in srgb,var(--ai-accent) 76%,#ddd);font-size:9px;font-weight:700;letter-spacing:.16em}.title-block h2{margin:0;text-align:left;color:#fff;font-size:34px;font-weight:720;line-height:1.22;letter-spacing:-.035em;overflow-wrap:anywhere}.subtitle{margin:9px 0 0;text-align:left;color:color-mix(in srgb,var(--ai-accent-2) 55%,rgba(255,255,255,.75));font-size:13px;line-height:1.65}
 .preview{width:100%;max-width:220px;max-height:124px;aspect-ratio:16/9;margin:0;overflow:hidden;border:1px solid rgba(255,255,255,.13);border-radius:12px;background:rgba(255,255,255,.045)}.preview img{display:block;width:100%;height:100%;max-height:124px;object-fit:cover}
 .divider{display:flex;align-items:center;gap:5px;margin:21px 0 19px}.divider span:first-child{width:32px;height:2px;background:var(--ai-accent)}.divider span:nth-child(2){width:13px;height:2px;background:var(--ai-accent-2);opacity:.7}.divider span:nth-child(3){width:5px;height:2px;background:var(--ai-accent-3);opacity:.55}
 .section+.section{margin-top:21px}.section-heading{display:flex;align-items:baseline;gap:9px;margin-bottom:9px}.index{color:color-mix(in srgb,var(--ai-accent) 70%,rgba(255,255,255,.42));font-family:monospace;font-size:10px}.section-heading h3{margin:0;color:rgba(255,255,255,.88);font-size:13px;font-weight:680}

@@ -41,9 +41,11 @@
             <div class="app-update-notes">
               <strong>更新说明</strong>
 
-              <p>
-                {{ updateInfo.releaseNotes || '优化应用体验，修复已知问题。' }}
-              </p>
+              <!-- 内容来自 GitHub Release，渲染前已在 markdown.js 中转义 -->
+              <div
+                class="app-update-notes-body"
+                v-html="notesHtml"
+              />
             </div>
 
             <button
@@ -91,6 +93,7 @@
 
 <script setup>
 import {
+  computed,
   onMounted,
   onBeforeUnmount,
   ref
@@ -103,6 +106,7 @@ import {
   isAndroidNativeApp,
   checkAndroidAppUpdate
 } from '../utils/appUpdate'
+import { renderMarkdown } from '../utils/markdown'
 
 const isAndroid = isAndroidNativeApp()
 
@@ -114,9 +118,26 @@ const modalVisible = ref(false)
 const updateInfo = ref(null)
 const feedback = ref('')
 
+// 更新说明按 Markdown 渲染，而不是把 #、-、** 原样显示出来
+const notesHtml = computed(() =>
+  renderMarkdown(
+    updateInfo.value?.releaseNotes ||
+    '优化应用体验，修复已知问题。'
+  )
+)
+
 let feedbackTimer = null
 let appStateListener = null
 let disposed = false
+
+/*
+ * 设置壁纸时系统壁纸服务会短暂抢走前台，App 会在几百毫秒内经历一次
+ * background -> active。如果每次回前台都重新拉一次 GitHub 接口并可能弹窗，
+ * 用户会看到页面闪一下、状态被重置，像 App 重启了一次。
+ * 这里给「回前台检查」加一个最小间隔，冷启动仍然每次都检查。
+ */
+const RESUME_CHECK_INTERVAL = 5 * 60 * 1000
+let lastCheckAt = 0
 
 function showFeedback(message) {
   feedback.value = message
@@ -144,6 +165,7 @@ async function check({ force = true, silent = true } = {}) {
   }
 
   checking.value = true
+  lastCheckAt = Date.now()
 
   try {
     const result = await checkAndroidAppUpdate(force)
@@ -207,9 +229,14 @@ onMounted(() => {
   App.addListener(
     'appStateChange',
     ({ isActive }) => {
-      if (isActive) {
-        check()
+      if (!isActive) return
+
+      // 短暂前后台切换（例如系统设置壁纸）不重复检查
+      if (Date.now() - lastCheckAt < RESUME_CHECK_INTERVAL) {
+        return
       }
+
+      check()
     }
   ).then(listener => {
     if (disposed) {
@@ -334,8 +361,9 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-.app-update-notes p {
-  max-height: 110px;
+/* v-html 内容没有 scoped 属性，内部元素一律用 :deep() 命中 */
+.app-update-notes-body {
+  max-height: 150px;
   overflow-y: auto;
 
   margin: 9px 0 0;
@@ -343,8 +371,61 @@ onBeforeUnmount(() => {
   color: #777;
   font-size: 12px;
   line-height: 1.7;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.app-update-notes-body :deep(p),
+.app-update-notes-body :deep(ul),
+.app-update-notes-body :deep(ol) {
+  margin: 0 0 8px;
+}
+
+.app-update-notes-body :deep(*:last-child) {
+  margin-bottom: 0;
+}
+
+.app-update-notes-body :deep(ul),
+.app-update-notes-body :deep(ol) {
+  padding-left: 18px;
+}
+
+.app-update-notes-body :deep(li) {
+  margin: 3px 0;
+}
+
+.app-update-notes-body :deep(h1),
+.app-update-notes-body :deep(h2),
+.app-update-notes-body :deep(h3),
+.app-update-notes-body :deep(h4),
+.app-update-notes-body :deep(h5),
+.app-update-notes-body :deep(h6) {
+  margin: 10px 0 6px;
+  color: #444;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.app-update-notes-body :deep(strong) {
+  color: #444;
+  font-weight: 700;
+}
+
+.app-update-notes-body :deep(a) {
+  color: #e34b55;
+  text-decoration: none;
+}
+
+.app-update-notes-body :deep(code) {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 11px;
+}
+
+.app-update-notes-body :deep(hr) {
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.09);
 }
 
 .app-update-download {
@@ -442,8 +523,30 @@ html[data-theme="dark"] .app-update-versions .latest {
   color: #f08a92;
 }
 
-html[data-theme="dark"] .app-update-notes p {
+html[data-theme="dark"] .app-update-notes-body {
   color: #a8a8a8;
+}
+
+html[data-theme="dark"] .app-update-notes-body :deep(h1),
+html[data-theme="dark"] .app-update-notes-body :deep(h2),
+html[data-theme="dark"] .app-update-notes-body :deep(h3),
+html[data-theme="dark"] .app-update-notes-body :deep(h4),
+html[data-theme="dark"] .app-update-notes-body :deep(h5),
+html[data-theme="dark"] .app-update-notes-body :deep(h6),
+html[data-theme="dark"] .app-update-notes-body :deep(strong) {
+  color: #e0e0e0;
+}
+
+html[data-theme="dark"] .app-update-notes-body :deep(a) {
+  color: #f08a92;
+}
+
+html[data-theme="dark"] .app-update-notes-body :deep(code) {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme="dark"] .app-update-notes-body :deep(hr) {
+  border-top-color: rgba(255, 255, 255, 0.1);
 }
 
 html[data-theme="dark"] .app-update-download {

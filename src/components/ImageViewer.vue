@@ -3065,23 +3065,32 @@ onBeforeUnmount(() => {
   width: min(720px, 100%);
 }
 
+/* 浅色主题用银灰金属机身，深色主题在下方单独覆盖为深灰机身 */
 .viewer-monitor.is-phone .viewer-monitor-bezel,
 .viewer-monitor.is-tablet .viewer-monitor-bezel {
   padding: 9px;
 
   border-radius: 34px;
 
-  background: #14171c;
+  background:
+    linear-gradient(
+      145deg,
+      #f3f4f6 0%,
+      #dcdfe5 45%,
+      #c8ccd4 100%
+    );
 
   border:
     1px solid
-    rgba(255, 255, 255, 0.14);
+    rgba(0, 0, 0, 0.16);
 
   box-shadow:
     inset 0 1px 0
-      rgba(255, 255, 255, 0.18),
+      rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0
+      rgba(0, 0, 0, 0.08),
     0 18px 40px
-      rgba(0, 0, 0, 0.42);
+      rgba(0, 0, 0, 0.22);
 }
 
 .viewer-monitor.is-tablet .viewer-monitor-bezel {
@@ -3142,11 +3151,11 @@ onBeforeUnmount(() => {
 
   border-radius: 999px;
 
-  background: #050608;
+  background: #2b2f36;
 
   box-shadow:
     0 0 0 1px
-      rgba(255, 255, 255, 0.06);
+      rgba(0, 0, 0, 0.12);
 }
 
 .viewer-monitor.is-phone.is-landscape
@@ -3183,7 +3192,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
 
   background:
-    rgba(255, 255, 255, 0.55);
+    rgba(0, 0, 0, 0.34);
 }
 
 .viewer-monitor.is-phone.is-landscape
@@ -5046,7 +5055,7 @@ html[data-theme="dark"] .viewer-monitor-bezel {
     0 12px 28px rgba(0, 0, 0, 0.4);
 }
 
-/* 设备边框在深浅主题下都保持设备本身的外观 */
+/* 深色主题换回深灰机身，浅色主题用上面的银灰渐变 */
 html[data-theme="dark"] .viewer-monitor.is-phone .viewer-monitor-bezel,
 html[data-theme="dark"] .viewer-monitor.is-tablet .viewer-monitor-bezel {
   background: #14171c;
@@ -5054,6 +5063,17 @@ html[data-theme="dark"] .viewer-monitor.is-tablet .viewer-monitor-bezel {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme="dark"] .viewer-device-earpiece {
+  background: #050608;
+  box-shadow:
+    0 0 0 1px
+      rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .viewer-device-home {
+  background: rgba(255, 255, 255, 0.55);
 }
 
 html[data-theme="dark"] .viewer-monitor-neck {

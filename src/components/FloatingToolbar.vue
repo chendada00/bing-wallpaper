@@ -247,24 +247,8 @@ function onPointerUp(event) {
   dragging.value = false
 
   if (pointerStart.moved) {
-    const middle =
-      window.innerWidth / 2
-
-    const centerX =
-      position.value.x + buttonSize.value / 2
-
-    const snappedX =
-      centerX < middle
-        ? margin
-        : window.innerWidth -
-          buttonSize.value -
-          margin
-
-    position.value = clampPosition(
-      snappedX,
-      position.value.y
-    )
-
+    // 松手后保持当前位置，不再吸附到左右边缘；
+    // 拖动过程中 clampPosition 已经把位置限制在屏幕内。
     suppressClick = true
 
     if (suppressClickTimer) {

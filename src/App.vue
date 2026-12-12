@@ -4802,13 +4802,22 @@ html[data-theme="dark"] .history-result-more span {
   will-change: transform;
 }
 
-/* 顶部向上滑出，收回占位但保留呼吸间距，避免主图紧贴屏幕顶 */
-.app.chrome-hidden .site-header {
-  transform: translateY(-105%);
-  margin-bottom: calc(
-    -1 * var(--chrome-header-height, 0px) +
-    var(--chrome-hidden-gap, 20px)
-  );
+/*
+ * 隐藏导航时只收起第一行（.header-inner），不再把整个 header 移出屏幕：
+ * 月份条是 header 的第二个子元素，要继续留在顶部并保持原来的展开/折叠状态。
+ * header 仍是 sticky，导航行收起后月份条自然贴到屏幕顶端。
+ */
+.app.chrome-hidden .header-inner {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.header-inner {
+  transition:
+    height 0.34s cubic-bezier(.4, 0, .2, 1),
+    opacity 0.24s ease;
 }
 
 /* 主图上方的 30px 呼吸间距在沉浸模式下也收回，真正贴顶 */
@@ -5045,6 +5054,7 @@ html[data-theme="dark"] .theme-toggle.is-light:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .site-header,
+  .header-inner,
   .app :deep(.site-footer),
   .chrome-toggle,
   .hero-section,

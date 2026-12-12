@@ -267,6 +267,7 @@ import {
 import AiStoryPanel from './AiStoryPanel.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 import WallpaperTargetDialog from './WallpaperTargetDialog.vue'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 import {
   applyWallpaperNow,
@@ -336,6 +337,9 @@ const pendingWallpaperTarget = ref('home')
 
 // 未安装助手时的引导弹窗
 const guideVisible = ref(false)
+const guideOverlay = useOverlayHistory('card-guide', () => {
+  guideVisible.value = false
+})
 
 const guideMode = ref('install')
 
@@ -421,12 +425,14 @@ async function applyWallpaperTarget(target) {
 function openWallpaperGuide() {
   guideMode.value = 'install'
   guideVisible.value = true
+  guideOverlay.open()
 }
 
 /**
  * 用户在引导里点了「已装过，直接设置壁纸」：这时才真正调起协议。
  */
 function applyWallpaperFromGuide() {
+  guideOverlay.reset()
   guideVisible.value = false
 
   const result = applyWallpaperNow(
@@ -446,7 +452,7 @@ function applyWallpaperFromGuide() {
  * 或者正在这个弹窗里下载安装包。反复清结论会让装好的人再被问一遍。
  */
 function closeGuide() {
-  guideVisible.value = false
+  guideOverlay.close()
 }
 
 function markApplied() {

@@ -1,6 +1,6 @@
 
 <template>
-  <WallpaperGuideModal :visible="guideVisible" mode="install" @close="guideVisible = false" />
+  <WallpaperGuideModal :visible="guideVisible" mode="install" @close="closeGuide" />
   <footer class="site-footer">
     <div class="footer-inner">
 
@@ -111,7 +111,7 @@
           type="button"
           class="back-top wallpaper-guide-trigger"
           title="下载壁纸助手，一键换桌面壁纸"
-          @click="guideVisible = true"
+          @click="openGuide"
         >
           <span class="wallpaper-guide-trigger-icon" aria-hidden="true">⬇</span>
           <span>插件下载</span>
@@ -146,9 +146,23 @@
 <script setup>
 import { ref } from 'vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const currentYear = new Date().getFullYear()
+
 const guideVisible = ref(false)
+const guideOverlay = useOverlayHistory('footer-guide', () => {
+  guideVisible.value = false
+})
+
+function openGuide() {
+  guideVisible.value = true
+  guideOverlay.open()
+}
+
+function closeGuide() {
+  guideOverlay.close()
+}
 </script>
 
 <style scoped>

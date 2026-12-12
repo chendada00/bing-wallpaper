@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
 import android.os.Build
 import android.util.DisplayMetrics
 import android.util.Log
@@ -275,55 +277,60 @@ class NativeWallpaperPlugin : Plugin() {
         val sourceWidth = bounds.outWidth
         val sourceHeight = bounds.outHeight
 
+        require(sourceWidth > 0 && sourceHeight > 0) {
+            "图片解码失败"
+        }
+
+        val cropWidth: Int
+        val cropHeight: Int
+
+        if (sourceWidth.toDouble() / sourceHeight > ratio) {
+            cropHeight = sourceHeight
+            cropWidth = (sourceHeight * ratio).roundToInt()
+                .coerceIn(1, sourceWidth)
+        } else {
+            cropWidth = sourceWidth
+            cropHeight = (sourceWidth / ratio).roundToInt()
+                .coerceIn(1, sourceHeight)
+        }
+
+        val maxOffsetX = sourceWidth - cropWidth
+        val maxOffsetY = sourceHeight - cropHeight
+
+        val left = (maxOffsetX * focusX.coerceIn(0.0, 1.0)).roundToInt()
+        val top = (maxOffsetY * focusY.coerceIn(0.0, 1.0)).roundToInt()
+
         var sampleSize = 1
         val maxDimension = 2048
         while (
-            sourceWidth / sampleSize > maxDimension ||
-            sourceHeight / sampleSize > maxDimension
+            cropWidth / sampleSize > maxDimension ||
+            cropHeight / sampleSize > maxDimension
         ) {
             sampleSize *= 2
         }
 
-        val decodeOptions = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-        }
-
-        val bitmap = BitmapFactory.decodeFile(
+        /*
+         * 只解码目标裁剪区域，不要「整张 4K 图 + 再复制一份裁剪图」。
+         * 设置壁纸时系统壁纸服务也在解码同一张图，App 侧峰值内存过高会被系统回收，
+         * 回到前台后 WebView 重新加载，看起来就像 App 重启了一次。
+         */
+        val decoder = BitmapRegionDecoder.newInstance(
             source.absolutePath,
-            decodeOptions
+            false
         ) ?: throw Exception("图片解码失败")
 
+        val bitmap = try {
+            decoder.decodeRegion(
+                Rect(left, top, left + cropWidth, top + cropHeight),
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                }
+            ) ?: throw Exception("图片裁切失败")
+        } finally {
+            decoder.recycle()
+        }
+
         try {
-            val width = bitmap.width
-            val height = bitmap.height
-
-            val cropWidth: Int
-            val cropHeight: Int
-
-            if (width.toDouble() / height > ratio) {
-                cropHeight = height
-                cropWidth = (height * ratio).roundToInt()
-                    .coerceIn(1, width)
-            } else {
-                cropWidth = width
-                cropHeight = (width / ratio).roundToInt()
-                    .coerceIn(1, height)
-            }
-
-            val maxOffsetX = width - cropWidth
-            val maxOffsetY = height - cropHeight
-
-            val left = (maxOffsetX * focusX.coerceIn(0.0, 1.0)).roundToInt()
-            val top = (maxOffsetY * focusY.coerceIn(0.0, 1.0)).roundToInt()
-
-            val cropped = Bitmap.createBitmap(
-                bitmap,
-                left,
-                top,
-                cropWidth,
-                cropHeight
-            )
-
             val outFile = File(
                 context.cacheDir,
                 "wallpaper-crop-${System.currentTimeMillis()}.jpg"
@@ -331,15 +338,11 @@ class NativeWallpaperPlugin : Plugin() {
             tempFiles.add(outFile)
 
             FileOutputStream(outFile).use { output ->
-                cropped.compress(
+                bitmap.compress(
                     Bitmap.CompressFormat.JPEG,
                     92,
                     output
                 )
-            }
-
-            if (cropped != bitmap) {
-                cropped.recycle()
             }
 
             return outFile

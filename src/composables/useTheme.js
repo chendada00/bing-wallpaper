@@ -343,7 +343,8 @@ function initTheme() {
       if (matches !== systemDark.value) {
         systemDark.value = matches
         applyToDocument()
-        syncNativeStatusBar()
+        // 延后再同步状态栏，避免和整页翻色撞在同一帧造成闪屏
+        scheduleNativeStatusBar()
       }
     })
   }
