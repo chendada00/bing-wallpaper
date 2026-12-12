@@ -91,12 +91,14 @@ body {
 }
 
 
-/* 移动端 Footer 改为两行，预留足够空间 */
+/*
+ * 移动端不再由 #app 预留页脚空间：
+ * .main-content 的 --footer-space 已经统一负责，这里重复叠加会让列表底部
+ * 空出一大块（开启沉浸式后 env(safe-area-inset-bottom) 还会再放大一次）。
+ */
 @media (max-width: 768px) {
   #app {
-    padding-bottom: calc(
-      88px + env(safe-area-inset-bottom, 0px)
-    );
+    padding-bottom: 0;
   }
 }
 

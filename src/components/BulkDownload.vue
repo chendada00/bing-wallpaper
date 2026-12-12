@@ -1515,11 +1515,12 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
+/* 日期摘要与快捷范围各占一半，垂直居中对齐，避免右侧一堆控件飘在角落 */
 .bulk-calendar-footer-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid rgba(120, 135, 148, 0.14);
@@ -1557,8 +1558,9 @@ onBeforeUnmount(() => {
 .bulk-presets-group {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
 }
 
 .bulk-presets-hint {
@@ -1568,18 +1570,24 @@ onBeforeUnmount(() => {
 }
 
 .bulk-date-presets {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
+  width: 100%;
 }
 
 .bulk-date-presets button {
-  padding: 4px 7px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 3px;
   border: 1px solid #dfe5e9;
   border-radius: 7px;
   color: #5f6f7b;
   background: rgba(255, 255, 255, 0.8);
   font-size: 11px;
   white-space: nowrap;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -2158,21 +2166,16 @@ onBeforeUnmount(() => {
   }
 
   .bulk-calendar-footer-row {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
   .bulk-presets-group {
-    align-items: flex-start;
+    align-items: stretch;
   }
 
   .bulk-date-presets {
     width: 100%;
-  }
-
-  .bulk-date-presets button {
-    flex: 1;
-    text-align: center;
   }
 
   .bulk-action-bar {
@@ -2261,8 +2264,8 @@ onBeforeUnmount(() => {
   transform: translateY(-1px);
 }
 
+/* 只调间距，align-items 交给上面的 grid 规则与窄屏媒体查询 */
 .bulk-calendar-footer-row {
-  align-items: flex-end;
   gap: 10px;
 }
 
@@ -2285,10 +2288,7 @@ onBeforeUnmount(() => {
   letter-spacing: -0.2px;
 }
 
-.bulk-calendar-selection-arrow {
-  margin-top: 10px;
-}
-
+/* 箭头由 grid 的 align-items: center 对齐到日期同一水平线 */
 .bulk-presets-hint {
   white-space: nowrap;
 }
@@ -2546,5 +2546,634 @@ html[data-theme="dark"] .bulk-ai-panel {
 
 html[data-theme="dark"] .bulk-dialog-mask {
   background: rgba(0, 0, 0, 0.62);
+}
+
+/* ==========================================================
+   多彩主题层：与「探索时光」弹窗共用玻璃光晕 + 四季色语言
+   只覆盖颜色，不改尺寸与布局，统一放在最后避免被前面的规则压掉
+   ========================================================== */
+.bulk-dialog {
+  position: relative;
+}
+
+.bulk-dialog::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(72% 32% at 2% 0%, rgba(255, 146, 174, 0.26), transparent 72%),
+    radial-gradient(68% 30% at 98% 4%, rgba(116, 166, 255, 0.24), transparent 72%),
+    radial-gradient(76% 34% at 100% 100%, rgba(86, 204, 162, 0.2), transparent 72%),
+    radial-gradient(70% 32% at 0% 100%, rgba(184, 140, 246, 0.2), transparent 72%);
+}
+
+.bulk-dialog-header,
+.bulk-config,
+.bulk-progress,
+.bulk-dialog-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.bulk-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #7d72a5;
+}
+
+.bulk-eyebrow::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff8fa8, #a78bfa 55%, #5aa9e6);
+  box-shadow: 0 0 6px rgba(167, 139, 250, 0.55);
+}
+
+.bulk-dialog-header h2 {
+  background: linear-gradient(100deg, #e05a7b 0%, #a463d8 34%, #4f7fd4 66%, #2b9b82 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.bulk-range-card {
+  border-color: rgba(164, 99, 216, 0.16);
+  background:
+    linear-gradient(110deg, rgba(255, 224, 235, 0.5), rgba(226, 235, 255, 0.42) 48%, rgba(219, 246, 232, 0.46)),
+    rgba(255, 255, 255, 0.66);
+}
+
+.bulk-mode-switch {
+  border-color: rgba(164, 99, 216, 0.2);
+  background: rgba(164, 99, 216, 0.07);
+}
+
+.bulk-mode-slider {
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+  box-shadow: 0 3px 10px rgba(90, 105, 200, 0.28);
+}
+
+.bulk-mode-switch.is-ai .bulk-mode-slider {
+  background: linear-gradient(105deg, #e05a7b, #a463d8 55%, #4f8fd4);
+  box-shadow: 0 3px 10px rgba(190, 100, 160, 0.28);
+}
+
+/* 「共 xx 张」前的绿色呼吸小点，和月份弹窗一致 */
+.bulk-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #2b8f6a;
+  background: rgba(74, 222, 128, 0.16);
+}
+
+.bulk-count-badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #2fbd6b;
+  box-shadow: 0 0 0 0 rgba(47, 189, 107, 0.55), 0 0 5px rgba(47, 189, 107, 0.6);
+  animation: bulk-breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes bulk-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(47, 189, 107, 0.55), 0 0 5px rgba(47, 189, 107, 0.55);
+  }
+  50% {
+    transform: scale(1.22);
+    box-shadow: 0 0 0 5px rgba(47, 189, 107, 0), 0 0 11px rgba(47, 189, 107, 0.9);
+  }
+}
+
+.bulk-range-count {
+  color: #7b62cf;
+  background: rgba(164, 99, 216, 0.14);
+}
+
+.bulk-calendar,
+.bulk-settings-content {
+  border-color: rgba(120, 135, 148, 0.16);
+  background:
+    linear-gradient(120deg, rgba(226, 235, 255, 0.4), rgba(255, 255, 255, 0.6) 60%, rgba(219, 246, 232, 0.4)),
+    rgba(255, 255, 255, 0.6);
+}
+
+.bulk-calendar-day:hover:not(:disabled):not(.is-selected) {
+  background: rgba(164, 99, 216, 0.12);
+}
+
+.bulk-calendar-day.is-in-range {
+  color: #5568a8;
+  background: linear-gradient(100deg, rgba(164, 99, 216, 0.16), rgba(79, 143, 212, 0.16));
+}
+
+.bulk-calendar-day.is-selected {
+  color: #fff;
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+  box-shadow: 0 2px 8px rgba(90, 105, 200, 0.3);
+}
+
+.bulk-date-presets button:nth-child(1) {
+  color: #2b8f6a;
+  border-color: rgba(47, 189, 107, 0.28);
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.bulk-date-presets button:nth-child(2) {
+  color: #4f7fc4;
+  border-color: rgba(79, 143, 212, 0.28);
+  background: rgba(79, 143, 212, 0.1);
+}
+
+.bulk-date-presets button:nth-child(3) {
+  color: #8b62c8;
+  border-color: rgba(164, 99, 216, 0.28);
+  background: rgba(164, 99, 216, 0.1);
+}
+
+.bulk-date-presets button:hover {
+  color: #333;
+  border-color: rgba(120, 120, 160, 0.5);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.bulk-settings-icon {
+  color: #a463d8;
+  border-color: rgba(164, 99, 216, 0.28);
+  background: rgba(164, 99, 216, 0.12);
+}
+
+.bulk-quality-option.selected {
+  border-color: rgba(79, 143, 212, 0.6);
+  background: linear-gradient(110deg, rgba(79, 143, 212, 0.14), rgba(255, 255, 255, 0.85));
+}
+
+.bulk-quality-option.selected .bulk-radio-mark {
+  border-color: #4f8fd4;
+}
+
+.bulk-quality-tag {
+  color: #2b9b82;
+  background: rgba(43, 155, 130, 0.12);
+}
+
+.bulk-ai-info-item {
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.bulk-ai-info-icon {
+  color: #a463d8;
+  border-color: rgba(164, 99, 216, 0.24);
+  background: rgba(164, 99, 216, 0.1);
+}
+
+.bulk-settings-note {
+  color: #6a6aa0;
+  border-color: rgba(164, 99, 216, 0.2);
+  background: rgba(164, 99, 216, 0.08);
+}
+
+.bulk-primary {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+  box-shadow: 0 4px 14px rgba(90, 105, 200, 0.3);
+}
+
+.bulk-primary:hover:not(:disabled) {
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+  filter: brightness(1.08);
+}
+
+.bulk-dialog-footer {
+  color: #7d828a;
+  background:
+    linear-gradient(100deg, rgba(255, 224, 235, 0.55), rgba(226, 235, 255, 0.48) 48%, rgba(219, 246, 232, 0.5)),
+    rgba(245, 246, 246, 0.92);
+}
+
+/* 深色模式：主题色提亮，底色换成深色，保持同样的多彩层次 */
+html[data-theme="dark"] .bulk-dialog::before {
+  background:
+    radial-gradient(72% 32% at 2% 0%, rgba(255, 120, 160, 0.2), transparent 72%),
+    radial-gradient(68% 30% at 98% 4%, rgba(96, 146, 255, 0.18), transparent 72%),
+    radial-gradient(76% 34% at 100% 100%, rgba(60, 200, 150, 0.16), transparent 72%),
+    radial-gradient(70% 32% at 0% 100%, rgba(170, 120, 240, 0.18), transparent 72%);
+}
+
+html[data-theme="dark"] .bulk-dialog-header h2 {
+  background: linear-gradient(100deg, #ff91ad 0%, #c39bf3 34%, #7fb2ff 66%, #6fdbb6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+html[data-theme="dark"] .bulk-eyebrow {
+  color: #c0b2ea;
+}
+
+html[data-theme="dark"] .bulk-range-card {
+  border-color: rgba(195, 155, 243, 0.16);
+  background:
+    linear-gradient(110deg, rgba(255, 140, 175, 0.12), rgba(120, 160, 255, 0.1) 48%, rgba(90, 210, 165, 0.1)),
+    rgba(40, 45, 49, 0.72);
+}
+
+html[data-theme="dark"] .bulk-calendar,
+html[data-theme="dark"] .bulk-settings-content {
+  background:
+    linear-gradient(120deg, rgba(120, 160, 255, 0.09), rgba(40, 45, 49, 0.72) 60%, rgba(90, 210, 165, 0.09)),
+    rgba(40, 45, 49, 0.72);
+}
+
+html[data-theme="dark"] .bulk-count-badge {
+  color: #8ce3b4;
+  background: rgba(74, 222, 128, 0.16);
+}
+
+html[data-theme="dark"] .bulk-count-badge::before {
+  background: #4ade80;
+  animation-name: bulk-breathe-dark;
+}
+
+@keyframes bulk-breathe-dark {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55), 0 0 6px rgba(74, 222, 128, 0.6);
+  }
+  50% {
+    transform: scale(1.22);
+    box-shadow: 0 0 0 5px rgba(74, 222, 128, 0), 0 0 13px rgba(74, 222, 128, 0.95);
+  }
+}
+
+html[data-theme="dark"] .bulk-range-count {
+  color: #c3b2f5;
+  background: rgba(164, 99, 216, 0.2);
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-in-range {
+  color: #cdd8ff;
+  background: linear-gradient(100deg, rgba(195, 155, 243, 0.2), rgba(127, 178, 255, 0.18));
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-selected {
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:nth-child(1) {
+  color: #8ce3b4;
+  border-color: rgba(74, 222, 128, 0.28);
+  background: rgba(74, 222, 128, 0.1);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:nth-child(2) {
+  color: #9fc8ff;
+  border-color: rgba(127, 178, 255, 0.28);
+  background: rgba(127, 178, 255, 0.1);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:nth-child(3) {
+  color: #cbb2f8;
+  border-color: rgba(195, 155, 243, 0.28);
+  background: rgba(195, 155, 243, 0.1);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:hover {
+  color: #f0f2f5;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: #3a4249;
+}
+
+html[data-theme="dark"] .bulk-settings-icon,
+html[data-theme="dark"] .bulk-ai-info-icon {
+  color: #cbb2f8;
+  border-color: rgba(195, 155, 243, 0.28);
+  background: rgba(195, 155, 243, 0.12);
+}
+
+html[data-theme="dark"] .bulk-quality-option.selected {
+  border-color: #7fb2ff;
+  background: linear-gradient(110deg, rgba(127, 178, 255, 0.18), rgba(40, 45, 49, 0.9));
+}
+
+html[data-theme="dark"] .bulk-quality-option.selected .bulk-radio-mark {
+  border-color: #7fb2ff;
+}
+
+html[data-theme="dark"] .bulk-quality-tag {
+  color: #6fdbb6;
+  background: rgba(111, 219, 182, 0.14);
+}
+
+html[data-theme="dark"] .bulk-settings-note {
+  color: #c0b8e8;
+  border-color: rgba(195, 155, 243, 0.24);
+  background: rgba(195, 155, 243, 0.1);
+}
+
+html[data-theme="dark"] .bulk-primary {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+}
+
+html[data-theme="dark"] .bulk-primary:hover:not(:disabled) {
+  background: linear-gradient(105deg, #7c6ad6, #4f8fd4 58%, #35a89a);
+}
+
+html[data-theme="dark"] .bulk-dialog-footer {
+  color: #a5adb4;
+  background:
+    linear-gradient(100deg, rgba(255, 140, 175, 0.1), rgba(120, 160, 255, 0.09) 48%, rgba(90, 210, 165, 0.09)),
+    rgba(25, 27, 30, 0.96);
+}
+
+html[data-theme="dark"] .bulk-mode-switch {
+  border-color: #41494f;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme="dark"] .bulk-mode-slider {
+  background: linear-gradient(105deg, #6d5ec4, #3f7ec0 58%, #2f9a86);
+}
+
+html[data-theme="dark"] .bulk-mode-switch.is-ai .bulk-mode-slider {
+  background: linear-gradient(105deg, #c94e73, #8e55c4 55%, #3f7ec0);
+}
+
+html[data-theme="dark"] .bulk-ai-info-item {
+  background: rgba(40, 45, 49, 0.72);
+}
+
+html[data-theme="dark"] .bulk-calendar-day:hover:not(:disabled):not(.is-selected) {
+  background: rgba(195, 155, 243, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulk-count-badge::before {
+    animation: none;
+  }
+}
+
+/* ==========================================================
+   淡彩微调层：把上面的多彩主题整体降一档饱和度
+   ========================================================== */
+.bulk-dialog::before {
+  background:
+    radial-gradient(72% 32% at 2% 0%, rgba(255, 146, 174, 0.17), transparent 72%),
+    radial-gradient(68% 30% at 98% 4%, rgba(116, 166, 255, 0.16), transparent 72%),
+    radial-gradient(76% 34% at 100% 100%, rgba(86, 204, 162, 0.13), transparent 72%),
+    radial-gradient(70% 32% at 0% 100%, rgba(184, 140, 246, 0.13), transparent 72%);
+}
+
+html[data-theme="dark"] .bulk-dialog::before {
+  background:
+    radial-gradient(72% 32% at 2% 0%, rgba(255, 120, 160, 0.13), transparent 72%),
+    radial-gradient(68% 30% at 98% 4%, rgba(96, 146, 255, 0.12), transparent 72%),
+    radial-gradient(76% 34% at 100% 100%, rgba(60, 200, 150, 0.1), transparent 72%),
+    radial-gradient(70% 32% at 0% 100%, rgba(170, 120, 240, 0.12), transparent 72%);
+}
+
+/* 渐变文字只能用 background-image 覆盖：background 简写会重置
+   background-clip:text，标题会变成一条彩色横条 */
+.bulk-dialog-header h2 {
+  background-image: linear-gradient(100deg, #d98a9f 0%, #a086c9 34%, #7f9cc9 66%, #76ad96 100%);
+}
+
+html[data-theme="dark"] .bulk-dialog-header h2 {
+  background-image: linear-gradient(100deg, #f0a8bd 0%, #c4aee8 34%, #a3c4ef 66%, #93d3b8 100%);
+}
+
+.bulk-eyebrow::before {
+  background: linear-gradient(135deg, #efa8b8, #b7a5e0 55%, #8fb8dd);
+  box-shadow: 0 0 5px rgba(167, 139, 250, 0.35);
+}
+
+.bulk-range-card {
+  border-color: rgba(164, 99, 216, 0.12);
+  background:
+    linear-gradient(110deg, rgba(255, 224, 235, 0.3), rgba(226, 235, 255, 0.26) 48%, rgba(219, 246, 232, 0.28)),
+    rgba(255, 255, 255, 0.7);
+}
+
+html[data-theme="dark"] .bulk-range-card {
+  background:
+    linear-gradient(110deg, rgba(255, 140, 175, 0.08), rgba(120, 160, 255, 0.07) 48%, rgba(90, 210, 165, 0.07)),
+    rgba(40, 45, 49, 0.72);
+}
+
+.bulk-mode-slider {
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+  box-shadow: 0 3px 10px rgba(90, 105, 200, 0.2);
+}
+
+.bulk-mode-switch.is-ai .bulk-mode-slider {
+  background: linear-gradient(105deg, #d38e9c, #9b86c9 55%, #6a9ac4);
+  box-shadow: 0 3px 10px rgba(190, 100, 160, 0.2);
+}
+
+html[data-theme="dark"] .bulk-mode-slider {
+  background: linear-gradient(105deg, #7b70b4, #5a8cb4 58%, #559c8c);
+}
+
+html[data-theme="dark"] .bulk-mode-switch.is-ai .bulk-mode-slider {
+  background: linear-gradient(105deg, #b8778e, #8b7ab4 55%, #5a8cb4);
+}
+
+.bulk-count-badge {
+  color: #4c9a78;
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.bulk-count-badge::before {
+  background: #43bd78;
+}
+
+html[data-theme="dark"] .bulk-count-badge {
+  color: #8cc9a6;
+  background: rgba(74, 222, 128, 0.12);
+}
+
+html[data-theme="dark"] .bulk-count-badge::before {
+  background: #5fcf8c;
+}
+
+.bulk-range-count {
+  color: #8f80c4;
+  background: rgba(164, 99, 216, 0.1);
+}
+
+html[data-theme="dark"] .bulk-range-count {
+  color: #b9a4dd;
+  background: rgba(164, 99, 216, 0.16);
+}
+
+.bulk-calendar,
+.bulk-settings-content {
+  background:
+    linear-gradient(120deg, rgba(226, 235, 255, 0.24), rgba(255, 255, 255, 0.62) 60%, rgba(219, 246, 232, 0.24)),
+    rgba(255, 255, 255, 0.62);
+}
+
+html[data-theme="dark"] .bulk-calendar,
+html[data-theme="dark"] .bulk-settings-content {
+  background:
+    linear-gradient(120deg, rgba(120, 160, 255, 0.06), rgba(40, 45, 49, 0.72) 60%, rgba(90, 210, 165, 0.06)),
+    rgba(40, 45, 49, 0.72);
+}
+
+.bulk-calendar-day.is-in-range {
+  color: #6a76a8;
+  background: linear-gradient(100deg, rgba(164, 99, 216, 0.09), rgba(79, 143, 212, 0.09));
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-in-range {
+  color: #c2cbe8;
+  background: linear-gradient(100deg, rgba(195, 155, 243, 0.12), rgba(127, 178, 255, 0.11));
+}
+
+.bulk-calendar-day.is-selected {
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+  box-shadow: 0 2px 8px rgba(90, 105, 200, 0.2);
+}
+
+html[data-theme="dark"] .bulk-calendar-day.is-selected {
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+}
+
+.bulk-date-presets button:nth-child(1) {
+  color: #5a9b7b;
+  border-color: rgba(47, 189, 107, 0.2);
+  background: rgba(74, 222, 128, 0.07);
+}
+
+.bulk-date-presets button:nth-child(2) {
+  color: #6a8fbe;
+  border-color: rgba(79, 143, 212, 0.2);
+  background: rgba(79, 143, 212, 0.07);
+}
+
+.bulk-date-presets button:nth-child(3) {
+  color: #9b82c4;
+  border-color: rgba(164, 99, 216, 0.2);
+  background: rgba(164, 99, 216, 0.07);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:nth-child(1) {
+  color: #8cc9a6;
+  border-color: rgba(74, 222, 128, 0.2);
+  background: rgba(74, 222, 128, 0.07);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:nth-child(2) {
+  color: #9ec2e8;
+  border-color: rgba(127, 178, 255, 0.2);
+  background: rgba(127, 178, 255, 0.07);
+}
+
+html[data-theme="dark"] .bulk-date-presets button:nth-child(3) {
+  color: #c0aee8;
+  border-color: rgba(195, 155, 243, 0.2);
+  background: rgba(195, 155, 243, 0.07);
+}
+
+.bulk-settings-icon,
+.bulk-ai-info-icon {
+  color: #9b86c9;
+  border-color: rgba(164, 99, 216, 0.2);
+  background: rgba(164, 99, 216, 0.08);
+}
+
+html[data-theme="dark"] .bulk-settings-icon,
+html[data-theme="dark"] .bulk-ai-info-icon {
+  color: #c0aee8;
+  border-color: rgba(195, 155, 243, 0.2);
+  background: rgba(195, 155, 243, 0.09);
+}
+
+.bulk-quality-option.selected {
+  border-color: rgba(106, 154, 196, 0.42);
+  background: linear-gradient(110deg, rgba(79, 143, 212, 0.09), rgba(255, 255, 255, 0.86));
+}
+
+html[data-theme="dark"] .bulk-quality-option.selected {
+  border-color: #7fb2ff;
+  background: linear-gradient(110deg, rgba(127, 178, 255, 0.12), rgba(40, 45, 49, 0.9));
+}
+
+.bulk-quality-option.selected .bulk-radio-mark {
+  border-color: #6a9ac4;
+}
+
+html[data-theme="dark"] .bulk-quality-option.selected .bulk-radio-mark {
+  border-color: #9ec2e8;
+}
+
+.bulk-quality-tag {
+  color: #6eaa98;
+  background: rgba(43, 155, 130, 0.09);
+}
+
+html[data-theme="dark"] .bulk-quality-tag {
+  color: #8fd1b8;
+  background: rgba(111, 219, 182, 0.1);
+}
+
+.bulk-settings-note {
+  color: #7d78a8;
+  border-color: rgba(164, 99, 216, 0.16);
+  background: rgba(164, 99, 216, 0.06);
+}
+
+html[data-theme="dark"] .bulk-settings-note {
+  color: #b3a8d8;
+  border-color: rgba(195, 155, 243, 0.18);
+  background: rgba(195, 155, 243, 0.07);
+}
+
+.bulk-primary {
+  border-color: rgba(255, 255, 255, 0.26);
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+  box-shadow: 0 4px 14px rgba(90, 105, 200, 0.2);
+}
+
+.bulk-primary:hover:not(:disabled) {
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+}
+
+html[data-theme="dark"] .bulk-primary {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+}
+
+html[data-theme="dark"] .bulk-primary:hover:not(:disabled) {
+  background: linear-gradient(105deg, #8a7fc0, #6a9ac4 58%, #63aa9a);
+}
+
+.bulk-dialog-footer {
+  background:
+    linear-gradient(100deg, rgba(255, 224, 235, 0.32), rgba(226, 235, 255, 0.28) 48%, rgba(219, 246, 232, 0.3)),
+    rgba(245, 246, 246, 0.92);
+}
+
+html[data-theme="dark"] .bulk-dialog-footer {
+  background:
+    linear-gradient(100deg, rgba(255, 140, 175, 0.07), rgba(120, 160, 255, 0.06) 48%, rgba(90, 210, 165, 0.06)),
+    rgba(25, 27, 30, 0.96);
 }
 </style>

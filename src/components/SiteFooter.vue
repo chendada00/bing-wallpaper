@@ -661,20 +661,19 @@ function closeGuide() {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  /* 一行放完品牌、备案版权、插件下载，省掉第二行的高度 */
   .footer-inner {
     display: grid;
 
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "brand actions"
-      "meta meta";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand meta actions";
 
     align-items: center;
 
     min-height: 0;
-    gap: 7px 10px;
+    gap: 8px;
 
-    padding: 9px 0 8px;
+    padding: 7px 0;
   }
 
   .footer-left {
@@ -683,7 +682,7 @@ function closeGuide() {
   }
 
   .brand-wrapper {
-    font-size: 13px;
+    font-size: 12px;
     letter-spacing: 0.2px;
   }
 
@@ -696,20 +695,33 @@ function closeGuide() {
     grid-area: meta;
 
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
 
-    flex-wrap: wrap;
-    gap: 4px 12px;
+    flex-wrap: nowrap;
+    gap: 1px;
+    min-width: 0;
+    overflow: hidden;
 
-    padding-top: 6px;
-    border-top: 1px solid rgba(0, 0, 0, 0.055);
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .footer-center,
+  .copyright {
+    max-width: 100%;
   }
 
   .link-item,
   .copyright {
-    font-size: 10px;
-    line-height: 1.5;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    font-size: 9px;
+    line-height: 1.3;
+    white-space: nowrap;
   }
 
   .back-top {
@@ -749,9 +761,8 @@ function closeGuide() {
   }
 
   .footer-inner {
-    gap: 6px 7px;
-    padding-top: 8px;
-    padding-bottom: 7px;
+    gap: 6px;
+    padding: 6px 0;
   }
 
   .brand-wrapper {

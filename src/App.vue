@@ -103,6 +103,28 @@
               @clear="clear"
             />
 
+            <button
+              type="button"
+              class="more-trigger"
+              aria-label="打开更多操作"
+              aria-haspopup="menu"
+              :aria-expanded="moreMenuOpen"
+              @click.stop="toggleMoreMenu"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="12" cy="19" r="1.7" />
+              </svg>
+            </button>
+
+            <!-- 手机端收进「更多」面板，桌面端 display: contents 维持原单行布局 -->
+            <div
+              ref="moreMenu"
+              class="header-more"
+              :class="{ 'is-open': moreMenuOpen }"
+              @click.capture="handleMoreMenuClick"
+            >
             <MonthPicker
               :months="availableMonths"
               :loading="monthIndexLoading"
@@ -129,7 +151,7 @@
                 aria-label="打开 GitHub 项目菜单"
                 aria-haspopup="menu"
                 :aria-expanded="sourceMenuOpen"
-                title="GitHub 项目"
+                :title="isTouchDevice ? null : 'GitHub 项目'"
                 @click.stop="sourceMenuOpen = !sourceMenuOpen"
               >
                 <svg
@@ -140,6 +162,7 @@
                     d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.54-3.88-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.42-2.69 5.4-5.25 5.69.41.35.78 1.04.78 2.1v3.11c0 .31.21.67.8.56A11.52 11.52 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"
                   />
                 </svg>
+                <span class="github-menu-trigger-label">项目仓库</span>
               </button>
 
               <Transition name="github-menu">
@@ -149,60 +172,64 @@
                   role="menu"
                   aria-label="GitHub 项目仓库"
                 >
-                  <div class="github-menu-heading">
-                    <span class="github-menu-heading-title">项目仓库</span>
-                    <span class="github-menu-heading-note">GITHUB</span>
+                  <!-- 单独一层包裹：手机端用它的高度动画带动面板外框一起伸缩 -->
+                  <div class="github-menu-body">
+                    <div class="github-menu-heading">
+                      <span class="github-menu-heading-title">项目仓库</span>
+                      <span class="github-menu-heading-note">GITHUB</span>
+                    </div>
+
+                    <a
+                      href="https://github.com/chendada00/bing-wallpaper"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="github-menu-item"
+                      role="menuitem"
+                      @click="sourceMenuOpen = false"
+                    >
+                      <span class="github-menu-item-mark">W</span>
+                      <span class="github-menu-item-copy">
+                        <strong>bing-wallpaper</strong>
+                        <small>网站前端与页面交互</small>
+                      </span>
+                      <span class="github-menu-arrow" aria-hidden="true">↗</span>
+                    </a>
+
+                    <a
+                      href="https://bing-data.xn--xpqp35o.cn/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="github-menu-item"
+                      role="menuitem"
+                      @click="sourceMenuOpen = false"
+                    >
+                      <span class="github-menu-item-mark">D</span>
+                      <span class="github-menu-item-copy">
+                        <strong>bing-data</strong>
+                        <small>历史数据与处理脚本</small>
+                      </span>
+                      <span class="github-menu-arrow" aria-hidden="true">↗</span>
+                    </a>
+
+                    <a
+                      href="https://bing-uhd.xn--xpqp35o.cn/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="github-menu-item"
+                      role="menuitem"
+                      @click="sourceMenuOpen = false"
+                    >
+                      <span class="github-menu-item-mark">U</span>
+                      <span class="github-menu-item-copy">
+                        <strong>bing-uhd</strong>
+                        <small>高清壁纸原图</small>
+                      </span>
+                      <span class="github-menu-arrow" aria-hidden="true">↗</span>
+                    </a>
                   </div>
-
-                  <a
-                    href="https://github.com/chendada00/bing-wallpaper"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="github-menu-item"
-                    role="menuitem"
-                    @click="sourceMenuOpen = false"
-                  >
-                    <span class="github-menu-item-mark">W</span>
-                    <span class="github-menu-item-copy">
-                      <strong>bing-wallpaper</strong>
-                      <small>网站前端与页面交互</small>
-                    </span>
-                    <span class="github-menu-arrow" aria-hidden="true">↗</span>
-                  </a>
-
-                  <a
-                    href="https://bing-data.xn--xpqp35o.cn/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="github-menu-item"
-                    role="menuitem"
-                    @click="sourceMenuOpen = false"
-                  >
-                    <span class="github-menu-item-mark">D</span>
-                    <span class="github-menu-item-copy">
-                      <strong>bing-data</strong>
-                      <small>历史数据与处理脚本</small>
-                    </span>
-                    <span class="github-menu-arrow" aria-hidden="true">↗</span>
-                  </a>
-
-                  <a
-                    href="https://bing-uhd.xn--xpqp35o.cn/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="github-menu-item"
-                    role="menuitem"
-                    @click="sourceMenuOpen = false"
-                  >
-                    <span class="github-menu-item-mark">U</span>
-                    <span class="github-menu-item-copy">
-                      <strong>bing-uhd</strong>
-                      <small>高清壁纸原图</small>
-                    </span>
-                    <span class="github-menu-arrow" aria-hidden="true">↗</span>
-                  </a>
                 </div>
               </Transition>
+            </div>
             </div>
 
 
@@ -648,6 +675,8 @@ import BulkDownload from './components/BulkDownload.vue'
 
 import AppUpdateNotice from './components/AppUpdateNotice.vue'
 
+import { useOverlayHistory } from './composables/useOverlayHistory'
+
 import {
   useBingData
 } from './composables/useBingData'
@@ -1088,6 +1117,10 @@ function openWallpaperModal(item) {
     window.history.replaceState(
       {
         ...(window.history.state || {}),
+        // 弹层的历史标记只属于当前条目，不能继承到详情条目，
+        // 否则「更多」面板会误判自己仍在顶层而 back() 掉刚打开的预览。
+        overlayId: null,
+        overlayName: null,
         wallpaperModal: window.history.state?.wallpaperModal === true,
         wallpaperDate: item.date,
       },
@@ -1098,6 +1131,8 @@ function openWallpaperModal(item) {
     window.history.pushState(
       {
         ...(window.history.state || {}),
+        overlayId: null,
+        overlayName: null,
         wallpaperModal: true,
         wallpaperDate: item.date,
       },
@@ -1339,6 +1374,8 @@ function updateChromeHeaderHeight(){
 
 function toggleChrome(){
   chromeHidden.value=!chromeHidden.value
+  // 沉浸模式会收起 header 并裁掉浮层，先同步静默关掉「更多」面板
+  if(chromeHidden.value && moreMenuOpen.value) dismissMoreMenu()
 }
 
 let scrollUpdateFrame=null
@@ -1355,17 +1392,84 @@ let observer=null
 const sourceMenu = ref(null)
 const sourceMenuOpen = ref(false)
 
+/*
+ * 手机端「更多」面板：把按月份、批量下载、GitHub 菜单收进一个下拉，
+ * 功能不减少，顶栏只留品牌图标 + 搜索 + 一个「更多」按钮。
+ */
+const moreMenu = ref(null)
+const moreMenuOpen = ref(false)
+const moreOverlay = useOverlayHistory('header-more', () => {
+  moreMenuOpen.value = false
+})
+
+function toggleMoreMenu() {
+  if (moreMenuOpen.value) {
+    moreOverlay.close()
+    return
+  }
+
+  sourceMenuOpen.value = false
+  moreMenuOpen.value = true
+  moreOverlay.open()
+}
+
+/*
+ * 程序性收起面板（点到面板外、或面板内打开了别的弹层）时绝不能走
+ * history.back()：同一次点击里可能已经有新历史条目（图片详情 / 月份 /
+ * 子弹层）压在上面，back() 会把它们一起回退掉，表现为「刚打开的预览
+ * 自动退出」。这里只静默关 UI 并清掉自己那条历史标记。
+ */
+function dismissMoreMenu() {
+  if (!moreMenuOpen.value) return
+
+  moreOverlay.reset()
+  moreMenuOpen.value = false
+
+  const state = window.history.state || {}
+  // 只有自己的条目仍在顶层时才清标记；别的层已占顶层就别动它的 state。
+  if (state.overlayName === 'header-more') {
+    window.history.replaceState(
+      { ...state, overlayId: null, overlayName: null },
+      '',
+      window.location.href
+    )
+  }
+}
+
+/*
+ * 面板里的「按月份 / 批量下载」会各自打开 Teleport 到 body 的全屏弹层，
+ * 且它们自己也会 push 一条返回历史，捕获阶段先静默收起面板。
+ */
+function handleMoreMenuClick(event) {
+  if (!moreMenuOpen.value) return
+  if (!event.target.closest('.month-trigger, .bulk-download-trigger')) return
+
+  dismissMoreMenu()
+}
+
 function handleSourceMenuOutsideClick(event) {
   const menu = sourceMenu.value
 
   if (menu && !menu.contains(event.target)) {
     sourceMenuOpen.value = false
   }
+
+  const more = moreMenu.value
+
+  if (
+    moreMenuOpen.value &&
+    more &&
+    !more.contains(event.target) &&
+    !event.target.closest('.more-trigger')
+  ) {
+    dismissMoreMenu()
+  }
 }
 
 function handleSourceMenuEscape(event) {
   if (event.key === 'Escape') {
     sourceMenuOpen.value = false
+    if (moreMenuOpen.value) moreOverlay.close()
   }
 }
 
@@ -4105,6 +4209,11 @@ html[data-theme="dark"] .error-retry-button:hover:not(:disabled) {
   fill: currentColor;
 }
 
+/* 文字标签只在手机端「更多」面板里出现，桌面端仍是纯图标方块 */
+.github-menu-trigger-label {
+  display: none;
+}
+
 
 .github-menu-trigger:hover,
 .github-menu-trigger[aria-expanded="true"] {
@@ -4419,6 +4528,15 @@ html[data-theme="dark"] .history-result-more span {
   min-width: 0;
 }
 
+/* 桌面端不产生额外盒子，面板里的组件仍直接排进 header-right */
+.header-more {
+  display: contents;
+}
+
+.more-trigger {
+  display: none;
+}
+
 .header-info {
   flex: 0 0 auto;
   color: #555 !important;
@@ -4442,35 +4560,27 @@ html[data-theme="dark"] .history-result-more span {
   }
 }
 
-/* 手机端：品牌一行，操作一行 */
+/* 手机端：顶栏压成一行，其余操作收进「更多」面板 */
 @media (max-width: 700px) {
   .header-inner {
     position: relative;
     box-sizing: border-box;
     display: flex;
-    flex-wrap: wrap;
-    align-content: center;
+    flex-wrap: nowrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 8px 0;
+    gap: 8px;
 
     width: calc(100% - 24px);
-    height: auto;
-    min-height: 58px;
-    padding: 9px 0 10px;
-  }
-
-  /* 窄屏：GitHub 图标固定到顶部导航右上角，不占用操作行空间 */
-  .header-right .header-links {
-    position: absolute;
-    top: 9px;
-    right: 0;
-    flex: 0 0 34px;
+    height: 52px;
+    min-height: 0;
+    padding: 0;
   }
 
   .brand {
-    flex: 0 0 100%;
+    flex: 0 0 auto;
     min-width: 0;
-    gap: 8px;
+    gap: 0;
   }
 
   .brand-icon {
@@ -4481,36 +4591,440 @@ html[data-theme="dark"] .history-result-more span {
     font-size: 13px;
   }
 
-  .brand-title {
-    font-size: 13px;
-    line-height: 1.3;
-  }
-
+  /* 品牌文字让位给搜索框，只留 B 图标 */
+  .brand-title,
   .brand-subtitle {
     display: none;
   }
 
   .header-right {
     display: flex;
-    flex: 0 0 100%;
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
     min-width: 0;
-    gap: 8px;
-    /* GitHub 图标已移到右上角，剩余按钮整组居中 */
-    justify-content: center;
+    gap: 6px;
+    justify-content: flex-end;
   }
 
   .header-info {
     display: none;
   }
 
-  /* 搜索框在最大宽度内自适应，保证「已加载 / 全历史」文字完整显示 */
+  .more-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 34px;
+
+    width: 34px;
+    height: 34px;
+    padding: 0;
+
+    color: var(--github-icon-color, #333);
+    background: var(--github-trigger-bg, rgba(255, 255, 255, 0.55));
+    border: 1px solid var(--github-border, rgba(0, 0, 0, 0.09));
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .more-trigger[aria-expanded="true"] {
+    background: var(--github-trigger-hover, #fff);
+  }
+
+  .more-trigger svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+
+  /* 下拉面板绝对定位在顶栏下方，不占文档流高度。
+     半透明毛玻璃底和桌面 GitHub 菜单保持同一种质感；
+     里面每个菜单项自己带一层浅色实底，挡住背后 hero 的操作控件。 */
+  .header-more {
+    display: flex;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 300;
+
+    box-sizing: border-box;
+    width: min(268px, calc(100vw - 24px));
+    padding: 8px;
+
+    flex-direction: column;
+    gap: 6px;
+
+    color: #292929;
+    background:
+      radial-gradient(78% 34% at 2% 0%, rgba(255, 146, 174, 0.3), transparent 72%),
+      radial-gradient(72% 32% at 98% 4%, rgba(116, 166, 255, 0.28), transparent 72%),
+      radial-gradient(80% 38% at 100% 100%, rgba(86, 204, 162, 0.24), transparent 72%),
+      radial-gradient(74% 36% at 0% 100%, rgba(184, 140, 246, 0.24), transparent 72%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62));
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    border-radius: 18px;
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    box-shadow:
+      0 24px 60px rgba(22, 28, 34, 0.2),
+      0 2px 10px rgba(22, 28, 34, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px) scale(0.97);
+    transition:
+      opacity 200ms ease,
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 200ms;
+  }
+
+  /* 顶部一条极细高光，给玻璃面一点厚度 */
+  .header-more::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+    pointer-events: none;
+  }
+
+  /* 面板内衬：把按钮间隙里透出的背后控件揉成柔和色块，保留玻璃通透感 */
+  .header-more::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+      linear-gradient(100deg, rgba(255, 218, 231, 0.72), rgba(221, 233, 255, 0.66) 42%, rgba(214, 245, 231, 0.7)),
+      rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    pointer-events: none;
+  }
+
+  .header-more.is-open {
+    --item-surface: rgba(255, 255, 255, 0.94);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  /* 每个入口一种主题色，沿用「探索时光」的四季配色语言 */
+  .header-more.is-open :deep(.month-trigger) {
+    --item: #a463d8;
+    --item-soft: rgba(164, 99, 216, 0.15);
+    --item-strong: rgba(164, 99, 216, 0.30);
+    --item-border: rgba(164, 99, 216, 0.34);
+  }
+
+  .header-more.is-open :deep(.bulk-download-trigger) {
+    --item: #4f8fd4;
+    --item-soft: rgba(79, 143, 212, 0.15);
+    --item-strong: rgba(79, 143, 212, 0.30);
+    --item-border: rgba(79, 143, 212, 0.34);
+  }
+
+  .header-more.is-open :deep(.github-menu-trigger) {
+    --item: #2b9b82;
+    --item-soft: rgba(43, 155, 130, 0.15);
+    --item-strong: rgba(43, 155, 130, 0.30);
+    --item-border: rgba(43, 155, 130, 0.34);
+  }
+
+  .header-more.is-open :deep(.github-menu-item:nth-of-type(1)) {
+    --item: #e05a7b;
+    --item-soft: rgba(224, 90, 123, 0.15);
+    --item-strong: rgba(224, 90, 123, 0.30);
+    --item-border: rgba(224, 90, 123, 0.34);
+  }
+
+  .header-more.is-open :deep(.github-menu-item:nth-of-type(2)) {
+    --item: #4f8fd4;
+    --item-soft: rgba(79, 143, 212, 0.15);
+    --item-strong: rgba(79, 143, 212, 0.30);
+    --item-border: rgba(79, 143, 212, 0.34);
+  }
+
+  .header-more.is-open :deep(.github-menu-item:nth-of-type(3)) {
+    --item: #2b9b82;
+    --item-soft: rgba(43, 155, 130, 0.15);
+    --item-strong: rgba(43, 155, 130, 0.30);
+    --item-border: rgba(43, 155, 130, 0.34);
+  }
+
+  /* 面板内三个入口统一成整行菜单项 */
+  .header-more :deep(.month-picker),
+  .header-more :deep(.bulk-download),
+  .header-more :deep(.header-links) {
+    display: block;
+    position: static;
+    flex: none;
+    width: 100%;
+  }
+
+  /*
+   * liquid-glass.css 给 .month-trigger 等加了 !important 的白色玻璃底，
+   * 这里必须用更高特异性 + !important 反压，否则三项底色/阴影不一致。
+   */
+  .header-more.is-open :deep(.month-trigger),
+  .header-more.is-open :deep(.bulk-download-trigger),
+  .header-more.is-open :deep(.github-menu-trigger) {
+    position: relative;
+    box-sizing: border-box;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 10px !important;
+
+    /* 接近实色的淡彩渐变底：面板半透明，按钮必须挡住背后的 hero 控件 */
+    background: linear-gradient(135deg, var(--item-soft), var(--item-surface)) !important;
+    border: 1px solid var(--item-border) !important;
+    border-radius: 12px;
+    box-shadow:
+      0 1px 3px rgba(22, 28, 34, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 0 rgba(120, 135, 148, 0.06) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+
+    color: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-align: left;
+    transform: none !important;
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  /* 左侧一条主题色小竖线，与月份卡片一致 */
+  .header-more.is-open :deep(.month-trigger)::before,
+  .header-more.is-open :deep(.bulk-download-trigger)::before,
+  .header-more.is-open :deep(.github-menu-trigger)::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    bottom: 11px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--item);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  /* 统一图标底板：30px 圆角块，图标本身 18px */
+  .header-more.is-open :deep(.month-trigger svg),
+  .header-more.is-open :deep(.bulk-download-trigger svg),
+  .header-more.is-open :deep(.github-menu-trigger svg) {
+    box-sizing: border-box;
+    width: 30px !important;
+    height: 30px !important;
+    flex: 0 0 30px !important;
+    padding: 6px !important;
+    border-radius: 9px;
+    color: var(--item) !important;
+    background: var(--item-strong) !important;
+  }
+
+  /* 右侧统一的进入指示；GitHub 项展开时旋转成向下 */
+  .header-more.is-open :deep(.month-trigger)::after,
+  .header-more.is-open :deep(.bulk-download-trigger)::after,
+  .header-more.is-open :deep(.github-menu-trigger)::after {
+    content: '›';
+    margin-left: auto;
+    flex: 0 0 auto;
+    color: var(--item);
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"])::after {
+    transform: rotate(90deg);
+  }
+
+  /* 窄屏下组件会把「批量下载」压成纯图标小方块，这里恢复成整行 */
+  .header-more.is-open :deep(.bulk-download-trigger span) {
+    display: inline !important;
+  }
+
+  .header-more .github-menu-trigger-label {
+    display: block;
+  }
+
+  .header-more.is-open :deep(.month-trigger:hover:not(:disabled)),
+  .header-more.is-open :deep(.month-trigger.active),
+  .header-more.is-open :deep(.bulk-download-trigger:hover),
+  .header-more.is-open :deep(.github-menu-trigger:hover),
+  .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"]) {
+    background: linear-gradient(135deg, var(--item-strong), var(--item-surface)) !important;
+    border-color: var(--item) !important;
+    box-shadow:
+      0 2px 8px rgba(22, 28, 34, 0.09),
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(120, 135, 148, 0.08) !important;
+  }
+
+  /* GitHub 子菜单改成面板内静态展开，条目也压成同样的整行菜单项 */
+  .header-more.is-open :deep(.github-menu-popover) {
+    position: static;
+    display: grid;
+    grid-template-rows: 1fr;
+    width: 100%;
+    max-width: none;
+    margin: 6px 0 0;
+    padding: 0;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    overflow: visible;
+    transform-origin: top;
+  }
+
+  .header-more.is-open :deep(.github-menu-body) {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /*
+   * 折叠/展开时让面板高度跟着内容一起过渡：
+   * 之前只有内部条目做 opacity/transform，面板高度瞬间跳变，
+   * 所以外边框（border + shadow + 圆角）会闪一下。
+   */
+  .header-more.is-open :deep(.github-menu-popover.github-menu-enter-active),
+  .header-more.is-open :deep(.github-menu-popover.github-menu-leave-active) {
+    /* motion.css 里同名类是 !important，这里必须同等级反压 */
+    transition:
+      grid-template-rows 260ms cubic-bezier(0.22, 0.9, 0.24, 1),
+      opacity 200ms ease,
+      margin-top 260ms cubic-bezier(0.22, 0.9, 0.24, 1) !important;
+  }
+
+  .header-more.is-open :deep(.github-menu-popover.github-menu-enter-from),
+  .header-more.is-open :deep(.github-menu-popover.github-menu-leave-to) {
+    grid-template-rows: 0fr !important;
+    opacity: 0 !important;
+    margin-top: 0 !important;
+    transform: none !important;
+  }
+
+  .header-more.is-open :deep(.github-menu-popover.github-menu-enter-to),
+  .header-more.is-open :deep(.github-menu-popover.github-menu-leave-from) {
+    grid-template-rows: 1fr !important;
+    opacity: 1 !important;
+  }
+
+  /* 展开入口本身已叫「项目仓库」，不再重复一行分组标题 */
+  .header-more.is-open :deep(.github-menu-heading) {
+    display: none !important;
+  }
+
+  .header-more.is-open :deep(.github-menu-item) {
+    position: relative;
+    box-sizing: border-box;
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+
+    background: linear-gradient(135deg, var(--item-soft), var(--item-surface)) !important;
+    border: 1px solid var(--item-border) !important;
+    border-radius: 12px;
+    box-shadow:
+      0 1px 3px rgba(22, 28, 34, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .header-more.is-open :deep(.github-menu-item + .github-menu-item) {
+    margin-top: 6px;
+  }
+
+  .header-more.is-open :deep(.github-menu-item:hover) {
+    background: linear-gradient(135deg, var(--item-strong), var(--item-surface)) !important;
+    border-color: var(--item) !important;
+  }
+
+  .header-more.is-open :deep(.github-menu-item)::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    bottom: 11px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--item);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .header-more.is-open :deep(.github-menu-item-mark) {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 9px;
+    color: var(--item);
+    background: var(--item-strong) !important;
+    font-size: 11px;
+  }
+
+  .header-more.is-open :deep(.github-menu-item-copy) {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .header-more.is-open :deep(.github-menu-item-copy small) {
+    display: none;
+  }
+
+  .header-more.is-open :deep(.github-menu-item-copy strong) {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .header-more.is-open :deep(.github-menu-arrow) {
+    color: var(--item);
+    font-size: 13px;
+  }
+
+  /* 搜索框吃掉剩余宽度 */
   .header-right :deep(.search-box) {
     flex: 1 1 auto;
     width: auto;
-    min-width: 120px;
-    max-width: 240px;
-    height: 35px;
+    min-width: 0;
+    max-width: none;
+    height: 34px;
     padding: 0 6px;
     border-radius: 10px;
   }
@@ -4539,18 +5053,6 @@ html[data-theme="dark"] .history-result-more span {
     min-width: 22px;
   }
 
-  /* 月份按钮保持完整，不允许被压缩 */
-  .header-right :deep(.month-picker) {
-    flex: 0 0 auto;
-  }
-
-  .header-right :deep(.month-trigger) {
-    height: 35px;
-    gap: 5px;
-    padding: 0 8px;
-    font-size: 10px;
-  }
-
   /* 历史菜单保留可点击面积 */
   .header-right :deep(.history-controls) {
     flex: 0 0 30px;
@@ -4558,13 +5060,119 @@ html[data-theme="dark"] .history-result-more span {
 
   .header-right :deep(.history-more-button) {
     width: 30px;
-    height: 35px;
-  }
-
-  .header-right :deep(.github-menu-trigger) {
-    width: 34px;
     height: 34px;
-    border-radius: 10px;
+  }
+}
+
+html[data-theme="dark"] .header-more {
+  color: #e6e6e6;
+  background:
+    radial-gradient(78% 34% at 2% 0%, rgba(255, 120, 160, 0.22), transparent 72%),
+    radial-gradient(72% 32% at 98% 4%, rgba(96, 146, 255, 0.2), transparent 72%),
+    radial-gradient(80% 38% at 100% 100%, rgba(60, 200, 150, 0.18), transparent 72%),
+    radial-gradient(74% 36% at 0% 100%, rgba(170, 120, 240, 0.2), transparent 72%),
+    linear-gradient(135deg, rgba(48, 52, 58, 0.88), rgba(26, 28, 32, 0.8));
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .header-more::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+}
+
+html[data-theme="dark"] .header-more::after {
+  background:
+    linear-gradient(100deg, rgba(255, 140, 175, 0.16), rgba(120, 160, 255, 0.14) 42%, rgba(90, 210, 165, 0.15)),
+    rgba(24, 26, 30, 0.78);
+}
+
+/* 深色下把主题色提亮，底色换成深色，统一规则里的渐变自动跟随 */
+html[data-theme="dark"] .header-more.is-open {
+  --item-surface: rgba(45, 48, 52, 0.94);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger) {
+  --item: #c39bf3;
+  --item-soft: rgba(195, 155, 243, 0.14);
+  --item-strong: rgba(195, 155, 243, 0.28);
+  --item-border: rgba(195, 155, 243, 0.32);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger) {
+  --item: #7fb2ff;
+  --item-soft: rgba(127, 178, 255, 0.14);
+  --item-strong: rgba(127, 178, 255, 0.28);
+  --item-border: rgba(127, 178, 255, 0.32);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger) {
+  --item: #6fdbb6;
+  --item-soft: rgba(111, 219, 182, 0.14);
+  --item-strong: rgba(111, 219, 182, 0.28);
+  --item-border: rgba(111, 219, 182, 0.32);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type(1)) {
+  --item: #ff91ad;
+  --item-soft: rgba(255, 145, 173, 0.14);
+  --item-strong: rgba(255, 145, 173, 0.28);
+  --item-border: rgba(255, 145, 173, 0.32);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type(2)) {
+  --item: #7fb2ff;
+  --item-soft: rgba(127, 178, 255, 0.14);
+  --item-strong: rgba(127, 178, 255, 0.28);
+  --item-border: rgba(127, 178, 255, 0.32);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type(3)) {
+  --item: #6fdbb6;
+  --item-soft: rgba(111, 219, 182, 0.14);
+  --item-strong: rgba(111, 219, 182, 0.28);
+  --item-border: rgba(111, 219, 182, 0.32);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger),
+html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item) {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger svg),
+html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger svg),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger svg),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item-mark) {
+  color: var(--item);
+  background: var(--item-strong) !important;
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger)::after,
+html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger)::after,
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger)::after {
+  color: var(--item);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger:hover:not(:disabled)),
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger.active),
+html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger:hover),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger:hover),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"]),
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:hover) {
+  background: linear-gradient(135deg, var(--item-strong), var(--item-surface)) !important;
+  border-color: var(--item) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-more,
+  .header-more.is-open :deep(.github-menu-popover.github-menu-enter-active),
+  .header-more.is-open :deep(.github-menu-popover.github-menu-leave-active) {
+    transition: none !important;
   }
 }
 
@@ -4589,11 +5197,6 @@ html[data-theme="dark"] .history-result-more span {
     font-size: 8px;
   }
 
-  .header-right :deep(.month-trigger) {
-    gap: 4px;
-    padding: 0 6px;
-    font-size: 9px;
-  }
 }
 .header-right {
   gap: 9px;
@@ -4778,13 +5381,14 @@ html[data-theme="dark"] .history-result-more span {
 
 @media (max-width: 768px) {
   .app {
-    --footer-space: 88px;
+    /* 单行页脚约 40px，留一点余量；手势条高度由 env() 自动叠加 */
+    --footer-space: 44px;
   }
 }
 
 @media (max-width: 380px) {
   .app {
-    --footer-space: 92px;
+    --footer-space: 46px;
   }
 }
 
@@ -5038,7 +5642,7 @@ html[data-theme="dark"] .theme-toggle.is-light:hover {
 @media (max-width: 700px) {
   .floating-controls {
     right: 12px;
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
     gap: 8px;
   }
 
@@ -5094,6 +5698,279 @@ html[data-theme="dark"] .archive-nav-back {
 
 html[data-theme="dark"] .archive-nav-back:hover {
   color: #f0f0f0;
+}
+
+/* ==========================================================
+   淡彩微调：三处弹窗统一降一档饱和度
+   ========================================================== */
+.header-more {
+  background:
+    radial-gradient(78% 34% at 2% 0%, rgba(255, 146, 174, 0.19), transparent 72%),
+    radial-gradient(72% 32% at 98% 4%, rgba(116, 166, 255, 0.18), transparent 72%),
+    radial-gradient(80% 38% at 100% 100%, rgba(86, 204, 162, 0.15), transparent 72%),
+    radial-gradient(74% 36% at 0% 100%, rgba(184, 140, 246, 0.15), transparent 72%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62));
+}
+
+html[data-theme="dark"] .header-more {
+  background:
+    radial-gradient(78% 34% at 2% 0%, rgba(255, 120, 160, 0.15), transparent 72%),
+    radial-gradient(72% 32% at 98% 4%, rgba(96, 146, 255, 0.14), transparent 72%),
+    radial-gradient(80% 38% at 100% 100%, rgba(60, 200, 150, 0.12), transparent 72%),
+    radial-gradient(74% 36% at 0% 100%, rgba(170, 120, 240, 0.14), transparent 72%),
+    linear-gradient(135deg, rgba(48, 52, 58, 0.88), rgba(26, 28, 32, 0.8));
+}
+
+/* 内衬实底保持，只把彩色渐变调淡，避免背后 hero 控件透成按钮 */
+.header-more::after {
+  background:
+    linear-gradient(100deg, rgba(255, 218, 231, 0.42), rgba(221, 233, 255, 0.38) 42%, rgba(214, 245, 231, 0.42)),
+    rgba(255, 255, 255, 0.72);
+}
+
+html[data-theme="dark"] .header-more::after {
+  background:
+    linear-gradient(100deg, rgba(255, 140, 175, 0.1), rgba(120, 160, 255, 0.09) 42%, rgba(90, 210, 165, 0.1)),
+    rgba(24, 26, 30, 0.78);
+}
+
+.header-more.is-open :deep(.month-trigger) {
+  --item: #9b86c9;
+  --item-soft: rgba(155, 134, 201, 0.09);
+  --item-strong: rgba(155, 134, 201, 0.18);
+  --item-border: rgba(155, 134, 201, 0.22);
+}
+
+.header-more.is-open :deep(.bulk-download-trigger) {
+  --item: #769dc9;
+  --item-soft: rgba(118, 157, 201, 0.09);
+  --item-strong: rgba(118, 157, 201, 0.18);
+  --item-border: rgba(118, 157, 201, 0.22);
+}
+
+.header-more.is-open :deep(.github-menu-trigger) {
+  --item: #6eaa98;
+  --item-soft: rgba(110, 170, 152, 0.09);
+  --item-strong: rgba(110, 170, 152, 0.18);
+  --item-border: rgba(110, 170, 152, 0.22);
+}
+
+.header-more.is-open :deep(.github-menu-item:nth-of-type(1)) {
+  --item: #d38e9c;
+  --item-soft: rgba(211, 142, 156, 0.09);
+  --item-strong: rgba(211, 142, 156, 0.18);
+  --item-border: rgba(211, 142, 156, 0.22);
+}
+
+.header-more.is-open :deep(.github-menu-item:nth-of-type(2)) {
+  --item: #769dc9;
+  --item-soft: rgba(118, 157, 201, 0.09);
+  --item-strong: rgba(118, 157, 201, 0.18);
+  --item-border: rgba(118, 157, 201, 0.22);
+}
+
+.header-more.is-open :deep(.github-menu-item:nth-of-type(3)) {
+  --item: #6eaa98;
+  --item-soft: rgba(110, 170, 152, 0.09);
+  --item-strong: rgba(110, 170, 152, 0.18);
+  --item-border: rgba(110, 170, 152, 0.22);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.month-trigger) {
+  --item: #b9a4dd;
+  --item-soft: rgba(185, 164, 221, 0.09);
+  --item-strong: rgba(185, 164, 221, 0.17);
+  --item-border: rgba(185, 164, 221, 0.22);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger) {
+  --item: #9ec2e8;
+  --item-soft: rgba(158, 194, 232, 0.09);
+  --item-strong: rgba(158, 194, 232, 0.17);
+  --item-border: rgba(158, 194, 232, 0.22);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger) {
+  --item: #8fd1b8;
+  --item-soft: rgba(143, 209, 184, 0.09);
+  --item-strong: rgba(143, 209, 184, 0.17);
+  --item-border: rgba(143, 209, 184, 0.22);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type(1)) {
+  --item: #efa5b6;
+  --item-soft: rgba(239, 165, 182, 0.09);
+  --item-strong: rgba(239, 165, 182, 0.17);
+  --item-border: rgba(239, 165, 182, 0.22);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type(2)) {
+  --item: #9ec2e8;
+  --item-soft: rgba(158, 194, 232, 0.09);
+  --item-strong: rgba(158, 194, 232, 0.17);
+  --item-border: rgba(158, 194, 232, 0.22);
+}
+
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type(3)) {
+  --item: #8fd1b8;
+  --item-soft: rgba(143, 209, 184, 0.09);
+  --item-strong: rgba(143, 209, 184, 0.17);
+  --item-border: rgba(143, 209, 184, 0.22);
+}
+
+.header-more.is-open :deep(.month-trigger)::before,
+.header-more.is-open :deep(.bulk-download-trigger)::before,
+.header-more.is-open :deep(.github-menu-trigger)::before,
+.header-more.is-open :deep(.github-menu-item)::before {
+  opacity: 0.55;
+}
+
+/* ==========================================================
+   桌面端同款淡彩：顶栏三个入口 + GitHub 项目菜单
+   ========================================================== */
+@media (min-width: 701px) {
+  .header-inner :deep(.month-trigger),
+  .header-inner :deep(.bulk-download-trigger),
+  .github-menu-trigger {
+    border-color: rgba(140, 150, 175, 0.22) !important;
+    background: linear-gradient(135deg, rgba(232, 236, 250, 0.55), rgba(255, 255, 255, 0.74)) !important;
+  }
+
+  .header-inner :deep(.month-trigger):hover,
+  .header-inner :deep(.bulk-download-trigger):hover,
+  .github-menu-trigger:hover,
+  .github-menu-trigger[aria-expanded="true"] {
+    border-color: rgba(120, 135, 180, 0.36) !important;
+    background: linear-gradient(135deg, rgba(222, 230, 248, 0.82), rgba(255, 255, 255, 0.94)) !important;
+  }
+
+  .header-inner :deep(.month-trigger svg) {
+    color: #9b86c9;
+  }
+
+  .header-inner :deep(.bulk-download-trigger svg) {
+    color: #769dc9;
+  }
+
+  .github-menu-trigger svg {
+    /* GitHub 图标保持中性黑/白，不跟随主题色 */
+    color: inherit;
+  }
+
+  .github-menu-popover {
+    background:
+      radial-gradient(72% 40% at 0% 0%, rgba(255, 146, 174, 0.16), transparent 72%),
+      radial-gradient(70% 40% at 100% 0%, rgba(116, 166, 255, 0.15), transparent 72%),
+      radial-gradient(80% 40% at 100% 100%, rgba(86, 204, 162, 0.12), transparent 72%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(250, 250, 247, 0.9)) !important;
+    border-color: rgba(255, 255, 255, 0.8) !important;
+  }
+
+  .github-menu-popover::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20px;
+    right: 20px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(183, 165, 224, 0.7), transparent);
+    pointer-events: none;
+  }
+
+  .github-menu-heading-note {
+    color: #9a8cc4;
+  }
+
+  .github-menu-item:nth-of-type(1) .github-menu-item-mark {
+    color: #b37e90;
+    background: rgba(224, 90, 123, 0.09);
+    border-color: rgba(224, 90, 123, 0.18);
+  }
+
+  .github-menu-item:nth-of-type(2) .github-menu-item-mark {
+    color: #6a8fb8;
+    background: rgba(79, 143, 212, 0.09);
+    border-color: rgba(79, 143, 212, 0.18);
+  }
+
+  .github-menu-item:nth-of-type(3) .github-menu-item-mark {
+    color: #5f9a86;
+    background: rgba(43, 155, 130, 0.09);
+    border-color: rgba(43, 155, 130, 0.18);
+  }
+
+  .github-menu-popover .github-menu-item:hover {
+    background: rgba(164, 99, 216, 0.07) !important;
+    border-color: rgba(164, 99, 216, 0.16) !important;
+  }
+
+  .github-menu-arrow {
+    color: #a6a0bd;
+  }
+
+  html[data-theme="dark"] .header-inner :deep(.month-trigger),
+  html[data-theme="dark"] .header-inner :deep(.bulk-download-trigger),
+  html[data-theme="dark"] .github-menu-trigger {
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    background: linear-gradient(135deg, rgba(58, 60, 70, 0.9), rgba(36, 38, 44, 0.86)) !important;
+  }
+
+  html[data-theme="dark"] .header-inner :deep(.month-trigger):hover,
+  html[data-theme="dark"] .header-inner :deep(.bulk-download-trigger):hover,
+  html[data-theme="dark"] .github-menu-trigger:hover,
+  html[data-theme="dark"] .github-menu-trigger[aria-expanded="true"] {
+    border-color: rgba(255, 255, 255, 0.28) !important;
+    background: linear-gradient(135deg, rgba(72, 74, 86, 0.95), rgba(48, 50, 58, 0.92)) !important;
+  }
+
+  html[data-theme="dark"] .header-inner :deep(.month-trigger svg) {
+    color: #b9a4dd;
+  }
+
+  html[data-theme="dark"] .header-inner :deep(.bulk-download-trigger svg) {
+    color: #9ec2e8;
+  }
+
+  html[data-theme="dark"] .github-menu-trigger svg {
+    color: inherit;
+  }
+
+  html[data-theme="dark"] .github-menu-popover {
+    background:
+      radial-gradient(72% 40% at 0% 0%, rgba(255, 120, 160, 0.14), transparent 72%),
+      radial-gradient(70% 40% at 100% 0%, rgba(96, 146, 255, 0.13), transparent 72%),
+      radial-gradient(80% 40% at 100% 100%, rgba(60, 200, 150, 0.11), transparent 72%),
+      linear-gradient(135deg, rgba(48, 52, 58, 0.94), rgba(28, 30, 34, 0.9)) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+  }
+
+  html[data-theme="dark"] .github-menu-item:nth-of-type(1) .github-menu-item-mark {
+    color: #efa5b6;
+    background: rgba(239, 165, 182, 0.1);
+    border-color: rgba(239, 165, 182, 0.2);
+  }
+
+  html[data-theme="dark"] .github-menu-item:nth-of-type(2) .github-menu-item-mark {
+    color: #9ec2e8;
+    background: rgba(158, 194, 232, 0.1);
+    border-color: rgba(158, 194, 232, 0.2);
+  }
+
+  html[data-theme="dark"] .github-menu-item:nth-of-type(3) .github-menu-item-mark {
+    color: #8fd1b8;
+    background: rgba(143, 209, 184, 0.1);
+    border-color: rgba(143, 209, 184, 0.2);
+  }
+
+  html[data-theme="dark"] .github-menu-popover .github-menu-item:hover {
+    background: rgba(185, 164, 221, 0.1) !important;
+    border-color: rgba(185, 164, 221, 0.18) !important;
+  }
+}
+
+/* GitHub 图标统一用中性色（继承按钮的黑色 / 深色下的白色），不跟随主题色 */
+.header-more.is-open :deep(.github-menu-trigger svg) {
+  color: inherit !important;
 }
 
 </style>
