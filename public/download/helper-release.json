@@ -1,10 +1,10 @@
 {
-  "version": "1.2.2",
-  "tag": "v1.2.2",
-  "publishedAt": "2026-12-12T05:21:20Z",
+  "version": "1.2.3",
+  "tag": "v1.2.3",
+  "publishedAt": "2026-12-12T06:41:36Z",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.2.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.2.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.2.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.3.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.3.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.3.apk"
   }
 }
