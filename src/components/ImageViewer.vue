@@ -265,14 +265,37 @@
                 />
 
                 <!-- ================================
-                * 手机 / 平板听筒与 Home 指示条
+                * 显示器底部边框的机身按键与电源指示灯
+                * ================================ -->
+                <template v-if="!showDeviceFrame">
+                  <span
+                    class="viewer-monitor-keys"
+                    aria-hidden="true"
+                  >
+                    <i /><i /><i /><i />
+                  </span>
+                  <span
+                    class="viewer-monitor-power-led"
+                    aria-hidden="true"
+                  />
+                </template>
+
+                <!-- ================================
+                * 手机 / 平板：打孔摄像头、侧键与 Home 指示条
                 * ================================ -->
                 <template v-if="showDeviceFrame">
                   <span
-                    v-if="deviceInfo?.deviceType === 'phone'"
-                    class="viewer-device-earpiece"
+                    class="viewer-device-camera"
                     aria-hidden="true"
                   />
+                  <span
+                    class="viewer-device-side-buttons"
+                    aria-hidden="true"
+                  >
+                    <i class="viewer-device-side-btn is-volume-up" />
+                    <i class="viewer-device-side-btn is-volume-down" />
+                    <i class="viewer-device-side-btn is-power" />
+                  </span>
                   <span
                     class="viewer-device-home"
                     aria-hidden="true"
@@ -3041,6 +3064,67 @@ onBeforeUnmount(() => {
       rgba(255, 255, 255, 0.75);
 }
 
+/* 显示器底部边框：机身按键与电源指示灯，只做装饰不改外壳 */
+.viewer-monitor-keys {
+  position: absolute;
+
+  right: 14px;
+
+  bottom: 3px;
+
+  z-index: 6;
+
+  display: flex;
+
+  gap: 5px;
+}
+
+.viewer-monitor-keys i {
+  display: block;
+
+  width: 6px;
+
+  height: 6px;
+
+  border-radius: 50%;
+
+  background:
+    linear-gradient(180deg, #fbfcfd 0%, #aab4c0 100%);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 0 1px rgba(0, 0, 0, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.viewer-monitor-power-led {
+  position: absolute;
+
+  right: 58px;
+
+  bottom: 3px;
+
+  z-index: 6;
+
+  width: 7px;
+
+  height: 7px;
+
+  border-radius: 50%;
+
+  background:
+    radial-gradient(
+      circle at 35% 30%,
+      #e2ffed 0%,
+      #5ccd91 55%,
+      #2b8e5c 100%
+    );
+
+  box-shadow:
+    0 0 8px rgba(92, 205, 145, 0.85),
+    0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
 
 
 
@@ -3073,6 +3157,7 @@ onBeforeUnmount(() => {
 /* 浅色主题用银灰金属机身，深色主题在下方单独覆盖为深灰机身 */
 .viewer-monitor.is-phone .viewer-monitor-bezel,
 .viewer-monitor.is-tablet .viewer-monitor-bezel {
+  /* 四边等宽：摄像头打孔在屏幕内，不需要加厚上边框 */
   padding: 9px;
 
   border-radius: 34px;
@@ -3106,7 +3191,8 @@ onBeforeUnmount(() => {
 }
 
 .viewer-monitor.is-tablet .viewer-monitor-bezel {
-  padding: 12px;
+  /* 与手机保持同宽的边框，只靠圆角区分平板 */
+  padding: 9px;
 
   border-radius: 26px;
 }
@@ -3151,52 +3237,127 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
-/* 听筒 / 摄像头（手机竖屏）：垂直居中在上边框 9px 的窄边里 */
-.viewer-device-earpiece {
+/* =========================================================
+ * 手机 / 平板：打孔摄像头、听筒、右侧突出的实体按键
+ * 参照系统「带壳截图」：圆形摄像头在屏幕图片顶部正中间（横屏也保持），
+ * 上边框不加听筒横线，音量 / 电源键从右侧中框向外突出。
+ * ========================================================= */
+
+/* 圆形打孔摄像头：压在屏幕图片顶部正中间，模拟打孔屏 */
+.viewer-device-camera {
   position: absolute;
 
-  top: 2px;
+  top: 14px;
 
   left: 50%;
 
   transform: translateX(-50%);
 
-  width: 52px;
+  z-index: 7;
 
-  height: 5px;
+  width: 12px;
 
-  border-radius: 999px;
+  height: 12px;
+
+  border-radius: 50%;
 
   background:
-    linear-gradient(
-      180deg,
-      #41474f 0%,
-      #22272d 45%,
-      #12161a 100%
+    radial-gradient(
+      circle at 38% 30%,
+      #43525f 0%,
+      #1a222b 42%,
+      #05070a 78%
     );
 
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.22),
-    0 1px 0 rgba(255, 255, 255, 0.6),
-    0 0 0 1px rgba(0, 0, 0, 0.10);
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
-.viewer-monitor.is-phone.is-landscape
-  .viewer-device-earpiece {
-  top: auto;
+/* 镜片反光点 */
+.viewer-device-camera::before {
+  content: "";
 
-  left: auto;
+  position: absolute;
 
-  right: 4px;
+  left: 2px;
 
-  bottom: 6px;
+  top: 2px;
 
-  transform: none;
+  width: 3px;
 
-  width: 5px;
+  height: 3px;
 
-  height: 30px;
+  border-radius: 50%;
+
+  background:
+    radial-gradient(
+      circle at 35% 30%,
+      #d3e7fa 0%,
+      #4a7398 60%,
+      transparent 100%
+    );
+
+  opacity: 0.72;
 }
+
+/* 上边框保持干净的金属边：屏幕内已有打孔摄像头，不再叠一条听筒横线 */
+
+/* 右侧突出的实体按键（两条音量键 + 一条电源键） */
+.viewer-device-side-buttons {
+  position: absolute;
+
+  right: -3px;
+
+  top: 17%;
+
+  z-index: 8;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: flex-end;
+
+  gap: 13px;
+
+  pointer-events: none;
+}
+
+.viewer-device-side-btn {
+  display: block;
+
+  width: 3px;
+
+  border-radius: 2px;
+
+  background:
+    linear-gradient(
+      90deg,
+      #f4f7fa 0%,
+      #c3cbd5 42%,
+      #8d97a5 100%
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    1px 1px 2px rgba(0, 0, 0, 0.3),
+    0 3px 6px rgba(0, 0, 0, 0.18);
+}
+
+.viewer-device-side-btn.is-volume-up,
+.viewer-device-side-btn.is-volume-down {
+  height: 28px;
+}
+
+.viewer-device-side-btn.is-power {
+  height: 46px;
+}
+
+/* 横屏 / 平板横放：摄像头、听筒、侧键与 Home 条位置保持一致，
+   不做旋转，摄像头始终在屏幕图片顶部正中间 */
 
 /* Home 指示条 */
 .viewer-device-home {
@@ -3220,11 +3381,6 @@ onBeforeUnmount(() => {
   box-shadow:
     0 1px 0
       rgba(255, 255, 255, 0.45);
-}
-
-.viewer-monitor.is-phone.is-landscape
-  .viewer-device-home {
-  display: none;
 }
 
 .viewer-monitor.is-tablet
@@ -4662,7 +4818,7 @@ onBeforeUnmount(() => {
   }
 
   .viewer-monitor.is-tablet .viewer-monitor-bezel {
-    padding: 12px;
+    padding: 9px;
 
     border-radius: 26px;
   }
@@ -5105,12 +5261,42 @@ html[data-theme="dark"] .viewer-monitor.is-tablet .viewer-monitor-bezel {
     0 34px 64px rgba(0, 0, 0, 0.34);
 }
 
-html[data-theme="dark"] .viewer-device-earpiece {
-  background: linear-gradient(180deg, #1b2026 0%, #050608 100%);
+html[data-theme="dark"] .viewer-device-camera {
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.12),
-    0 1px 0 rgba(255, 255, 255, 0.10),
-    0 0 0 1px rgba(255, 255, 255, 0.06);
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 1px 1px rgba(255, 255, 255, 0.10),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.9),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .viewer-device-side-btn {
+  background:
+    linear-gradient(90deg, #818b96 0%, #454d57 42%, #20252b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    1px 1px 2px rgba(0, 0, 0, 0.5),
+    0 3px 6px rgba(0, 0, 0, 0.36);
+}
+
+html[data-theme="dark"] .viewer-monitor-keys i {
+  background: linear-gradient(180deg, #4c525a 0%, #22262c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 1px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] .viewer-monitor-power-led {
+  background:
+    radial-gradient(
+      circle at 35% 30%,
+      #eafff3 0%,
+      #6ee0a4 55%,
+      #2fa06b 100%
+    );
+  box-shadow:
+    0 0 6px rgba(110, 224, 164, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 html[data-theme="dark"] .viewer-device-home {

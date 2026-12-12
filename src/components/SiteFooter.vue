@@ -185,16 +185,16 @@ function closeGuide() {
   z-index: 1000;
   left: 0;
   right: 0;
-  /* 整体抬到系统小白条区域之上：页脚保持原始高度，小白条直接浮在页面背景上，
-     内容仍垂直居中，不会再贴上边框或压到手势条 */
-  bottom: env(safe-area-inset-bottom, 0px);
+  /* 页脚背景一直铺到屏幕底边，小白条浮在同色的页脚玻璃上。
+     不能用 bottom: env(...) 把整条页脚抬起，否则下方会露出页面背景，
+     看起来像页脚悬空；这里只用同色 padding 吃掉小白条区域。 */
+  bottom: 0;
 
   box-sizing: border-box;
   width: 100%;
 
   padding: 0 24px;
-  /* 小白条交给页面背景做沉浸式延伸，不再用 padding 把页脚撑高 */
-  padding-bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 
   background: rgba(247, 247, 247, 0.72);
 
@@ -661,7 +661,8 @@ function closeGuide() {
   .site-footer {
     padding-left: 14px;
     padding-right: 14px;
-    padding-bottom: 0;
+    /* 小白条区域继续由基础规则的同色 padding 吃掉，不要在这里清零 */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   /* 一行放完品牌、备案版权、插件下载，省掉第二行的高度 */
