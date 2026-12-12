@@ -142,9 +142,15 @@
           <div class="viewer-content">
 
             <!-- ===================================================
-            * 显示器
+            * 显示器 / 设备边框
+            *
+            * Android App 内按设备信息切换手机 / 平板边框，
+            * 浏览器等非 App 环境沿用原来的显示器样式。
             * =================================================== -->
-            <div class="viewer-monitor">
+            <div
+              class="viewer-monitor"
+              :class="showDeviceFrame ? frameClass : ''"
+            >
 
               <!-- 显示器主体 -->
               <div class="viewer-monitor-bezel">
@@ -152,7 +158,15 @@
                 <!-- ================================
                 * 屏幕
                 * ================================ -->
-                <div class="viewer-image-wrapper">
+                <div
+                  class="viewer-image-wrapper"
+                  :class="{
+                    'is-device-screen': showDeviceFrame,
+                    'is-draggable': showDeviceFrame
+                  }"
+                  :style="showDeviceFrame ? frameStyle : null"
+                  v-on="showDeviceFrame ? deviceDragHandlers : {}"
+                >
 
                   <!-- Base64 模糊占位图 -->
                   <img
@@ -160,14 +174,19 @@
                     :src="placeholderImage"
                     :alt="item?.title || item?.date"
                     class="viewer-image viewer-placeholder"
+                    :class="{ 'is-cover': showDeviceFrame }"
+                    :style="showDeviceFrame ? imageStyle : null"
                   >
 
                   <!-- 高清图片 -->
                   <img
                     v-if="highResLoaded && activeHighResUrl"
+                    ref="highResImage"
                     :src="activeHighResUrl"
                     :alt="item?.title || item?.date"
                     class="viewer-image viewer-high-res"
+                    :class="{ 'is-cover': showDeviceFrame }"
+                    :style="showDeviceFrame ? imageStyle : null"
                   >
 
                   <!-- 高清图加载 -->
@@ -215,31 +234,58 @@
                   >
                     高清图片加载失败
                   </div>
+
+                  <!-- 首次拖动提示 -->
+                  <div
+                    v-if="showDeviceFrame && dragHintVisible"
+                    class="viewer-drag-hint"
+                    @click="hideDragHint"
+                  >
+                    <span class="viewer-drag-hint-icon" />
+                    拖动图片，调整壁纸显示区域
+                  </div>
                 </div>
 
                 <!-- ================================
-                * 顶部摄像头
+                * 顶部摄像头（显示器专用）
                 * ================================ -->
                 <span
+                  v-if="!showDeviceFrame"
                   class="viewer-monitor-camera"
                   aria-hidden="true"
                 />
 
                 <!-- ================================
-                * 品牌装饰线
+                * 品牌装饰线（显示器专用）
                 * ================================ -->
                 <span
+                  v-if="!showDeviceFrame"
                   class="viewer-monitor-brand"
                   aria-hidden="true"
                 />
 
+                <!-- ================================
+                * 手机 / 平板听筒与 Home 指示条
+                * ================================ -->
+                <template v-if="showDeviceFrame">
+                  <span
+                    v-if="deviceInfo?.deviceType === 'phone'"
+                    class="viewer-device-earpiece"
+                    aria-hidden="true"
+                  />
+                  <span
+                    class="viewer-device-home"
+                    aria-hidden="true"
+                  />
+                </template>
 
               </div>
 
               <!-- ================================
-              * 显示器支架
+              * 显示器支架（显示器专用）
               * ================================ -->
               <div
+                v-if="!showDeviceFrame"
                 class="viewer-monitor-stand"
                 aria-hidden="true"
               >
@@ -532,6 +578,32 @@ const emit = defineEmits([
 ])
 
 /*
+ * =========================================================
+ * 设备边框（仅 Android App）
+ *
+ * 手机 / 平板、横竖屏、比例与拖动焦点都由原生设备信息驱动。
+ * 浏览器环境沿用原来的显示器样式。
+ * =========================================================
+ */
+const {
+  deviceInfo,
+  dragHintVisible,
+  showDeviceFrame,
+  frameClass,
+  frameStyle,
+  imageStyle,
+  framePayload,
+  hideDragHint,
+  createDragHandlers
+} = useDeviceFrame(props)
+
+const highResImage = ref(null)
+
+const deviceDragHandlers = createDragHandlers(
+  () => highResImage.value
+)
+
+/*
  * 高清图是否已经加载完成
  */
 const highResLoaded = ref(false)
@@ -604,6 +676,14 @@ import {
   isAndroidApp,
   setAndroidWallpaper
 } from '../utils/androidWallpaper'
+
+import {
+  useDeviceFrame
+} from '../composables/useDeviceFrame'
+
+import {
+  saveBlobToDevice
+} from '../utils/deviceDownload'
 
 import {
   isAndroidBrowser
@@ -711,7 +791,8 @@ async function applyAndroidWallpaper(target) {
   try {
     const result = await setAndroidWallpaper(
       props.item,
-      target
+      target,
+      framePayload.value
     )
 
     if (!result?.success) {
@@ -2044,7 +2125,7 @@ async function downloadImage() {
       const blob =
         await response.blob()
 
-      triggerDownload(blob)
+      await triggerDownload(blob)
 
       return
     }
@@ -2108,7 +2189,7 @@ async function downloadImage() {
       downloadProgress.value = 100
     }
 
-    triggerDownload(blob)
+    await triggerDownload(blob)
   } catch (error) {
     console.error(
       '下载失败:',
@@ -2202,30 +2283,34 @@ async function copyShareLink() {
 
 /*
  * =========================================================
- * 触发浏览器下载
+ * 保存原图到设备（Android App 内走原生写入）
  * =========================================================
  */
-function triggerDownload(blob) {
-  const url =
-    URL.createObjectURL(blob)
-
-  const link =
-    document.createElement('a')
-
-  link.href = url
-
-  link.download =
+async function triggerDownload(blob) {
+  const fileName =
     `${props.item?.date || 'bing-wallpaper'}.jpg`
 
-  document.body.appendChild(link)
+  try {
+    await saveBlobToDevice(
+      blob,
+      fileName,
+      blob.type || 'image/jpeg'
+    )
 
-  link.click()
+    showOperationToast(
+      isAndroidApp()
+        ? '已保存到下载 / BingWallpaper'
+        : '已开始下载',
+      'success'
+    )
+  } catch (error) {
+    console.error('保存原图失败:', error)
 
-  link.remove()
-
-  setTimeout(() => {
-    URL.revokeObjectURL(url)
-  }, 1000)
+    showOperationToast(
+      error?.message || '保存失败，请重试',
+      'error'
+    )
+  }
 }
 
 /*
@@ -2952,6 +3037,269 @@ onBeforeUnmount(() => {
 }
 
 
+
+
+/* =========================================================
+ * 设备边框（Android App：手机 / 平板，横竖屏）
+ *
+ * 复用显示器外壳，但改成设备形态：
+ * - 外框比例由原生 screenRatio 驱动
+ * - 图片改为 cover，配合 object-position 实现拖动焦点
+ * ========================================================= */
+
+.viewer-monitor.is-phone,
+.viewer-monitor.is-tablet {
+  width: auto;
+  margin-bottom: 28px;
+}
+
+/* 竖屏设备：按屏幕比例约束宽度，避免过高 */
+.viewer-monitor.is-phone.is-portrait,
+.viewer-monitor.is-tablet.is-portrait {
+  width: min(360px, 100%);
+}
+
+/* 横屏设备：按屏幕比例，宽度占满可用区域 */
+.viewer-monitor.is-phone.is-landscape,
+.viewer-monitor.is-tablet.is-landscape {
+  width: min(720px, 100%);
+}
+
+.viewer-monitor.is-phone .viewer-monitor-bezel,
+.viewer-monitor.is-tablet .viewer-monitor-bezel {
+  padding: 9px;
+
+  border-radius: 34px;
+
+  background: #14171c;
+
+  border:
+    1px solid
+    rgba(255, 255, 255, 0.14);
+
+  box-shadow:
+    inset 0 1px 0
+      rgba(255, 255, 255, 0.18),
+    0 18px 40px
+      rgba(0, 0, 0, 0.42);
+}
+
+.viewer-monitor.is-tablet .viewer-monitor-bezel {
+  padding: 12px;
+
+  border-radius: 26px;
+}
+
+/* 设备屏幕：比例由 JS 注入，图片铺满 */
+.viewer-monitor.is-phone .viewer-image-wrapper,
+.viewer-monitor.is-tablet .viewer-image-wrapper {
+  aspect-ratio: auto;
+
+  border-radius: 26px;
+
+  background: #000;
+
+  box-shadow: none;
+}
+
+.viewer-monitor.is-tablet .viewer-image-wrapper {
+  border-radius: 16px;
+}
+
+.viewer-image-wrapper.is-draggable {
+  cursor: grab;
+
+  /* 具体 touch-action 由内联样式按溢出方向指定，这里仅作兜底 */
+  touch-action: none;
+}
+
+.viewer-image-wrapper.is-draggable:active {
+  cursor: grabbing;
+}
+
+/* cover 模式：铺满屏幕，由 object-position 决定显示区域 */
+.viewer-image.is-cover {
+  object-fit: cover;
+
+  border-radius: inherit;
+
+  box-shadow: none;
+}
+
+/* 听筒（手机竖屏） */
+.viewer-device-earpiece {
+  position: absolute;
+
+  top: 4px;
+
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  width: 52px;
+
+  height: 5px;
+
+  border-radius: 999px;
+
+  background: #050608;
+
+  box-shadow:
+    0 0 0 1px
+      rgba(255, 255, 255, 0.06);
+}
+
+.viewer-monitor.is-phone.is-landscape
+  .viewer-device-earpiece {
+  top: auto;
+
+  left: auto;
+
+  right: 4px;
+
+  bottom: 6px;
+
+  transform: none;
+
+  width: 5px;
+
+  height: 30px;
+}
+
+/* Home 指示条 */
+.viewer-device-home {
+  position: absolute;
+
+  bottom: 4px;
+
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  width: 78px;
+
+  height: 3px;
+
+  border-radius: 999px;
+
+  background:
+    rgba(255, 255, 255, 0.55);
+}
+
+.viewer-monitor.is-phone.is-landscape
+  .viewer-device-home {
+  display: none;
+}
+
+.viewer-monitor.is-tablet
+  .viewer-device-home {
+  width: 56px;
+  opacity: 0.45;
+}
+
+/* 首次拖动提示 */
+.viewer-drag-hint {
+  position: absolute;
+
+  left: 50%;
+
+  bottom: 16px;
+
+  transform: translateX(-50%);
+
+  z-index: 5;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  padding:
+    8px 13px;
+
+  border-radius: 999px;
+
+  white-space: nowrap;
+
+  font-size: 12px;
+
+  line-height: 1;
+
+  color: #fff;
+
+  background:
+    rgba(0, 0, 0, 0.62);
+
+  backdrop-filter: blur(8px);
+
+  -webkit-backdrop-filter: blur(8px);
+
+  cursor: pointer;
+
+  animation:
+    viewer-drag-hint-in
+      0.3s ease-out;
+}
+
+.viewer-drag-hint-icon {
+  position: relative;
+
+  width: 13px;
+
+  height: 13px;
+
+  flex-shrink: 0;
+}
+
+.viewer-drag-hint-icon::before,
+.viewer-drag-hint-icon::after {
+  content: '';
+
+  position: absolute;
+
+  top: 50%;
+
+  width: 5px;
+
+  height: 5px;
+
+  border-top: 1.5px solid #fff;
+
+  border-left: 1.5px solid #fff;
+}
+
+.viewer-drag-hint-icon::before {
+  left: 0;
+
+  transform:
+    translateY(-50%)
+    rotate(-45deg);
+}
+
+.viewer-drag-hint-icon::after {
+  right: 0;
+
+  transform:
+    translateY(-50%)
+    rotate(135deg);
+}
+
+@keyframes viewer-drag-hint-in {
+  from {
+    opacity: 0;
+    transform:
+      translateX(-50%)
+      translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform:
+      translateX(-50%)
+      translateY(0);
+  }
+}
 
 
 /* =========================================================
@@ -4264,6 +4612,38 @@ onBeforeUnmount(() => {
     border-radius: 4px;
   }
 
+  /* 设备边框：移动端不受显示器缩小规则影响 */
+  .viewer-monitor.is-phone,
+  .viewer-monitor.is-tablet {
+    margin-bottom: 24px;
+  }
+
+  .viewer-monitor.is-phone .viewer-monitor-bezel,
+  .viewer-monitor.is-tablet .viewer-monitor-bezel {
+    padding: 9px;
+
+    border-radius: 34px;
+  }
+
+  .viewer-monitor.is-tablet .viewer-monitor-bezel {
+    padding: 12px;
+
+    border-radius: 26px;
+  }
+
+  .viewer-monitor.is-phone .viewer-image-wrapper,
+  .viewer-monitor.is-tablet .viewer-image-wrapper {
+    border-radius: 26px;
+  }
+
+  .viewer-monitor.is-tablet .viewer-image-wrapper {
+    border-radius: 16px;
+  }
+
+  .viewer-image.is-cover {
+    border-radius: inherit;
+  }
+
   /* 摄像头 */
   .viewer-monitor-camera {
     top: 1px;
@@ -4664,6 +5044,16 @@ html[data-theme="dark"] .viewer-monitor-bezel {
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     inset 0 -1px 0 rgba(0, 0, 0, 0.3),
     0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+/* 设备边框在深浅主题下都保持设备本身的外观 */
+html[data-theme="dark"] .viewer-monitor.is-phone .viewer-monitor-bezel,
+html[data-theme="dark"] .viewer-monitor.is-tablet .viewer-monitor-bezel {
+  background: #14171c;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 40px rgba(0, 0, 0, 0.42);
 }
 
 html[data-theme="dark"] .viewer-monitor-neck {

@@ -341,7 +341,7 @@
               </div>
 
               <p v-if="status === 'paused'" class="bulk-hint">任务已暂停。已完成的图片会保留在本地缓存中。</p>
-              <p v-else-if="status === 'done'" class="bulk-success">ZIP 文件已生成，文件名格式为「日期-标题.{{ downloadType === 'aiStory' ? 'png' : 'jpg' }}」。</p>
+              <p v-else-if="status === 'done'" class="bulk-success">ZIP 已保存到{{ saveTargetHint }}，文件名格式为「日期-标题.{{ downloadType === 'aiStory' ? 'png' : 'jpg' }}」。</p>
               <p v-else-if="status === 'cancelled'" class="bulk-hint">任务已取消。已完成图片仍保留在本地缓存，下次选择相同日期范围和质量时会自动复用。</p>
               <p v-else-if="status === 'error'" class="bulk-error">{{ taskError }}</p>
               <p v-else class="bulk-hint">请保持页面打开。暂停任务不会清除已完成的图片。</p>
@@ -401,6 +401,8 @@ import {
 } from '@zip.js/zip.js'
 
 import { exportAiStoryImage } from '../utils/aiStoryImageExporter'
+import { saveBlobToDevice } from '../utils/deviceDownload'
+import { isAndroidApp } from '../utils/androidWallpaper'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const props = defineProps({
@@ -600,10 +602,14 @@ const statusTitle = computed(() => ({
   running: '正在下载图片',
   paused: '下载已暂停',
   packaging: '正在生成 ZIP 文件',
-  done: '打包完成',
+  done: '打包并保存完成',
   cancelled: '任务已取消',
   error: '打包未完成'
 }[status.value] || '下载任务'))
+
+const saveTargetHint = computed(() =>
+  isAndroidApp() ? '设备「下载 / BingWallpaper」目录' : '浏览器下载目录'
+)
 
 const statusLabel = computed(() => ({
   loading: '准备中',
@@ -1074,7 +1080,7 @@ async function runTask(token) {
       ? 'Bing-AI-Story'
       : 'Bing-Wallpaper'
 
-    saveBlob(
+    await saveBlob(
       zipBlob,
       `${prefix}-${startDate.value}_${endDate.value}.zip`
     )
@@ -1086,7 +1092,7 @@ async function runTask(token) {
         `${failedItems.value.length} 张图片未能加入压缩包，请检查失败列表。`
     }
   } catch (error) {
-    taskError.value = error?.message || 'ZIP 文件生成失败。'
+    taskError.value = error?.message || 'ZIP 文件生成或保存失败。'
     status.value = 'error'
   } finally {
     zipWriter = null
@@ -1095,14 +1101,7 @@ async function runTask(token) {
 }
 
 function saveBlob(blob, fileName) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return saveBlobToDevice(blob, fileName, 'application/zip')
 }
 
 function pauseDownload() {

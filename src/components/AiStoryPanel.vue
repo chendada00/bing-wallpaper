@@ -453,8 +453,8 @@ async function exportCard() {
   exportError.value = ''
   try {
     const blob = await exportAiStoryImage(props.item)
-    downloadAiStoryBlob(blob, createExportFilename())
-    exportStatus.value = '已保存'
+    const result = await downloadAiStoryBlob(blob, createExportFilename())
+    exportStatus.value = result?.location === 'browser' ? '已开始下载' : '已保存'
   } catch (error) {
     console.error('AI 解读卡片导出失败：', error)
     exportStatus.value = '导出失败'

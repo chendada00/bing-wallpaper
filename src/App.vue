@@ -3103,6 +3103,19 @@ html[data-theme="dark"] .ambient-background-overlay::after {
   width: min(1500px, calc(100% - 44px));
 
   margin: 0 auto;
+
+  /* 底部固定页脚的占位，搜索结果较少时也能完整看到最后一张 */
+  padding-bottom: calc(
+    var(--footer-space) + env(safe-area-inset-bottom, 0px)
+  );
+  transition: padding-bottom 0.34s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* 隐藏导航时页脚也会滑出，底部只保留一点呼吸空间 */
+.app.chrome-hidden .main-content {
+  padding-bottom: calc(
+    var(--chrome-hidden-gap) + env(safe-area-inset-bottom, 0px)
+  );
 }
 
 
@@ -4758,6 +4771,21 @@ html[data-theme="dark"] .history-result-more span {
 /* 隐藏导航后顶部保留的呼吸间距：桌面更宽松，手机略紧凑 */
 .app {
   --chrome-hidden-gap: 20px;
+
+  /* 固定页脚不占文档流，主内容需要预留空间，否则列表底部会被遮住 */
+  --footer-space: 72px;
+}
+
+@media (max-width: 768px) {
+  .app {
+    --footer-space: 88px;
+  }
+}
+
+@media (max-width: 380px) {
+  .app {
+    --footer-space: 92px;
+  }
 }
 
 @media (max-width: 700px) {
@@ -5019,7 +5047,8 @@ html[data-theme="dark"] .theme-toggle.is-light:hover {
   .site-header,
   .app :deep(.site-footer),
   .chrome-toggle,
-  .hero-section {
+  .hero-section,
+  .main-content {
     transition: none !important;
   }
 }

@@ -1,6 +1,7 @@
 import { createApp, nextTick } from 'vue'
 import { toBlob } from 'html-to-image'
 import AiStoryExportCard from '../components/AiStoryExportCard.vue'
+import { saveBlobToDevice } from './deviceDownload'
 
 const EXPORT_WIDTH = 560
 const MAX_SIDE = 16000
@@ -75,14 +76,7 @@ export async function exportAiStoryImage(item, { signal } = {}) {
   }
 }
 
-/** 将 Blob 下载到用户本地。 */
+/** 将 Blob 保存到设备，返回原生保存结果（Android App 内会等待真正落盘）。 */
 export function downloadAiStoryBlob(blob, fileName) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 3000)
+  return saveBlobToDevice(blob, fileName, 'image/png')
 }
