@@ -191,7 +191,8 @@ function closeGuide() {
   width: 100%;
 
   padding: 0 24px;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* 小白条交给页面背景做沉浸式延伸，不再用 padding 把页脚撑高 */
+  padding-bottom: 0;
 
   background: rgba(247, 247, 247, 0.72);
 
@@ -211,6 +212,10 @@ function closeGuide() {
 
   margin: 0 auto;
   gap: 20px;
+
+  /* 横屏/桌面布局下内容略上移，把小白条让进原来的页脚高度里，
+     不改变页脚总高度；env() 为 0 的桌面浏览器不受影响 */
+  transform: translateY(calc(-1 * env(safe-area-inset-bottom, 0px) * 0.25));
 }
 
 /* =================================
@@ -658,7 +663,7 @@ function closeGuide() {
   .site-footer {
     padding-left: 14px;
     padding-right: 14px;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: 0;
   }
 
   /* 一行放完品牌、备案版权、插件下载，省掉第二行的高度 */
@@ -673,7 +678,11 @@ function closeGuide() {
     min-height: 0;
     gap: 8px;
 
-    padding: 7px 0;
+    /* 内容整体靠上，下方 16px 留给系统小白条；
+       页脚总高仍是原来的 42px 左右，不再靠 padding-bottom 撑高。
+       这里已用 padding 上移，就不再叠加基础规则的 transform */
+    transform: none;
+    padding: 0 0 16px;
   }
 
   .footer-left {
@@ -762,7 +771,7 @@ function closeGuide() {
 
   .footer-inner {
     gap: 6px;
-    padding: 6px 0;
+    padding: 0 0 16px;
   }
 
   .brand-wrapper {

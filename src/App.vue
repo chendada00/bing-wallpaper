@@ -3122,6 +3122,10 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 
   z-index: 100;
 
+  /* 透明状态栏下由顶栏自己让出系统状态栏的高度，内容不再与状态栏文字重叠。
+     env() 在桌面浏览器 / 老 WebView 里为 0，不影响原有布局。 */
+  padding-top: env(safe-area-inset-top, 0px);
+
   border-bottom: 1px solid rgba(0, 0, 0, 0.055);
 
   background: rgba(247, 247, 247, 0.72);
@@ -3722,16 +3726,17 @@ html[data-theme="dark"] .hero-image {
     font-size: 9px;
   }
 
+  /* 与左上角品牌卡片同一水平线，不再把右侧控件下移「换一行」 */
   .hero-top {
-    top: 65px;
+    top: 15px;
     right: 12px;
-    gap: 6px;
+    gap: 5px;
   }
 
   .hero-label,
   .hero-refresh {
     min-height: 29px;
-    padding: 0 9px;
+    padding: 0 8px;
     font-size: 10px;
   }
 
@@ -3806,7 +3811,7 @@ html[data-theme="dark"] .hero-image {
   }
 
   .header-inner {
-    height: 58px;
+    height: 44px;
   }
 
   .brand-subtitle {
@@ -4517,6 +4522,17 @@ html[data-theme="dark"] .history-result-more span {
   .main-content.month-filter-active {
     padding-top: 10px;
   }
+
+  /* 左右两组控件平行后，极窄屏再收紧右侧胶囊，避免互相挤压 */
+  .hero-top {
+    gap: 4px;
+  }
+
+  .hero-label,
+  .hero-refresh {
+    padding: 0 6px;
+    font-size: 9px;
+  }
 }
 
 
@@ -4572,7 +4588,9 @@ html[data-theme="dark"] .history-result-more span {
     gap: 8px;
 
     width: calc(100% - 24px);
-    height: 52px;
+    /* 状态栏高度由 .site-header 的 padding-top 补上，这里只管内容行，
+       比原来矮 8px，顶栏整体增高但内容更紧凑、并整体下移 */
+    height: 44px;
     min-height: 0;
     padding: 0;
   }
@@ -5424,13 +5442,14 @@ html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:hover) {
     opacity 0.24s ease;
 }
 
-/* 主图上方的 30px 呼吸间距在沉浸模式下也收回，真正贴顶 */
+/* 沉浸模式下收回 30px 呼吸间距，但保留一点空隙：
+   紧贴状态栏/屏幕顶部会让主图显得顶死，视觉上很挤 */
 .hero-section {
   transition: margin-top 0.34s cubic-bezier(.4, 0, .2, 1);
 }
 
 .app.chrome-hidden .hero-section {
-  margin-top: 0;
+  margin-top: 12px;
 }
 
 /* 底部固定定位，不占文档流，向下滑出即可 */
