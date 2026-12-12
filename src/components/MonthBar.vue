@@ -5,7 +5,6 @@
   -->
   <div
     v-if="months.length > 1"
-    ref="barRef"
     class="month-bar"
     :class="{ 'is-expanded': expanded }"
     @wheel="onWheel"
@@ -173,18 +172,16 @@ const months = computed(() => {
 })
 
 const scrollerRef = ref(null)
-const barRef = ref(null)
 
 /*
  * 月份条默认收起：导航下面只留一个小拉手，不占任何一行高度。
- * 展开后是悬浮在内容之上的月份面板；选完月份自动收起。
+ * 展开状态只由折叠按钮切换：点击页面其它位置、选择月份、按 Esc 都不自动收起，
+ * 避免用户点一下空白处或跳完月份后，月份条就悄悄合上。
  */
 const expanded = ref(false)
 
 function handleSelect(month) {
-  expanded.value = false
-  // 等收起后的布局生效再跳转，避免页面 ScrollTo 时 header 高度正在变化
-  nextTick(() => emit('select', month))
+  emit('select', month)
 }
 
 /*
@@ -309,29 +306,13 @@ watch(
   { flush: 'post' }
 )
 
-function onDocumentPointerDown(event) {
-  if (expanded.value && barRef.value && !barRef.value.contains(event.target)) {
-    expanded.value = false
-  }
-}
-
-function onDocumentKeydown(event) {
-  if (event.key === 'Escape' && expanded.value) {
-    expanded.value = false
-  }
-}
-
 onMounted(async () => {
   await nextTick()
   centerActive(false)
-  document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', onDocumentKeydown)
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(smoothRestoreTimer)
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeydown)
 })
 </script>
 
