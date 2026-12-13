@@ -1,7 +1,10 @@
 package cn.bansui.bingwallpaper
 
 import android.Manifest
+import android.app.DownloadManager
 import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -48,6 +51,116 @@ class NativeDownloadPlugin : Plugin() {
 
     private val sessions = ConcurrentHashMap<String, SaveSession>()
     private val executor = Executors.newSingleThreadExecutor()
+
+    /** 实际写入路径，用于 MediaStore 与系统下载任务 */
+    private val downloadLocation =
+        "${Environment.DIRECTORY_DOWNLOADS}/BingWallpaper"
+
+    /** 面向用户的目录说明 */
+    private val downloadLocationLabel = "下载 / BingWallpaper"
+
+    /**
+     * 调用系统 DownloadManager 下载线上文件。
+     *
+     * 相比 WebView 内 fetch + Blob 分块写入，系统下载有真实下载记录：
+     * 通知栏显示进度、完成后可在系统「下载 / 文件」中找到，
+     * 也不占用 WebView 内存。用于下载原图与 APK 更新包。
+     */
+    @Suppress("DEPRECATION")
+    @PluginMethod
+    fun downloadUrl(call: PluginCall) {
+        val urlString = call.getString("url")?.trim().orEmpty()
+        val name = call.getString("name")?.trim().orEmpty()
+
+        if (urlString.isEmpty() || name.isEmpty()) {
+            call.reject("缺少下载地址或文件名")
+            return
+        }
+
+        val uri = try {
+            Uri.parse(urlString)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (uri == null || !"https".equals(uri.scheme, ignoreCase = true)) {
+            call.reject("只允许 HTTPS 下载地址")
+            return
+        }
+
+        if (
+            name.contains("/") ||
+            name.contains("\\") ||
+            name == "." ||
+            name == ".."
+        ) {
+            call.reject("文件名不合法")
+            return
+        }
+
+        try {
+            val manager = context.getSystemService(
+                Context.DOWNLOAD_SERVICE
+            ) as DownloadManager
+
+            val mimeType =
+                call.getString("mimeType")?.takeIf { it.isNotBlank() }
+                    ?: "application/octet-stream"
+            val title =
+                call.getString("title")?.takeIf { it.isNotBlank() }
+                    ?: name
+            val description =
+                call.getString("description")?.takeIf { it.isNotBlank() }
+                    ?: "保存到 $downloadLocationLabel"
+
+            val request = DownloadManager.Request(uri).apply {
+                setTitle(title)
+                setDescription(description)
+                setMimeType(mimeType)
+                // 进度与完成通知由系统接管，用户可在通知栏直接打开
+                setNotificationVisibility(
+                    DownloadManager.Request
+                        .VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "BingWallpaper/$name"
+                )
+                setAllowedOverRoaming(true)
+                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                    allowScanningByMediaScanner()
+                }
+            }
+
+            val downloadId = manager.enqueue(request)
+
+            val result = JSObject()
+            result.put("success", true)
+            result.put("downloadId", downloadId)
+            result.put("name", name)
+            result.put("location", downloadLocationLabel)
+            result.put("viaSystemDownload", true)
+            call.resolve(result)
+        } catch (e: Exception) {
+            call.reject("无法创建系统下载任务：${e.message}")
+        }
+    }
+
+    /** 打开系统「下载」列表，方便用户找到刚下载的文件 */
+    @PluginMethod
+    fun openDownloads(call: PluginCall) {
+        try {
+            val intent = Intent(
+                DownloadManager.ACTION_VIEW_DOWNLOADS
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject("无法打开系统下载列表：${e.message}")
+        }
+    }
 
     @PluginMethod
     fun beginSave(call: PluginCall) {
@@ -156,6 +269,7 @@ class NativeDownloadPlugin : Plugin() {
             result.put("success", true)
             result.put("uri", uri.toString())
             result.put("name", session.name)
+            result.put("location", downloadLocationLabel)
             call.resolve(result)
         } catch (e: Exception) {
             call.reject("保存失败：${e.message}")
@@ -168,10 +282,7 @@ class NativeDownloadPlugin : Plugin() {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, session.name)
                 put(MediaStore.Downloads.MIME_TYPE, session.mimeType)
-                put(
-                    MediaStore.Downloads.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_DOWNLOADS}/BingWallpaper"
-                )
+                put(MediaStore.Downloads.RELATIVE_PATH, downloadLocation)
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
 

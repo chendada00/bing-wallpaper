@@ -97,7 +97,6 @@ class NativeWallpaperPlugin : Plugin() {
         val focusX = call.getDouble("focusX") ?: 0.5
         val focusY = call.getDouble("focusY") ?: 0.5
         val screenRatio = call.getDouble("screenRatio") ?: 0.0
-        val desktopRatio = call.getDouble("desktopRatio") ?: 0.0
 
         if (array == null || array.length() == 0) {
             call.reject("没有可用的壁纸地址")
@@ -136,7 +135,6 @@ class NativeWallpaperPlugin : Plugin() {
                             focusX,
                             focusY,
                             screenRatio,
-                            desktopRatio,
                             tempFiles
                         )
                         success = true
@@ -255,8 +253,8 @@ class NativeWallpaperPlugin : Plugin() {
     /**
      * 按目标比例与焦点裁图，避免系统再做中心裁剪而丢掉用户选中的区域。
      *
-     * 桌面壁纸使用 desktopRatio（系统会留出滚动空间），
-     * 锁屏使用 screenRatio，这样预览与实际效果尽量一致。
+     * 桌面与锁屏统一使用 screenRatio（当前屏幕真实比例），与 App 内预览框
+     * 的比例、拖动焦点的语义完全一致，保证「所见即所得」。
      */
     private fun cropToRatio(
         source: File,
@@ -300,8 +298,13 @@ class NativeWallpaperPlugin : Plugin() {
         val left = (maxOffsetX * focusX.coerceIn(0.0, 1.0)).roundToInt()
         val top = (maxOffsetY * focusY.coerceIn(0.0, 1.0)).roundToInt()
 
+        /*
+         * 输出位图必须足够大：如果降到 2048 以内，而屏幕是 3008 宽，
+         * 系统壁纸服务会为了铺满画布把这张图再放大一次，桌面看起来
+         * 既模糊又「被放大」。这里只按 4096 做上限保护，不再主动缩小。
+         */
         var sampleSize = 1
-        val maxDimension = 2048
+        val maxDimension = 4096
         while (
             cropWidth / sampleSize > maxDimension ||
             cropHeight / sampleSize > maxDimension
@@ -351,29 +354,67 @@ class NativeWallpaperPlugin : Plugin() {
         }
     }
 
+    /**
+     * 应用壁纸。
+     *
+     * 桌面与锁屏统一裁剪到 screenRatio，并在设置前把启动器申请的壁纸
+     * 「虚拟画布」收敛到真实屏幕尺寸。启动器为视差滚动申请的画布通常
+     * 是 1~2 倍屏幕宽，系统会把壁纸放大后只显示中间一屏，这正是
+     * 「在 App 里拖好的位置，设置到桌面却被放大」的根因。
+     */
+    @Suppress("DEPRECATION")
     private fun applyWallpaper(
         file: File,
         target: String,
         focusX: Double,
         focusY: Double,
         screenRatio: Double,
-        desktopRatio: Double,
         tempFiles: MutableList<File>
     ) {
         val manager = WallpaperManager.getInstance(context)
+
+        val metrics = DisplayMetrics()
+        val windowManager = context.getSystemService(
+            Context.WINDOW_SERVICE
+        ) as WindowManager
+        windowManager.defaultDisplay.getRealMetrics(metrics)
+
+        val screenWidth = metrics.widthPixels.coerceAtLeast(1)
+        val screenHeight = metrics.heightPixels.coerceAtLeast(1)
+
+        /*
+         * 去掉启动器的横向滚动留白，让系统不再二次放大壁纸。
+         * 少数启动器可能忽略该建议，但屏幕比例裁剪已保证焦点一致，
+         * 不会再出现「预览与桌面比例不同」导致的额外错位。
+         */
+        try {
+            manager.suggestDesiredDimensions(screenWidth, screenHeight)
+        } catch (e: Exception) {
+            Log.w(
+                "NativeWallpaper",
+                "设置壁纸期望尺寸失败，继续按屏幕比例裁剪",
+                e
+            )
+        }
+
+        // 只裁剪一次，桌面与锁屏复用同一份结果，减少解码次数与内存峰值
+        val cropped = cropToRatio(
+            file,
+            if (screenRatio > 0.0 && !screenRatio.isNaN()) {
+                screenRatio
+            } else {
+                screenWidth.toDouble() / screenHeight
+            },
+            focusX,
+            focusY,
+            tempFiles
+        )
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
             require(target == "home") {
                 "当前 Android 版本不支持单独设置锁屏"
             }
 
-            val cropped = cropToRatio(
-                file,
-                desktopRatio,
-                focusX,
-                focusY,
-                tempFiles
-            )
             FileInputStream(cropped).use { input ->
                 manager.setStream(input)
             }
@@ -381,13 +422,6 @@ class NativeWallpaperPlugin : Plugin() {
         }
 
         if (target == "lock" || target == "both") {
-            val cropped = cropToRatio(
-                file,
-                screenRatio,
-                focusX,
-                focusY,
-                tempFiles
-            )
             FileInputStream(cropped).use { input ->
                 manager.setStream(
                     input,
@@ -399,13 +433,6 @@ class NativeWallpaperPlugin : Plugin() {
         }
 
         if (target == "home" || target == "both") {
-            val cropped = cropToRatio(
-                file,
-                desktopRatio,
-                focusX,
-                focusY,
-                tempFiles
-            )
             FileInputStream(cropped).use { input ->
                 manager.setStream(
                     input,

@@ -1063,6 +1063,43 @@ async function returnToHome() {
 const WALLPAPER_HASH_RE = /^#(\d{4}-\d{2}-\d{2})$/
 const MONTH_HASH_RE = /^#(\d{4}-(0[1-9]|1[0-2]))$/
 
+/*
+ * 设置系统壁纸时，壁纸服务会短暂抢走前台，内存紧张时 WebView 进程可能被
+ * 系统回收；重新加载后 URL 回到首页，看起来就像 App 被重启。
+ * 这里记录最近打开的壁纸，WebView 重载后恢复详情，不再跳回主页面。
+ */
+const WALLPAPER_RESUME_KEY = 'bing-wallpaper:last-wallpaper-date'
+
+function syncWallpaperResumeHash() {
+  const date = getWallpaperDateFromHash()
+
+  try {
+    if (date) {
+      localStorage.setItem(WALLPAPER_RESUME_KEY, date)
+    } else {
+      localStorage.removeItem(WALLPAPER_RESUME_KEY)
+    }
+  } catch {
+    // 隐私模式下 localStorage 不可用时忽略
+  }
+}
+
+function getResumeWallpaperDate() {
+  try {
+    const date = localStorage.getItem(WALLPAPER_RESUME_KEY)
+    return date && WALLPAPER_HASH_RE.test(`#${date}`) ? date : null
+  } catch {
+    return null
+  }
+}
+
+function handleVisibilityChange() {
+  // 只在进入后台时记录；恢复可见时 URL 可能还没恢复，不能清掉记录
+  if (document.visibilityState === 'hidden') {
+    syncWallpaperResumeHash()
+  }
+}
+
 function getWallpaperDateFromHash() {
   const match = window.location.hash.match(WALLPAPER_HASH_RE)
   if (!match) return null
@@ -1108,6 +1145,7 @@ function openWallpaperModal(item) {
   const currentDate = getWallpaperDateFromHash()
 
   if (currentDate === item.date) {
+    syncWallpaperResumeHash()
     openViewer(item)
     return
   }
@@ -1141,6 +1179,7 @@ function openWallpaperModal(item) {
     )
   }
 
+  syncWallpaperResumeHash()
   openViewer(item)
 }
 
@@ -1168,6 +1207,9 @@ async function openWallpaperFromHash(date) {
 
 function handleWallpaperHistoryChange() {
   const hash = window.location.hash
+
+  // 记录/清除当前详情页，供 WebView 被系统回收后恢复
+  syncWallpaperResumeHash()
 
   // =========================
   // 月份归档
@@ -2440,6 +2482,8 @@ function resetHomeImageLoadState() {
 
 onMounted(async () => {
   window.addEventListener('popstate', handleWallpaperHistoryChange)
+  // 进入后台（例如系统壁纸服务抢前台）时记下当前详情，供恢复使用
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
 
   // 页面长期不刷新时也能在跨过零点后自动切换「最新」归属
@@ -2470,6 +2514,9 @@ onMounted(async () => {
   const monthMatch = hash.match(MONTH_HASH_RE)
 
   if (monthMatch) {
+    // 月份页不需要保留详情恢复记录
+    syncWallpaperResumeHash()
+
     setHomeSeo()
 
     resetHomeImageLoadState()
@@ -2488,10 +2535,32 @@ onMounted(async () => {
   // 非月份链接，正常初始化首页。
   await initializeHome()
 
-  // 壁纸详情链接。
-  const date = getWallpaperDateFromHash()
+  // 壁纸详情链接。系统壁纸服务抢前台导致 WebView 进程被回收后，
+  // URL 会回到没有 hash 的首页，这里用本地记录恢复原来的详情。
+  let date = getWallpaperDateFromHash()
+
+  if (!date) {
+    const resumeDate = getResumeWallpaperDate()
+
+    if (resumeDate) {
+      window.history.replaceState(
+        {
+          ...(window.history.state || {}),
+          overlayId: null,
+          overlayName: null,
+          wallpaperModal: true,
+          wallpaperDate: resumeDate
+        },
+        '',
+        `${window.location.pathname}${window.location.search}#${resumeDate}`
+      )
+
+      date = getWallpaperDateFromHash()
+    }
+  }
 
   if (date) {
+    syncWallpaperResumeHash()
     await openWallpaperFromHash(date)
   }
 })
@@ -2582,6 +2651,7 @@ onBeforeUnmount(()=>{
   headerResizeObserver=null
 
   window.removeEventListener('popstate', handleWallpaperHistoryChange)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 
 
   document.removeEventListener(

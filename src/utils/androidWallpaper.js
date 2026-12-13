@@ -56,6 +56,9 @@ export async function getDeviceFrameInfo() {
 /**
  * 设置 Android 壁纸
  *
+ * 桌面与锁屏都按 screenRatio 裁剪，与 App 内预览框保持一致；
+ * 原生层还会把系统期望壁纸尺寸收敛到一屏，避免被二次放大。
+ *
  * @param {Object} item 壁纸数据
  * @param {'home'|'lock'|'both'} target 设置目标
  * @param {Object} frame 预览框信息：焦点位置与屏幕比例

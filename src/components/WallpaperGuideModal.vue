@@ -83,6 +83,18 @@
                 {{ downloadError }}
               </p>
 
+              <p
+                v-if="downloadNotice"
+                class="guide-download-notice"
+              >
+                {{ downloadNotice }}
+                <button
+                  type="button"
+                  class="guide-download-open"
+                  @click="viewDownloads"
+                >打开下载目录</button>
+              </p>
+
               <!-- 没有对应平台安装包：只在确实没有下载按钮时提示 -->
               <p
                 v-if="
@@ -332,7 +344,10 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'apply'])
 
-import { Browser } from '@capacitor/browser'
+import {
+  downloadUrlToSystem,
+  openSystemDownloads
+} from '../utils/deviceDownload'
 
 import { isAndroidBrowser } from '../utils/platform'
 import { isAndroidApp } from '../utils/androidWallpaper'
@@ -406,6 +421,7 @@ const releaseInfo = ref(null)
 const releaseLoading = ref(false)
 const releaseLoadFailed = ref(false)
 const downloadError = ref('')
+const downloadNotice = ref('')
 
 /* App 内已装的版本与最新版本一致时，只展示状态，不再提供重复下载 */
 const isUpToDate = computed(() => {
@@ -481,6 +497,7 @@ async function loadReleaseInfo() {
   releaseLoadFailed.value = false
   releaseInfo.value = null
   downloadError.value = ''
+  downloadNotice.value = ''
 
   try {
     /*
@@ -584,7 +601,7 @@ const ctaMeta = computed(() => {
         : `v${current} → v${latest} · APK 更新`
     }
 
-    return 'APK · 打开下载页面安装'
+    return 'APK · 系统下载后安装'
   }
 
   if (platform === 'android') {
@@ -712,16 +729,32 @@ async function download() {
     return
   }
 
-  /* App 内用系统浏览器打开 APK 下载页，WebView 的 a[download] 不可用 */
+  /* App 内直接交给系统下载管理器，不再跳转浏览器 */
   if (nativeAndroid) {
     try {
       downloadError.value = ''
-      await Browser.open({ url: downloadUrl.value })
-      close()
+      downloadNotice.value = ''
+
+      const version = releaseInfo.value?.version || ''
+      const fileName = `BingWallpaper-Android-v${version}.apk`
+
+      await downloadUrlToSystem(
+        downloadUrl.value,
+        fileName,
+        {
+          mimeType: 'application/vnd.android.package-archive',
+          title: `伴随·光影 v${version} 更新包`,
+          description: '下载完成后点击通知即可安装'
+        }
+      )
+
+      downloadNotice.value =
+        '已开始下载更新包，完成后点击通知安装；' +
+        '文件保存在「下载 / BingWallpaper」。'
     } catch (error) {
-      console.error('打开 App 更新下载页失败:', error)
+      console.error('App 内下载更新包失败:', error)
       downloadError.value =
-        '无法打开下载页面，请从 GitHub Releases 手动下载。'
+        '下载失败，请从 GitHub Releases 手动下载。'
     }
 
     return
@@ -742,6 +775,16 @@ async function download() {
    */
   if (platform === 'windows' || platform === 'macos') {
     markHelperInstalled()
+  }
+}
+
+/** 打开系统「下载」列表，方便找到刚下载的安装包 */
+async function viewDownloads() {
+  const opened = await openSystemDownloads()
+
+  if (!opened) {
+    downloadNotice.value =
+      '文件保存在「下载 / BingWallpaper」目录。'
   }
 }
 
@@ -1433,6 +1476,30 @@ onBeforeUnmount(() => {
 
 .guide-release-error a:hover {
   text-decoration: underline;
+}
+
+.guide-download-notice {
+  margin: -7px 0 16px;
+
+  font-size: 11px;
+  line-height: 1.7;
+
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.guide-download-open {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 9px;
+
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+
+  color: #93c5fd;
+  background: rgba(255, 255, 255, 0.08);
+
+  font-size: 11px;
+  cursor: pointer;
 }
 
 /* =========================================================

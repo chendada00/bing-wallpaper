@@ -74,6 +74,10 @@ export function useDeviceFrame(props) {
     }
   })
 
+  /*
+   * 预览框和原生裁剪都以 screenRatio 为准，保证「所见即所得」。
+   * desktopRatio 仅保留给旧版原生插件/调试使用，新版原生层不再用它裁图。
+   */
   const framePayload = computed(() => {
     if (!deviceInfo.value) {
       return null

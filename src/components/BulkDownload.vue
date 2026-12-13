@@ -372,6 +372,12 @@
                   @click="cancelDownload"
                 >取消任务</button>
                 <button
+                  v-if="status === 'done' && isAndroidApp()"
+                  type="button"
+                  class="bulk-primary bulk-action-primary"
+                  @click="openSystemDownloads"
+                >打开下载目录</button>
+                <button
                   v-if="status === 'done' || status === 'cancelled' || status === 'error'"
                   type="button"
                   class="bulk-primary bulk-action-primary"
@@ -401,7 +407,10 @@ import {
 } from '@zip.js/zip.js'
 
 import { exportAiStoryImage } from '../utils/aiStoryImageExporter'
-import { saveBlobToDevice } from '../utils/deviceDownload'
+import {
+  saveBlobToDevice,
+  openSystemDownloads
+} from '../utils/deviceDownload'
 import { isAndroidApp } from '../utils/androidWallpaper'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
 

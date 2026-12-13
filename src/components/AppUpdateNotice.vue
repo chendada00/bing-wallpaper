@@ -53,7 +53,14 @@
               :disabled="downloading"
               @click="downloadUpdate"
             >
-              {{ downloading ? '正在打开下载页面...' : '立即更新' }}
+              {{ downloading ? '正在开始下载...' : '立即更新' }}
+            </button>
+
+            <button
+              class="app-update-later"
+              @click="viewDownloads"
+            >
+              查看系统下载
             </button>
 
             <button
@@ -100,12 +107,15 @@ import {
 } from 'vue'
 
 import { App } from '@capacitor/app'
-import { Browser } from '@capacitor/browser'
 
 import {
   isAndroidNativeApp,
   checkAndroidAppUpdate
 } from '../utils/appUpdate'
+import {
+  downloadUrlToSystem,
+  openSystemDownloads
+} from '../utils/deviceDownload'
 import { renderMarkdown } from '../utils/markdown'
 
 const isAndroid = isAndroidNativeApp()
@@ -146,10 +156,11 @@ function showFeedback(message) {
     clearTimeout(feedbackTimer)
   }
 
+  // 下载位置说明较长，留足阅读时间
   feedbackTimer = window.setTimeout(() => {
     feedback.value = ''
     feedbackTimer = null
-  }, 2500)
+  }, 6000)
 }
 
 /**
@@ -193,7 +204,10 @@ async function check({ force = true, silent = true } = {}) {
 }
 
 /**
- * 打开 APK 下载页面
+ * 在 App 内下载 APK 更新包。
+ *
+ * 交给系统下载管理器，不再跳转浏览器：通知栏能看到进度，
+ * 下载完成后点击通知即可安装，也能在系统「下载」里找到。
  */
 async function downloadUpdate() {
   if (!updateInfo.value?.apkUrl || downloading.value) {
@@ -203,19 +217,41 @@ async function downloadUpdate() {
   downloading.value = true
 
   try {
-    await Browser.open({
-      url: updateInfo.value.apkUrl
-    })
+    const version = updateInfo.value.latestVersion
+    const fileName = `BingWallpaper-Android-v${version}.apk`
+
+    await downloadUrlToSystem(
+      updateInfo.value.apkUrl,
+      fileName,
+      {
+        mimeType: 'application/vnd.android.package-archive',
+        title: `伴随·光影 v${version} 更新包`,
+        description: '下载完成后点击通知即可安装'
+      }
+    )
 
     modalVisible.value = false
 
-  } catch (error) {
-    console.error('打开 APK 下载页面失败:', error)
+    showFeedback(
+      '已开始下载更新包，完成后点击通知安装；文件在「下载 / BingWallpaper」'
+    )
 
-    showFeedback('无法打开下载页面，请前往 GitHub 下载')
+  } catch (error) {
+    console.error('下载 APK 更新包失败:', error)
+
+    showFeedback('下载失败，请前往 GitHub Releases 手动下载')
 
   } finally {
     downloading.value = false
+  }
+}
+
+/** 打开系统「下载」列表 */
+async function viewDownloads() {
+  const opened = await openSystemDownloads()
+
+  if (!opened) {
+    showFeedback('文件保存在「下载 / BingWallpaper」目录')
   }
 }
 

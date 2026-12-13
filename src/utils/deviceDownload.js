@@ -19,6 +19,56 @@ function readChunkAsBase64(chunk) {
   })
 }
 
+/**
+ * 调用 Android 系统下载管理器下载线上文件。
+ *
+ * 相比在 WebView 里 fetch + Blob 分块写入，系统下载会显示通知栏进度、
+ * 保留真实下载记录，用户能在系统「下载 / 文件」里找到文件。
+ *
+ * @returns {Promise<{success: boolean, downloadId?: number, name?: string,
+ *   location?: string, viaSystemDownload?: boolean}>}
+ */
+export async function downloadUrlToSystem(url, fileName, options = {}) {
+  if (!isAndroidApp()) {
+    throw new Error('当前不是 Android App')
+  }
+
+  const name = String(fileName || '').trim()
+
+  if (!url || !name) {
+    throw new Error('缺少下载地址或文件名')
+  }
+
+  const result = await NativeDownload.downloadUrl({
+    url,
+    name,
+    mimeType: options.mimeType || 'application/octet-stream',
+    title: options.title || name,
+    description: options.description || ''
+  })
+
+  if (!result?.success) {
+    throw new Error('系统未创建下载任务')
+  }
+
+  return result
+}
+
+/** 打开系统「下载」列表 */
+export async function openSystemDownloads() {
+  if (!isAndroidApp()) {
+    return false
+  }
+
+  try {
+    await NativeDownload.openDownloads()
+    return true
+  } catch (error) {
+    console.warn('打开系统下载列表失败:', error)
+    return false
+  }
+}
+
 function downloadInBrowser(blob, fileName) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')

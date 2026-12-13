@@ -705,7 +705,8 @@ import {
 } from '../composables/useDeviceFrame'
 
 import {
-  saveBlobToDevice
+  saveBlobToDevice,
+  downloadUrlToSystem
 } from '../utils/deviceDownload'
 
 import {
@@ -2132,6 +2133,41 @@ async function downloadImage() {
       return
     }
 
+    /*
+     * Android App 内优先交给系统下载管理器：有真实下载记录，
+     * 通知栏显示进度、完成后能在系统「下载 / 文件」里找到，
+     * 也不占用 WebView 内存。系统下载不可用时再回退到 Blob 写入。
+     */
+    if (isAndroidApp()) {
+      try {
+        const result = await downloadUrlToSystem(
+          downloadUrl,
+          `${props.item?.date || 'bing-wallpaper'}.jpg`,
+          {
+            mimeType: 'image/jpeg',
+            title: `${props.item?.date || '伴随·光影'} 原图`,
+            description: '保存位置：下载 / BingWallpaper'
+          }
+        )
+
+        showOperationToast(
+          `已加入系统下载\n` +
+          `文件：${result.name || '原图.jpg'}\n` +
+          `位置：${result.location || '下载 / BingWallpaper'}，` +
+          `可在通知栏或系统「下载」中查看`,
+          'success',
+          6000
+        )
+
+        return
+      } catch (error) {
+        console.warn(
+          '系统下载不可用，回退到应用内保存:',
+          error
+        )
+      }
+    }
+
     const response =
       await fetch(downloadUrl)
 
@@ -2219,11 +2255,20 @@ async function downloadImage() {
       error
     )
 
-    window.open(
-      stableHighResImageUrl.value,
-      '_blank',
-      'noopener,noreferrer'
-    )
+    // App 内不要因为下载失败就跳浏览器，直接给出明确提示
+    if (isAndroidApp()) {
+      showOperationToast(
+        error?.message || '下载失败，请重试',
+        'error',
+        5000
+      )
+    } else {
+      window.open(
+        stableHighResImageUrl.value,
+        '_blank',
+        'noopener,noreferrer'
+      )
+    }
   } finally {
     setTimeout(() => {
       downloading.value = false
@@ -2314,7 +2359,7 @@ async function triggerDownload(blob) {
     `${props.item?.date || 'bing-wallpaper'}.jpg`
 
   try {
-    await saveBlobToDevice(
+    const result = await saveBlobToDevice(
       blob,
       fileName,
       blob.type || 'image/jpeg'
@@ -2322,16 +2367,20 @@ async function triggerDownload(blob) {
 
     showOperationToast(
       isAndroidApp()
-        ? '已保存到下载 / BingWallpaper'
+        ? `已保存：${fileName}\n` +
+          `位置：${result?.location || '下载 / BingWallpaper'}，` +
+          `可在系统「下载 / 文件」中查看`
         : '已开始下载',
-      'success'
+      'success',
+      isAndroidApp() ? 6000 : 2500
     )
   } catch (error) {
     console.error('保存原图失败:', error)
 
     showOperationToast(
       error?.message || '保存失败，请重试',
-      'error'
+      'error',
+      5000
     )
   }
 }
@@ -5131,7 +5180,9 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 550;
 
-  white-space: normal;
+  /* 保存位置等提示需要换行展示 */
+  white-space: pre-line;
+  line-height: 1.6;
   text-align: center;
 
   pointer-events: none;
