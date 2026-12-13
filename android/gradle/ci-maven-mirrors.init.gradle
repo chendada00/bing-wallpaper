@@ -1,0 +1,27 @@
+// 仅供 CI 使用：本地开发仍按 build.gradle 中的原始仓库配置构建。
+// 用法：./gradlew -PciMavenMirrors=true ...
+def addCiMirrors = { repositories ->
+    repositories.maven {
+        name = 'AliyunGoogleMirror'
+        url = uri('https://maven.aliyun.com/repository/google')
+        content {
+            includeGroupByRegex '.*'
+        }
+    }
+    repositories.maven {
+        name = 'AliyunCentralMirror'
+        url = uri('https://maven.aliyun.com/repository/public')
+        content {
+            includeGroupByRegex '.*'
+        }
+    }
+}
+
+if (gradle.startParameter.projectProperties.containsKey('ciMavenMirrors')) {
+    // beforeProject 保证镜像先于各 build.gradle 的 google()/mavenCentral() 注册。
+    // 原仓库保留作为兜底，镜像不可用时仍可完成依赖解析。
+    gradle.beforeProject { project ->
+        addCiMirrors(project.buildscript.repositories)
+        addCiMirrors(project.repositories)
+    }
+}

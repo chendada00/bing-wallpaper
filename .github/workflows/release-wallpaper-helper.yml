@@ -293,12 +293,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-
-      - name: Install Android SDK
-        run: |
-          sdkmanager "platforms;android-36"
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          # 基础缓存后端基于 GitHub Actions Cache，可缓存 Wrapper、依赖和构建产物。
+          cache-provider: basic
 
       - name: Install dependencies
         run: npm ci
@@ -331,7 +332,43 @@ jobs:
 
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bing-wallpaper-release.jks"
 
-          ./gradlew assembleRelease --stacktrace
+          # Maven Central 偶发返回 429；只重试临时网络错误，编译错误立即失败。
+          gradle_with_retry() {
+            local attempt=1 status=0 delay=0 log="$RUNNER_TEMP/gradle-build.log"
+
+            while true; do
+              echo "Gradle 构建尝试 $attempt/5"
+              set +e
+              ./gradlew --no-daemon --max-workers=2 \
+                -PciMavenMirrors=true \
+                assembleRelease --stacktrace 2>&1 | tee "$log"
+              status=${PIPESTATUS[0]}
+              set -e
+
+              if [[ "$status" -eq 0 ]]; then
+                return 0
+              fi
+
+              if [[ "$attempt" -ge 5 ]]; then
+                echo "Gradle 重试 5 次后仍失败"
+                return "$status"
+              fi
+
+              if ! grep -Eiq \
+                'status code 429|Too Many Requests|status code 50[0-9]|Read timed out|Connection reset|Connection refused|Remote host terminated|Unable to resolve host|Could not (GET|HEAD)' \
+                "$log"; then
+                echo "构建失败并非临时网络错误，不进行重试"
+                return "$status"
+              fi
+
+              delay=$((attempt * 30))
+              echo "检测到临时依赖下载错误，${delay}s 后重试（已下载的依赖会复用缓存）"
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+
+          gradle_with_retry
 
           mkdir -p ../release-assets
 
