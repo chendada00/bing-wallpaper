@@ -12,9 +12,10 @@
  */
 
 import { computed, ref } from 'vue'
-import { SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { SystemBars, SystemBarsStyle, registerPlugin } from '@capacitor/core'
 import { isNativeApp } from '../utils/platform'
 
+const NativeWallpaper = registerPlugin('NativeWallpaper')
 const STORAGE_KEY = 'bing-wallpaper-theme'
 
 // 主题模式：system | light | dark
@@ -89,6 +90,11 @@ function writeThemeToDocument(theme) {
   }
 
   meta.setAttribute('content', THEME_COLOR[theme])
+
+  // WebView 原生底色同步主题，避免局部重绘时先闪出默认白色。
+  if (isNativeApp()) {
+    NativeWallpaper.setWebViewBackground({ color: THEME_COLOR[theme] }).catch(() => {})
+  }
 }
 
 function applyToDocument() {

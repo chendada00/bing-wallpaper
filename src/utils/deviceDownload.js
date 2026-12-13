@@ -87,10 +87,12 @@ function downloadInBrowser(blob, fileName) {
 /**
  * 把 Blob 真正保存到设备。
  *
- * Android App 内必须走原生插件：WebView 的 a[download] + blob: 不会落盘，
- * 之前的代码没有等待保存结果就提示成功，属于假成功。
+ * Android App 内必须走原生插件：WebView 的 a[download] + blob: 不会落盘。
+ * 原生层把临时文件交给系统 DownloadManager，因此通知栏和系统下载列表都可见；
+ * 系统下载不可用时才回退 MediaStore 写入。
  *
- * @returns {Promise<{success: boolean, uri?: string, name?: string, location?: string}>}
+ * @returns {Promise<{success: boolean, downloadId?: number, uri?: string,
+ *   name?: string, location?: string, viaSystemDownload?: boolean}>}
  */
 export async function saveBlobToDevice(blob, fileName, mimeType = '') {
   if (!blob || !blob.size) {

@@ -116,11 +116,22 @@
         * ===================================================== -->
         <button
           v-if="hasPrevious"
+          type="button"
           class="viewer-nav viewer-prev"
           aria-label="上一张"
           @click="previous"
         >
-          ‹
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m14.5 6-6 6 6 6" />
+          </svg>
         </button>
 
         <!-- =====================================================
@@ -128,11 +139,22 @@
         * ===================================================== -->
         <button
           v-if="hasNext"
+          type="button"
           class="viewer-nav viewer-next"
           aria-label="下一张"
           @click="next"
         >
-          ›
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m9.5 6 6 6-6 6" />
+          </svg>
         </button>
 
         <!-- =====================================================
@@ -708,6 +730,7 @@ import {
   saveBlobToDevice,
   downloadUrlToSystem
 } from '../utils/deviceDownload'
+import { wallpaperFileName } from '../utils/downloadNames'
 
 import {
   isAndroidBrowser
@@ -883,8 +906,7 @@ function closeTargetDialog(rollback = true) {
     return
   }
 
-  targetOverlay.reset()
-  wallpaperTargetDialogVisible.value = false
+  targetOverlay.discard()
 }
 
 function openGuide() {
@@ -900,8 +922,7 @@ function closeGuide(rollback = true) {
     return
   }
 
-  guideOverlay.reset()
-  guideVisible.value = false
+  guideOverlay.discard()
 }
 
 let wallpaperTimer = null
@@ -2126,8 +2147,11 @@ async function downloadImage() {
   downloadTotal.value = 0
 
   try {
-    const downloadUrl =
-      stableHighResImageUrl.value
+    // App 优先使用 Bing 官方原图：自建镜像在国外节点偶发传输卡住，
+    // 导致浏览器已显示图片、系统下载却超时。网页端仍保持原有地址规则。
+    const downloadUrl = isAndroidApp()
+      ? highResImageUrl.value
+      : stableHighResImageUrl.value
 
     if (!downloadUrl) {
       return
@@ -2142,7 +2166,7 @@ async function downloadImage() {
       try {
         const result = await downloadUrlToSystem(
           downloadUrl,
-          `${props.item?.date || 'bing-wallpaper'}.jpg`,
+          wallpaperFileName(props.item),
           {
             mimeType: 'image/jpeg',
             title: `${props.item?.date || '伴随·光影'} 原图`,
@@ -2355,8 +2379,7 @@ async function copyShareLink() {
  * =========================================================
  */
 async function triggerDownload(blob) {
-  const fileName =
-    `${props.item?.date || 'bing-wallpaper'}.jpg`
+  const fileName = wallpaperFileName(props.item)
 
   try {
     const result = await saveBlobToDevice(
@@ -3951,61 +3974,63 @@ onBeforeUnmount(() => {
 
 .viewer-nav {
   position: fixed;
-
   top: 50%;
-
   z-index: 10;
 
-  width: 52px;
+  display: grid;
+  place-items: center;
 
-  height: 72px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
 
-  border:
-    1px solid
-    rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
 
-  border-radius: 16px;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(18, 20, 24, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
 
-  color: #fff;
-
-  background:
-    rgba(255, 255, 255, 0.07);
-
-  backdrop-filter:
-    blur(12px);
-
-  -webkit-backdrop-filter:
-    blur(12px);
-
-  font-size: 50px;
-
-  font-weight: 200;
-
-  line-height: 1;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 
   cursor: pointer;
-
-  transform:
-    translateY(-50%);
-
+  transform: translateY(-50%);
   transition:
-    background 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease;
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+/* 视觉尺寸保持轻巧，同时扩大触摸热区 */
+.viewer-nav::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+
+.viewer-nav svg {
+  width: 19px;
+  height: 19px;
 }
 
 .viewer-nav:hover {
-  background:
-    rgba(255, 255, 255, 0.14);
-
-  border-color:
-    rgba(255, 255, 255, 0.13);
+  color: #fff;
+  background: rgba(18, 20, 24, 0.48);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-50%) scale(1.06);
 }
 
 .viewer-nav:active {
-  transform:
-    translateY(-50%)
-    scale(0.94);
+  background: rgba(18, 20, 24, 0.62);
+  transform: translateY(-50%) scale(0.94);
+}
+
+.viewer-nav:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.9);
+  outline-offset: 3px;
 }
 
 .viewer-prev {
@@ -4925,23 +4950,23 @@ onBeforeUnmount(() => {
     height: 6px;
   }
 
-  /* 左右按钮 */
+  /* 左右按钮：手机上更紧凑，避免遮住壁纸主体 */
   .viewer-nav {
-    width: 40px;
+    width: 38px;
+    height: 38px;
+  }
 
-    height: 52px;
-
-    border-radius: 13px;
-
-    font-size: 38px;
+  .viewer-nav svg {
+    width: 18px;
+    height: 18px;
   }
 
   .viewer-prev {
-    left: 8px;
+    left: 10px;
   }
 
   .viewer-next {
-    right: 8px;
+    right: 10px;
   }
 
   /* 关闭 */

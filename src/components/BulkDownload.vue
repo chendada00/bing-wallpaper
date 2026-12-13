@@ -341,7 +341,9 @@
               </div>
 
               <p v-if="status === 'paused'" class="bulk-hint">任务已暂停。已完成的图片会保留在本地缓存中。</p>
-              <p v-else-if="status === 'done'" class="bulk-success">ZIP 已保存到{{ saveTargetHint }}，文件名格式为「日期-标题.{{ downloadType === 'aiStory' ? 'png' : 'jpg' }}」。</p>
+              <p v-else-if="status === 'done'" class="bulk-success">
+                {{ saveResult?.viaSystemDownload ? 'ZIP 已加入系统下载' : 'ZIP 已保存' }}到{{ saveTargetHint }}，可在系统下载列表中查看。压缩包内文件名格式为「日期-标题.{{ downloadType === 'aiStory' ? 'png' : 'jpg' }}」。
+              </p>
               <p v-else-if="status === 'cancelled'" class="bulk-hint">任务已取消。已完成图片仍保留在本地缓存，下次选择相同日期范围和质量时会自动复用。</p>
               <p v-else-if="status === 'error'" class="bulk-error">{{ taskError }}</p>
               <p v-else class="bulk-hint">请保持页面打开。暂停任务不会清除已完成的图片。</p>
@@ -407,6 +409,7 @@ import {
 } from '@zip.js/zip.js'
 
 import { exportAiStoryImage } from '../utils/aiStoryImageExporter'
+import { bulkItemFileName } from '../utils/downloadNames'
 import {
   saveBlobToDevice,
   openSystemDownloads
@@ -441,6 +444,7 @@ const preparing = ref(false)
 const loadError = ref('')
 const rangeError = ref('')
 const status = ref('idle')
+const saveResult = ref(null)
 const taskError = ref('')
 const totalCount = ref(0)
 const completedCount = ref(0)
@@ -683,17 +687,6 @@ function closeDialog() {
   overlayHistory.close()
 }
 
-function safeFilePart(value) {
-  return String(value || '')
-    .normalize('NFKC')
-    .replace(/[\\/:*?"<>|]/g, '')
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/[. ]+$/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 100) || 'Bing Wallpaper'
-}
-
 function getMonthKeys(from, to) {
   const keys = []
   const cursor = new Date(`${from.slice(0, 7)}-01T12:00:00`)
@@ -848,6 +841,7 @@ async function startDownload() {
 
   const token = ++taskToken
   status.value = 'loading'
+  saveResult.value = null
 
   try {
     zipWriter = await createZipWriter()
@@ -912,15 +906,7 @@ async function runTask(token) {
     const item = taskItems[index]
     const date = item.date
 
-    const title = safeFilePart(
-      item.aiStory?.title ||
-      item.title ||
-      item.description ||
-      'Bing Wallpaper'
-    )
-
-    const extension = downloadType.value === 'aiStory' ? 'png' : 'jpg'
-    const fileName = `${date}-${title}.${extension}`
+    const fileName = bulkItemFileName(item, downloadType.value)
 
     const cacheKey = downloadType.value === 'aiStory'
       ? aiStoryCacheKey(item)
@@ -1089,7 +1075,7 @@ async function runTask(token) {
       ? 'Bing-AI-Story'
       : 'Bing-Wallpaper'
 
-    await saveBlob(
+    saveResult.value = await saveBlob(
       zipBlob,
       `${prefix}-${startDate.value}_${endDate.value}.zip`
     )
@@ -1142,6 +1128,7 @@ function cancelDownload() {
 function resetTask() {
   taskToken += 1
   status.value = 'idle'
+  saveResult.value = null
   taskError.value = ''
   totalCount.value = 0
   completedCount.value = 0

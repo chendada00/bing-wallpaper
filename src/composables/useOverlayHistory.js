@@ -1,18 +1,46 @@
 import { onBeforeUnmount } from 'vue'
+import { App as CapacitorApp } from '@capacitor/app'
+import { isAndroidApp } from '../utils/androidWallpaper'
 
 let overlaySequence = 0
 
 /*
- * 给弹层加一层「返回历史」：
- * 打开时 pushState，侧滑/浏览器返回时只关闭最上层弹层，
- * 不会直接跳回上一张壁纸或离开网站。
- *
- * 用法：
- * const overlay = useOverlayHistory('name', () => { visible.value = false })
- * open()   -> visible.value = true; overlay.open()
- * close()  -> overlay.close()  // 内部走 history.back()
- * reset()  -> 父级程序性关闭时用，不产生历史回退
+ * Android：系统返回事件 -> 统一弹层栈，不再往 WebView 历史里塞弹层记录。
+ * Web：保留 history.pushState/popstate，兼容浏览器返回和侧滑。
  */
+const nativeOverlays = []
+let nativeFallback = null
+let nativeListenerStarting = false
+let nativeBackActivityHandler = null
+
+// 弹层打开或接管返回时，取消根页面的“双击退出”确认状态。
+export function setNativeBackActivityHandler(handler) {
+  nativeBackActivityHandler = handler
+}
+
+function startNativeBackListener() {
+  if (!isAndroidApp() || nativeListenerStarting) return
+  nativeListenerStarting = true
+
+  CapacitorApp.addListener('backButton', () => {
+    const overlay = nativeOverlays.pop()
+    if (overlay) {
+      nativeBackActivityHandler?.()
+      overlay.onClose?.()
+      return
+    }
+    nativeFallback?.()
+  }).catch(error => {
+    console.error('注册原生返回监听失败:', error)
+  })
+}
+
+/** 由 App 根组件设置：弹层都关闭后，返回详情/月份首页或退出应用。 */
+export function setNativeBackFallback(handler) {
+  nativeFallback = handler
+  startNativeBackListener()
+}
+
 export function useOverlayHistory(name, onClose) {
   let currentId = null
   let listening = false
@@ -25,9 +53,7 @@ export function useOverlayHistory(name, onClose) {
 
   function handlePopState() {
     if (!currentId) return
-
     const state = window.history.state || {}
-
     if (state.overlayId !== currentId) {
       currentId = null
       removeListener()
@@ -37,8 +63,14 @@ export function useOverlayHistory(name, onClose) {
 
   function open() {
     if (typeof window === 'undefined' || currentId) return
-
     currentId = `${name}-${++overlaySequence}`
+
+    if (isAndroidApp()) {
+      nativeBackActivityHandler?.()
+      nativeOverlays.push({ id: currentId, onClose })
+      startNativeBackListener()
+      return
+    }
 
     window.history.pushState(
       {
@@ -56,8 +88,20 @@ export function useOverlayHistory(name, onClose) {
     }
   }
 
+  function removeNativeOverlay() {
+    const index = nativeOverlays.findIndex(overlay => overlay.id === currentId)
+    if (index >= 0) nativeOverlays.splice(index, 1)
+  }
+
   function close() {
     if (!currentId) {
+      onClose?.()
+      return
+    }
+
+    if (isAndroidApp()) {
+      removeNativeOverlay()
+      currentId = null
       onClose?.()
       return
     }
@@ -72,16 +116,46 @@ export function useOverlayHistory(name, onClose) {
     onClose?.()
   }
 
+  // 兼容现有调用：原生同步关闭，Web 等回退完成后再打开下一个弹层。
+  async function closeAndWait() {
+    if (!currentId) {
+      onClose?.()
+      return
+    }
+
+    if (isAndroidApp()) {
+      removeNativeOverlay()
+      currentId = null
+      onClose?.()
+      return
+    }
+
+    const ownsTopEntry = window.history.state?.overlayId === currentId
+    reset()
+    onClose?.()
+    if (!ownsTopEntry) return
+
+    await new Promise(resolve => {
+      window.addEventListener('popstate', resolve, { once: true })
+      window.history.back()
+    })
+  }
+
+  // 程序性关闭：只移除登记，不触发返回，也不操作历史。
   function reset() {
+    if (isAndroidApp()) removeNativeOverlay()
     currentId = null
     removeListener()
   }
 
+  // 当前弹层接管返回并被程序性关闭时，只移除自己。
+  function discard() {
+    reset()
+    onClose?.()
+  }
+
   onBeforeUnmount(() => {
-    if (
-      currentId &&
-      window.history.state?.overlayId === currentId
-    ) {
+    if (!isAndroidApp() && currentId && window.history.state?.overlayId === currentId) {
       window.history.replaceState(
         {
           ...(window.history.state || {}),
@@ -92,9 +166,8 @@ export function useOverlayHistory(name, onClose) {
         window.location.href
       )
     }
-
     reset()
   })
 
-  return { open, close, reset }
+  return { open, close, closeAndWait, reset, discard }
 }

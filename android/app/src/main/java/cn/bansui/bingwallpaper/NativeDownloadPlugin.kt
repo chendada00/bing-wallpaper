@@ -2,16 +2,21 @@ package cn.bansui.bingwallpaper
 
 import android.Manifest
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.util.Log
+import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -22,6 +27,7 @@ import com.getcapacitor.annotation.PermissionCallback
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -50,7 +56,34 @@ class NativeDownloadPlugin : Plugin() {
     )
 
     private val sessions = ConcurrentHashMap<String, SaveSession>()
+    private val downloadSources = ConcurrentHashMap<Long, File>()
+    private val downloadUris = ConcurrentHashMap<Long, Uri>()
+    private val downloadNames = ConcurrentHashMap<Long, String>()
+    private val pendingDownloadNames = Collections.synchronizedSet(mutableSetOf<String>())
     private val executor = Executors.newSingleThreadExecutor()
+    private var downloadReceiver: BroadcastReceiver? = null
+
+    private val completionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val id = intent?.getLongExtra(
+                DownloadManager.EXTRA_DOWNLOAD_ID,
+                -1L
+            ) ?: return
+            downloadNames.remove(id)?.let(pendingDownloadNames::remove)
+            val source = downloadSources.remove(id)
+            val sourceUri = downloadUris.remove(id)
+            if (source == null && sourceUri == null) return
+
+            // 无论成功或失败，DownloadManager 都已结束读取，可以清理临时文件。
+            source?.delete()
+            sourceUri?.let {
+                context?.revokeUriPermission(
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+    }
 
     /** 实际写入路径，用于 MediaStore 与系统下载任务 */
     private val downloadLocation =
@@ -113,36 +146,135 @@ class NativeDownloadPlugin : Plugin() {
                 call.getString("description")?.takeIf { it.isNotBlank() }
                     ?: "保存到 $downloadLocationLabel"
 
-            val request = DownloadManager.Request(uri).apply {
-                setTitle(title)
-                setDescription(description)
-                setMimeType(mimeType)
-                // 进度与完成通知由系统接管，用户可在通知栏直接打开
-                setNotificationVisibility(
-                    DownloadManager.Request
-                        .VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-                )
-                setDestinationInExternalPublicDir(
-                    Environment.DIRECTORY_DOWNLOADS,
-                    "BingWallpaper/$name"
-                )
-                setAllowedOverRoaming(true)
-                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-                    allowScanningByMediaScanner()
-                }
-            }
+            // 与浏览器下载一致：同名文件自动追加 (1)、(2)，不覆盖旧文件。
+            val uniqueName = reserveDownloadName(name)
+            val request = buildDownloadRequest(
+                uri,
+                uniqueName,
+                mimeType,
+                title,
+                description
+            )
 
-            val downloadId = manager.enqueue(request)
+            val downloadId = try {
+                manager.enqueue(request)
+            } catch (e: Exception) {
+                pendingDownloadNames.remove(uniqueName)
+                throw e
+            }
+            registerCompletionReceiver()
+            downloadNames[downloadId] = uniqueName
 
             val result = JSObject()
             result.put("success", true)
             result.put("downloadId", downloadId)
-            result.put("name", name)
+            result.put("name", uniqueName)
             result.put("location", downloadLocationLabel)
             result.put("viaSystemDownload", true)
             call.resolve(result)
         } catch (e: Exception) {
             call.reject("无法创建系统下载任务：${e.message}")
+        }
+    }
+
+    private fun buildDownloadRequest(
+        uri: Uri,
+        name: String,
+        mimeType: String,
+        title: String,
+        description: String
+    ): DownloadManager.Request {
+        return DownloadManager.Request(uri).apply {
+            // 部分 CDN（如原图使用的 Cloudflare 节点）会拦截或拖延
+            // DownloadManager 默认的 AndroidDownloadManager 标识，导致浏览器
+            // 能打开、系统下载却一直等待或超时。与 WebView 使用一致的浏览器
+            // 请求标识，不改变下载地址、文件内容或 HTTPS 校验。
+            addRequestHeader(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) " +
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 " +
+                    "Chrome/120.0.6099.230 Mobile Safari/537.36"
+            )
+            setTitle(title)
+            setDescription(description)
+            setMimeType(mimeType)
+            setNotificationVisibility(
+                DownloadManager.Request
+                    .VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+            )
+            setDestinationInExternalPublicDir(
+                Environment.DIRECTORY_DOWNLOADS,
+                "BingWallpaper/$name"
+            )
+            setAllowedOverRoaming(true)
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                allowScanningByMediaScanner()
+            }
+        }
+    }
+
+    /** 与浏览器下载行为一致，保留完整扩展名并追加 (1)、(2)… */
+    private fun reserveDownloadName(requestedName: String): String {
+        return synchronized(pendingDownloadNames) {
+            val name = uniqueDownloadName(requestedName)
+            pendingDownloadNames.add(name)
+            name
+        }
+    }
+
+    private fun uniqueDownloadName(requestedName: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val projection = arrayOf(MediaStore.Downloads.DISPLAY_NAME)
+            val selection =
+                "${MediaStore.Downloads.RELATIVE_PATH} = ?"
+            val args = arrayOf("$downloadLocation/")
+
+            context.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                args,
+                null
+            )?.use { cursor ->
+                val names = mutableSetOf<String>()
+                val column = cursor.getColumnIndexOrThrow(
+                    MediaStore.Downloads.DISPLAY_NAME
+                )
+                while (cursor.moveToNext()) {
+                    names.add(cursor.getString(column))
+                }
+                return numberedName(requestedName) {
+                    it in names || it in pendingDownloadNames
+                }
+            }
+        } else {
+            val directory = File(
+                Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS
+                ),
+                "BingWallpaper"
+            )
+            return numberedName(requestedName) {
+                File(directory, it).exists() || it in pendingDownloadNames
+            }
+        }
+
+        return requestedName
+    }
+
+    private fun numberedName(
+        requestedName: String,
+        exists: (String) -> Boolean
+    ): String {
+        if (!exists(requestedName)) return requestedName
+        val dot = requestedName.lastIndexOf('.')
+        val base = if (dot > 0) requestedName.substring(0, dot) else requestedName
+        val extension = if (dot > 0) requestedName.substring(dot) else ""
+        var index = 1
+        while (true) {
+            val candidate = "$base ($index)$extension"
+            if (!exists(candidate)) return candidate
+            index += 1
         }
     }
 
@@ -261,19 +393,96 @@ class NativeDownloadPlugin : Plugin() {
                 throw IOException("文件内容为空")
             }
 
-            val uri = writeToDownloads(session)
+            // 本地生成的图片/ZIP 也交给系统下载管理器，拥有通知栏进度和下载记录。
+            // 只有系统下载不可用时才回退 MediaStore 直接写入。
+            val systemResult = try {
+                enqueueLocalFile(session)
+            } catch (e: Exception) {
+                Log.w("NativeDownload", "系统下载不可用，回退应用内保存", e)
+                null
+            }
+
             sessions.values.remove(session)
-            session.file.delete()
 
             val result = JSObject()
-            result.put("success", true)
-            result.put("uri", uri.toString())
-            result.put("name", session.name)
+            if (systemResult != null) {
+                result.put("success", true)
+                result.put("downloadId", systemResult.first)
+                result.put("name", systemResult.second)
+                result.put("viaSystemDownload", true)
+            } else {
+                val uri = writeToDownloads(session)
+                session.file.delete()
+                result.put("success", true)
+                result.put("uri", uri.toString())
+                result.put("name", session.name)
+            }
             result.put("location", downloadLocationLabel)
+            val message = if (systemResult != null) {
+                "已加入系统下载：${result.optString("name")}"
+            } else {
+                "系统下载不可用，已保存到 $downloadLocationLabel"
+            }
+            activity.runOnUiThread {
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
             call.resolve(result)
         } catch (e: Exception) {
             call.reject("保存失败：${e.message}")
         }
+    }
+
+    private fun enqueueLocalFile(session: SaveSession): Pair<Long, String> {
+        val manager = context.getSystemService(
+            Context.DOWNLOAD_SERVICE
+        ) as DownloadManager
+        val name = reserveDownloadName(session.name)
+        val sourceUri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            session.file
+        )
+
+        // 系统下载进程需要读取应用 Cache 中的临时文件。
+        context.grantUriPermission(
+            "com.android.providers.downloads",
+            sourceUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+        )
+        return try {
+            registerCompletionReceiver()
+            val request = buildDownloadRequest(
+                sourceUri,
+                name,
+                session.mimeType,
+                name,
+                "保存到 $downloadLocationLabel"
+            )
+            val id = manager.enqueue(request)
+            downloadSources[id] = session.file
+            downloadUris[id] = sourceUri
+            downloadNames[id] = name
+            id to name
+        } catch (e: Exception) {
+            pendingDownloadNames.remove(name)
+            context.revokeUriPermission(
+                sourceUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            throw e
+        }
+    }
+
+    private fun registerCompletionReceiver() {
+        if (downloadReceiver != null) return
+        val receiver = completionReceiver
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        downloadReceiver = receiver
     }
 
     private fun writeToDownloads(session: SaveSession): Uri {
@@ -364,6 +573,19 @@ class NativeDownloadPlugin : Plugin() {
     override fun handleOnDestroy() {
         sessions.values.forEach { it.file.delete() }
         sessions.clear()
+        // 只有 Activity 真正销毁时才删除临时源；正在进行的系统下载会失败而不是留下半成品。
+        downloadSources.values.forEach { it.delete() }
+        downloadSources.clear()
+        downloadUris.values.forEach {
+            context.revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        downloadUris.clear()
+        downloadNames.clear()
+        pendingDownloadNames.clear()
+        downloadReceiver?.let {
+            context.unregisterReceiver(it)
+            downloadReceiver = null
+        }
         executor.shutdownNow()
         super.handleOnDestroy()
     }

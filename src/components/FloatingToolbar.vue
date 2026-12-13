@@ -283,14 +283,23 @@ function togglePanel() {
 }
 
 function handleAction(action) {
-  emit('action', action)
-
   // 下载时保持工具栏展开，以便查看实时下载进度
   if (action === 'download') {
+    emit('action', action)
+    return
+  }
+
+  // 壁纸位置/安装引导会紧接着打开新弹层：先等工具栏自己的历史记录
+  // 回退完成，再让父组件 pushState，避免两个弹层都留下空记录。
+  if (action === 'wallpaper' || action === 'wallpaper-help') {
+    void overlayHistory.closeAndWait().then(() => {
+      emit('action', action)
+    })
     return
   }
 
   // 其他普通操作执行后关闭工具栏
+  emit('action', action)
   overlayHistory.close()
 }
 

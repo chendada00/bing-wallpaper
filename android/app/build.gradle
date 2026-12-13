@@ -24,7 +24,10 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
 
     defaultConfig {
-        applicationId "cn.bansui.bingwallpaper"
+        // 仅本地测试包使用独立包名；CI/release 始终保留正式包名。
+        applicationId project.hasProperty('wallpaperTestPackage')
+            ? "cn.bansui.bingwallpaper.debug"
+            : "cn.bansui.bingwallpaper"
         minSdkVersion rootProject.ext.minSdkVersion
 
         def appVersion = System.getenv("APP_VERSION") ?: "1.0.0"

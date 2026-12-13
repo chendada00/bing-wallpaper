@@ -8,7 +8,7 @@
         <div
           v-if="modalVisible"
           class="app-update-mask"
-          @click.self="modalVisible = false"
+          @click.self="closeUpdate"
         >
           <section class="app-update-dialog">
 
@@ -65,7 +65,7 @@
 
             <button
               class="app-update-later"
-              @click="modalVisible = false"
+              @click="closeUpdate"
             >
               稍后再说
             </button>
@@ -103,7 +103,8 @@ import {
   computed,
   onMounted,
   onBeforeUnmount,
-  ref
+  ref,
+  watch
 } from 'vue'
 
 import { App } from '@capacitor/app'
@@ -117,6 +118,7 @@ import {
   openSystemDownloads
 } from '../utils/deviceDownload'
 import { renderMarkdown } from '../utils/markdown'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const isAndroid = isAndroidNativeApp()
 
@@ -124,6 +126,23 @@ const checking = ref(false)
 const downloading = ref(false)
 
 const modalVisible = ref(false)
+
+// Android 返回先关闭更新弹窗；Web 端由浏览器历史处理。
+const updateOverlay = useOverlayHistory('app-update', () => {
+  modalVisible.value = false
+})
+
+watch(modalVisible, visible => {
+  if (visible) {
+    updateOverlay.open()
+  } else {
+    updateOverlay.reset()
+  }
+})
+
+function closeUpdate() {
+  modalVisible.value = false
+}
 
 const updateInfo = ref(null)
 const feedback = ref('')
@@ -230,7 +249,7 @@ async function downloadUpdate() {
       }
     )
 
-    modalVisible.value = false
+    closeUpdate()
 
     showFeedback(
       '已开始下载更新包，完成后点击通知安装；文件在「下载 / BingWallpaper」'

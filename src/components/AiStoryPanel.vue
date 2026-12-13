@@ -27,17 +27,19 @@
       <span>AI 视界</span>
     </button>
 
-    <Teleport to="body">
-      <Transition name="ai-story-dialog">
+    <Teleport to="body" :disabled="exportMode">
+      <Transition name="ai-story-dialog" :css="!exportMode">
         <div
-          v-if="isOpen && hasStory"
+          v-if="(isOpen || exportMode) && hasStory"
           class="ai-story-backdrop"
+          :class="{ 'ai-story-export-backdrop': exportMode }"
           :style="themeStyle"
           @click.self="close"
         >
           <section
             ref="dialogRef"
             class="ai-story-dialog"
+            :class="{ 'ai-story-export-root': exportMode }"
             role="dialog"
             aria-modal="true"
             :aria-labelledby="`${dialogId}-title`"
@@ -180,9 +182,6 @@
                         <h4 class="ai-story-subheading ai-story-subheading--highlight">
                           ② 画面之外
                         </h4>
-                        <span class="ai-story-insight-label">
-                          BEYOND THE FRAME
-                        </span>
                       </div>
                     </div>
 
@@ -254,6 +253,7 @@ import {
 } from 'vue'
 
 import { exportAiStoryImage, downloadAiStoryBlob } from '../utils/aiStoryImageExporter'
+import { aiStoryFileName } from '../utils/downloadNames'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 const props = defineProps({
@@ -269,6 +269,11 @@ const props = defineProps({
     type: String,
     default: 'card',
     validator: value => ['card', 'viewer'].includes(value)
+  },
+  // 离屏导出时复用同一套模板与样式，不显示交互按钮。
+  exportMode: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -425,24 +430,9 @@ function close() {
 }
 
 
-/**
- * 生成安全文件名。
- */
+/** 与网页端共用的导出文件名规则。 */
 function createExportFilename() {
-  const date = props.item?.date || 'wallpaper'
-
-  const title =
-    aiStory.value.title ||
-    props.item?.title ||
-    'AI解读'
-
-  const safeTitle = String(title)
-    .replace(/[\\/:*?"<>|]/g, '-')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .slice(0, 60)
-
-  return `Bing-AI-${date}-${safeTitle}.png`
+  return aiStoryFileName(props.item)
 }
 
 
@@ -454,7 +444,11 @@ async function exportCard() {
   try {
     const blob = await exportAiStoryImage(props.item)
     const result = await downloadAiStoryBlob(blob, createExportFilename())
-    exportStatus.value = result?.location === 'browser' ? '已开始下载' : '已保存'
+    exportStatus.value = result?.location === 'browser'
+      ? '已开始下载'
+      : result?.viaSystemDownload
+        ? '已加入系统下载'
+        : '已保存'
   } catch (error) {
     console.error('AI 解读卡片导出失败：', error)
     exportStatus.value = '导出失败'
@@ -1145,7 +1139,19 @@ onBeforeUnmount(() => {
    AI 解读独立导出布局
 ================================ */
 
-/* 导出卡片固定为桌面布局宽度 */
+.ai-story-export-backdrop {
+  position: static !important;
+  padding: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.ai-story-export-root [data-export-hide] {
+  display: none !important;
+}
+
+/* 导出卡片固定宽度，布局直接继承当前视口下页面弹窗的样式 */
 .ai-story-export-root {
   width: 560px !important;
   min-width: 560px !important;
@@ -1154,7 +1160,7 @@ onBeforeUnmount(() => {
   height: auto !important;
   max-height: none !important;
 
-  overflow: visible !important;
+  overflow: hidden !important;
 
   transform: none !important;
   animation: none !important;
@@ -1188,49 +1194,6 @@ onBeforeUnmount(() => {
   -webkit-overflow-scrolling: auto !important;
 
   box-sizing: border-box !important;
-}
-
-/* 导出时固定标题和图片的横向布局 */
-.ai-story-export-root .ai-story-intro {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 220px) !important;
-  align-items: center !important;
-  gap: 18px !important;
-}
-
-/* 导出时统一预览图尺寸 */
-.ai-story-export-root .ai-story-preview {
-  width: 100% !important;
-  max-width: 220px !important;
-  max-height: 124px !important;
-
-  aspect-ratio: 16 / 9 !important;
-
-  overflow: hidden !important;
-
-  border-radius: 12px !important;
-}
-
-.ai-story-export-root .ai-story-preview img {
-  display: block !important;
-
-  width: 100% !important;
-  height: 100% !important;
-
-  max-height: 124px !important;
-
-  object-fit: cover !important;
-}
-
-/* 导出标题统一字号 */
-.ai-story-export-root .ai-story-title-block h2 {
-  font-size: 34px !important;
-}
-
-/* 导出正文统一字号 */
-.ai-story-export-root .ai-story-body {
-  font-size: 13px !important;
-  line-height: 2 !important;
 }
 
 /* 心境回声：明确横向 Flex 布局 */
@@ -1376,21 +1339,6 @@ onBeforeUnmount(() => {
   opacity: 0.8;
 }
 
-/* 英文辅助标识：弱化到不抢标题 */
-.ai-story-insight-label {
-  padding-left: 10px;
-
-  color: color-mix(
-    in srgb,
-    var(--ai-accent) 32%,
-    rgba(255, 255, 255, 0.38)
-  );
-
-  font-size: 8px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  line-height: 1.5;
-}
 
 .ai-story-insight-content {
   margin-top: 12px;

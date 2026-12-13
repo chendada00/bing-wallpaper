@@ -1,6 +1,6 @@
 import { createApp, nextTick } from 'vue'
 import { toBlob } from 'html-to-image'
-import AiStoryExportCard from '../components/AiStoryExportCard.vue'
+import AiStoryPanel from '../components/AiStoryPanel.vue'
 import { saveBlobToDevice } from './deviceDownload'
 
 const EXPORT_WIDTH = 560
@@ -28,6 +28,49 @@ function pixelRatio(width, height) {
   return Math.max(1, Math.min(3, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_PIXELS / (width * height))))
 }
 
+async function clipRoundedCorners(blob, width, height, radius) {
+  let bitmap
+  if (typeof createImageBitmap === 'function') {
+    bitmap = await createImageBitmap(blob)
+  } else {
+    const url = URL.createObjectURL(blob)
+    try {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      bitmap = image
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) return blob
+    const r = Math.min(radius, width / 2, height / 2)
+    context.beginPath()
+    context.moveTo(r, 0)
+    context.lineTo(width - r, 0)
+    context.quadraticCurveTo(width, 0, width, r)
+    context.lineTo(width, height - r)
+    context.quadraticCurveTo(width, height, width - r, height)
+    context.lineTo(r, height)
+    context.quadraticCurveTo(0, height, 0, height - r)
+    context.lineTo(0, r)
+    context.quadraticCurveTo(0, 0, r, 0)
+    context.closePath()
+    context.clip()
+    context.drawImage(bitmap, 0, 0, width, height)
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(result => result ? resolve(result) : reject(new Error('圆角图片处理失败')), 'image/png')
+    })
+  } finally {
+    bitmap.close?.()
+  }
+}
+
 /** 渲染独立 AI 视界卡片并返回 PNG Blob，不触发下载。 */
 export async function exportAiStoryImage(item, { signal } = {}) {
   if (!item?.aiStory || typeof item.aiStory.story !== 'string' || !item.aiStory.story.trim()) {
@@ -43,7 +86,8 @@ export async function exportAiStoryImage(item, { signal } = {}) {
     overflow: 'visible', pointerEvents: 'none', zIndex: '-1'
   })
   document.body.appendChild(host)
-  const app = createApp(AiStoryExportCard, { item })
+  // 直接复用页面弹窗组件，避免独立导出卡片与页面样式逐渐不一致。
+  const app = createApp(AiStoryPanel, { item, exportMode: true })
   let blob
 
   try {
@@ -51,7 +95,7 @@ export async function exportAiStoryImage(item, { signal } = {}) {
     await nextTick()
     if (document.fonts?.ready) await document.fonts.ready
     await waitFrame()
-    const root = host.querySelector('.ai-story-export-card')
+    const root = host.querySelector('.ai-story-dialog')
     if (!root) throw new Error('AI 视界卡片渲染失败')
     await waitImages(root)
     await waitFrame()
@@ -63,11 +107,15 @@ export async function exportAiStoryImage(item, { signal } = {}) {
     if (!width || !height || !Number.isFinite(width) || !Number.isFinite(height)) {
       throw new Error(`截图尺寸异常：${width} × ${height}`)
     }
+    const ratio = pixelRatio(width, height)
     blob = await toBlob(root, {
-      pixelRatio: pixelRatio(width, height),
-      width, height, cacheBust: false, backgroundColor: '#17191f'
+      pixelRatio: ratio,
+      width, height, cacheBust: false, backgroundColor: 'transparent'
     })
     if (!blob?.size) throw new Error('PNG 生成失败')
+    // html-to-image 的 foreignObject 在部分 Android WebView 上会丢失圆角裁切，
+    // 用 Canvas 再裁一次，确保四个角真正透明，而不是被黑色填满。
+    blob = await clipRoundedCorners(blob, Math.round(width * ratio), Math.round(height * ratio), 23 * ratio)
     if (signal?.aborted) throw new DOMException('任务已取消', 'AbortError')
     return blob
   } finally {

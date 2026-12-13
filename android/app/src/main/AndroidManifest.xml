@@ -9,8 +9,14 @@
         android:largeHeap="true"
         android:theme="@style/AppTheme">
 
+        <!--
+            assetsPaths 是 CONFIG_ASSETS_PATHS（0x80000000）的编译期名称。
+            Android 12+ 更换壁纸会触发系统动态取色/主题资源更新；不声明此位时，
+            系统会销毁并重建 Activity，导致 Capacitor WebView 重新加载回首页。
+            compileSdk 36 已支持该标志；旧版 Android 运行时同样按这个位处理。
+        -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|assetsPaths"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"

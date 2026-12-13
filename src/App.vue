@@ -535,6 +535,17 @@
     
     <NotificationToast />
 
+    <Teleport to="body">
+      <div
+        v-if="exitConfirmVisible"
+        class="exit-confirm-toast"
+        role="status"
+        aria-live="polite"
+      >
+        再按一次返回键退出应用
+      </div>
+    </Teleport>
+
     <!--
       右下角悬浮控件组：
       1. 主题切换（跟随系统 / 深色 / 浅色）
@@ -675,7 +686,12 @@ import BulkDownload from './components/BulkDownload.vue'
 
 import AppUpdateNotice from './components/AppUpdateNotice.vue'
 
-import { useOverlayHistory } from './composables/useOverlayHistory'
+import {
+  useOverlayHistory,
+  setNativeBackFallback,
+  setNativeBackActivityHandler
+} from './composables/useOverlayHistory'
+import { App as CapacitorApp } from '@capacitor/app'
 
 import {
   useBingData
@@ -1063,43 +1079,6 @@ async function returnToHome() {
 const WALLPAPER_HASH_RE = /^#(\d{4}-\d{2}-\d{2})$/
 const MONTH_HASH_RE = /^#(\d{4}-(0[1-9]|1[0-2]))$/
 
-/*
- * 设置系统壁纸时，壁纸服务会短暂抢走前台，内存紧张时 WebView 进程可能被
- * 系统回收；重新加载后 URL 回到首页，看起来就像 App 被重启。
- * 这里记录最近打开的壁纸，WebView 重载后恢复详情，不再跳回主页面。
- */
-const WALLPAPER_RESUME_KEY = 'bing-wallpaper:last-wallpaper-date'
-
-function syncWallpaperResumeHash() {
-  const date = getWallpaperDateFromHash()
-
-  try {
-    if (date) {
-      localStorage.setItem(WALLPAPER_RESUME_KEY, date)
-    } else {
-      localStorage.removeItem(WALLPAPER_RESUME_KEY)
-    }
-  } catch {
-    // 隐私模式下 localStorage 不可用时忽略
-  }
-}
-
-function getResumeWallpaperDate() {
-  try {
-    const date = localStorage.getItem(WALLPAPER_RESUME_KEY)
-    return date && WALLPAPER_HASH_RE.test(`#${date}`) ? date : null
-  } catch {
-    return null
-  }
-}
-
-function handleVisibilityChange() {
-  // 只在进入后台时记录；恢复可见时 URL 可能还没恢复，不能清掉记录
-  if (document.visibilityState === 'hidden') {
-    syncWallpaperResumeHash()
-  }
-}
-
 function getWallpaperDateFromHash() {
   const match = window.location.hash.match(WALLPAPER_HASH_RE)
   if (!match) return null
@@ -1145,7 +1124,6 @@ function openWallpaperModal(item) {
   const currentDate = getWallpaperDateFromHash()
 
   if (currentDate === item.date) {
-    syncWallpaperResumeHash()
     openViewer(item)
     return
   }
@@ -1179,7 +1157,6 @@ function openWallpaperModal(item) {
     )
   }
 
-  syncWallpaperResumeHash()
   openViewer(item)
 }
 
@@ -1207,9 +1184,6 @@ async function openWallpaperFromHash(date) {
 
 function handleWallpaperHistoryChange() {
   const hash = window.location.hash
-
-  // 记录/清除当前详情页，供 WebView 被系统回收后恢复
-  syncWallpaperResumeHash()
 
   // =========================
   // 月份归档
@@ -2480,10 +2454,52 @@ function resetHomeImageLoadState() {
   imageStates.value = {}
 }
 
+const EXIT_CONFIRM_INTERVAL = 2000
+const exitConfirmVisible = ref(false)
+let lastBackPressedAt = 0
+let exitConfirmTimer = null
+
+function clearExitConfirmation() {
+  lastBackPressedAt = 0
+  exitConfirmVisible.value = false
+  if (exitConfirmTimer) {
+    clearTimeout(exitConfirmTimer)
+    exitConfirmTimer = null
+  }
+}
+
+function confirmExit() {
+  const now = Date.now()
+  if (now - lastBackPressedAt <= EXIT_CONFIRM_INTERVAL) {
+    clearExitConfirmation()
+    CapacitorApp.exitApp()
+    return
+  }
+
+  lastBackPressedAt = now
+  exitConfirmVisible.value = true
+  if (exitConfirmTimer) clearTimeout(exitConfirmTimer)
+  exitConfirmTimer = window.setTimeout(clearExitConfirmation, EXIT_CONFIRM_INTERVAL)
+}
+
 onMounted(async () => {
+  // Android 返回由原生事件统一派发：先关最上层弹层，再退详情/月份页，最后退出。
+  setNativeBackActivityHandler(clearExitConfirmation)
+  setNativeBackFallback(async () => {
+    if (viewerVisible.value) {
+      clearExitConfirmation()
+      closeWallpaperModal()
+      return
+    }
+    if (selectedMonth.value) {
+      clearExitConfirmation()
+      await returnToHome()
+      return
+    }
+    confirmExit()
+  })
+
   window.addEventListener('popstate', handleWallpaperHistoryChange)
-  // 进入后台（例如系统壁纸服务抢前台）时记下当前详情，供恢复使用
-  document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
 
   // 页面长期不刷新时也能在跨过零点后自动切换「最新」归属
@@ -2514,9 +2530,6 @@ onMounted(async () => {
   const monthMatch = hash.match(MONTH_HASH_RE)
 
   if (monthMatch) {
-    // 月份页不需要保留详情恢复记录
-    syncWallpaperResumeHash()
-
     setHomeSeo()
 
     resetHomeImageLoadState()
@@ -2535,32 +2548,10 @@ onMounted(async () => {
   // 非月份链接，正常初始化首页。
   await initializeHome()
 
-  // 壁纸详情链接。系统壁纸服务抢前台导致 WebView 进程被回收后，
-  // URL 会回到没有 hash 的首页，这里用本地记录恢复原来的详情。
-  let date = getWallpaperDateFromHash()
-
-  if (!date) {
-    const resumeDate = getResumeWallpaperDate()
-
-    if (resumeDate) {
-      window.history.replaceState(
-        {
-          ...(window.history.state || {}),
-          overlayId: null,
-          overlayName: null,
-          wallpaperModal: true,
-          wallpaperDate: resumeDate
-        },
-        '',
-        `${window.location.pathname}${window.location.search}#${resumeDate}`
-      )
-
-      date = getWallpaperDateFromHash()
-    }
-  }
+  // 只按当前 URL 恢复详情，不记录或重放上一次打开的页面。
+  const date = getWallpaperDateFromHash()
 
   if (date) {
-    syncWallpaperResumeHash()
     await openWallpaperFromHash(date)
   }
 })
@@ -2635,6 +2626,8 @@ async function initializeHome() {
 
 onBeforeUnmount(()=>{
 
+  clearExitConfirmation()
+  setNativeBackActivityHandler(null)
   stopHeroCountdown()
 
   if (todayKeyTimer) {
@@ -2651,7 +2644,6 @@ onBeforeUnmount(()=>{
   headerResizeObserver=null
 
   window.removeEventListener('popstate', handleWallpaperHistoryChange)
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
 
 
   document.removeEventListener(
@@ -5525,6 +5517,27 @@ html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:hover) {
 /* 底部固定定位，不占文档流，向下滑出即可 */
 .app.chrome-hidden :deep(.site-footer) {
   transform: translateY(110%);
+}
+
+/* Android 双击返回退出提示，不拦截触摸 */
+.exit-confirm-toast {
+  position: fixed;
+  z-index: 12000;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(25, 27, 32, 0.92);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.2);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* 悬浮控件组：主题切换 + 导航显隐，垂直排列在右下角 */

@@ -102,6 +102,33 @@ body {
   }
 }
 
+/*
+ * 移动端 WebView 的局部闪烁优化：
+ * 玻璃模糊、全屏滤镜与混色会强制 GPU 反复回读背景，滚动、弹窗和图片
+ * 切换时容易出现局部白/黑闪。触屏端保留半透明底色与圆角，但不再实时
+ * 模糊背景，也不长期预留大型合成层；桌面端视觉效果不变。
+ */
+html.is-touch-device *,
+html.is-touch-device *::before,
+html.is-touch-device *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
+html.is-touch-device .viewer-glass-bg::before {
+  animation: none !important;
+}
+
+html.is-touch-device .viewer-glass-bg::after {
+  mix-blend-mode: normal !important;
+  opacity: .025 !important;
+}
+
+html.is-touch-device .ambient-background-layer {
+  filter: blur(12px) saturate(1.05) !important;
+}
+
 
 /* ================================
    Intro

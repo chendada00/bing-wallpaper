@@ -3,6 +3,7 @@ package cn.bansui.bingwallpaper
 import android.app.WallpaperManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
@@ -37,6 +38,19 @@ class NativeWallpaperPlugin : Plugin() {
      * - screenRatio / desktopRatio: 宽 / 高
      */
     @Suppress("DEPRECATION")
+    @PluginMethod
+    fun setWebViewBackground(call: PluginCall) {
+        val color = call.getString("color") ?: "#f7f7f7"
+        if (!Regex("^#[0-9a-fA-F]{6}$").matches(color)) {
+            call.reject("背景颜色格式不合法")
+            return
+        }
+        activity.runOnUiThread {
+            getBridge().getWebView().setBackgroundColor(Color.parseColor(color))
+            call.resolve()
+        }
+    }
+
     @PluginMethod
     fun getDeviceInfo(call: PluginCall) {
         try {
@@ -299,15 +313,24 @@ class NativeWallpaperPlugin : Plugin() {
         val top = (maxOffsetY * focusY.coerceIn(0.0, 1.0)).roundToInt()
 
         /*
-         * 输出位图必须足够大：如果降到 2048 以内，而屏幕是 3008 宽，
-         * 系统壁纸服务会为了铺满画布把这张图再放大一次，桌面看起来
-         * 既模糊又「被放大」。这里只按 4096 做上限保护，不再主动缩小。
+         * 壁纸最终只需覆盖一屏，输出不超过真实屏幕像素总数即可。
+         * 不按更大的固定尺寸解码：设置壁纸时系统服务也会解码同一张图，
+         * App 侧少占几十 MB 堆内存，才能降低 WebView 进程被回收的概率。
          */
+        val metrics = DisplayMetrics()
+        val windowManager = context.getSystemService(
+            Context.WINDOW_SERVICE
+        ) as WindowManager
+        windowManager.defaultDisplay.getRealMetrics(metrics)
+
+        val screenPixels =
+            metrics.widthPixels.coerceAtLeast(1).toLong() *
+                metrics.heightPixels.coerceAtLeast(1).toLong()
+
         var sampleSize = 1
-        val maxDimension = 4096
         while (
-            cropWidth / sampleSize > maxDimension ||
-            cropHeight / sampleSize > maxDimension
+            cropWidth.toLong() / sampleSize *
+                (cropHeight / sampleSize) > screenPixels
         ) {
             sampleSize *= 2
         }
