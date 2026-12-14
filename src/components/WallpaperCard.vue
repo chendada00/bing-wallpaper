@@ -93,6 +93,7 @@
       <div
         v-if="isLatest"
         class="latest-badge"
+        :class="{ 'has-festival': Boolean(calendarInfo?.festivalBadge) }"
         :style="todayBadgeStyle"
         aria-label="今日更新"
       >
@@ -102,17 +103,51 @@
 
       <!-- 顶部信息 -->
       <div class="card-top">
-        <span class="date-badge">
-          {{ formatDate(item.date) }}
+        <span
+          class="date-badge"
+          :title="calendarInfo?.fullText || ''"
+        >
+          <span class="date-badge-solar">
+            {{ formatDate(item.date) }}
+          </span>
+
+          <span
+            v-if="calendarInfo"
+            class="date-badge-lunar"
+          >
+            {{ calendarInfo.lunarText }}
+            <span
+              class="date-badge-year"
+              :class="{ 'is-new-year': calendarInfo.isLunarNewYear }"
+            >
+              · {{ calendarInfo.ganzhi }}{{ calendarInfo.isLunarNewYear ? '年' : '' }}
+            </span>
+          </span>
+
         </span>
  
 
         <span
-          v-if="accentColor"
+          v-if="accentColor && !calendarInfo?.festivalBadge"
           class="color-dot"
           :title="`主色调 ${accentColor}`"
         />
       </div>
+
+      <!-- 右上角：节日徽标（融入主色调）；主色圆点收进徽标内，避免与原角落圆点重叠 -->
+      <span
+        v-if="calendarInfo?.festivalBadge"
+        class="card-festival-badge"
+        :style="todayBadgeStyle"
+        :title="calendarInfo.fullText"
+      >
+        <span
+          v-if="accentColor"
+          class="card-festival-badge-dot"
+          :style="{ background: accentColor }"
+        />
+        {{ calendarInfo.festivalBadge }}
+      </span>
 
       <!-- 底部信息 -->
       <div class="card-content">
@@ -268,6 +303,8 @@ import AiStoryPanel from './AiStoryPanel.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 import WallpaperTargetDialog from './WallpaperTargetDialog.vue'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
+
+import { getCalendarInfo } from '../utils/calendar'
 
 import {
   applyWallpaperNow,
@@ -923,6 +960,11 @@ function formatDate(date) {
   return `${parts[0]}.${parts[1]}.${parts[2]}`
 }
 
+/* 卡片左上角徽标的农历/节日信息，随 item.date 变化 */
+const calendarInfo = computed(() => {
+  return getCalendarInfo(props.item?.date)
+})
+
 // 重新加载时先恢复占位图状态
 watch(
   () => props.retryKey,
@@ -1256,6 +1298,11 @@ html.is-touch-device .date-badge {
 }
 
 .date-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+
   padding: 6px 10px;
 
   border-radius: 9px;
@@ -1278,6 +1325,129 @@ html.is-touch-device .date-badge {
     background 0.3s ease,
     border-color 0.3s ease,
     transform 0.3s ease;
+}
+
+.date-badge-solar {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4px;
+}
+
+.date-badge-lunar {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.35;
+}
+
+/* 年份重复度高：默认降为淡色小字，春节当天才强调 */
+.date-badge-year {
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 400;
+}
+
+.date-badge-year.is-new-year {
+  color: #fff;
+  font-weight: 700;
+}
+
+/*
+ * 节日徽标：右上角、融入主色调（复用「今日更新」的玻璃底变量）。
+ * 与「今日更新」同处右侧时，靠 top 错开一行，避免重叠。
+ */
+.card-festival-badge {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  z-index: 6;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  max-width: calc(100% - 90px);
+
+  padding: 5px 10px;
+  box-sizing: border-box;
+
+  color: var(--badge-text, #2b2b2b);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      var(--badge-tint, rgba(245, 228, 221, 0.55)) 100%
+    );
+
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 10px rgba(0, 0, 0, 0.06);
+
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  pointer-events: none;
+}
+
+/* 收进徽标内的主色圆点：接替原角落圆点，尺寸略小、带浅描边，深浅主题都清晰 */
+.card-festival-badge-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+
+  border-radius: 50%;
+
+  border: 1px solid rgba(255, 255, 255, 0.85);
+
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.14),
+    0 0 8px color-mix(
+      in srgb,
+      var(--accent-color) 70%,
+      transparent
+    );
+}
+
+html[data-theme="dark"] .card-festival-badge-dot {
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+html[data-theme="dark"] .card-festival-badge {
+  color: var(--badge-text-on-dark, #f3c4b6);
+
+  border-color: rgba(255, 255, 255, 0.14);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      var(--badge-tint-dark, rgba(60, 30, 24, 0.7)) 100%
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 10px rgba(0, 0, 0, 0.24);
+
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* 同一天既是节日又是「今日更新」：今日更新下移一行，两者不打架 */
+.latest-badge.has-festival {
+  top: 43px;
 }
 
 .wallpaper-card:hover .date-badge {
@@ -1390,7 +1560,18 @@ html.is-touch-device .date-badge {
    Action
 ================================ */
 
+/*
+ * 按钮行绝对定位在信息区下方：
+ * 默认不占位，标题 / 色彩指纹 / 作者自然「置底」；
+ * hover 时信息区上浮、这一行随之滑入卡片内并淡入。
+ */
 .card-action {
+  position: absolute;
+
+  top: 100%;
+  left: 0;
+  right: 0;
+
   display: flex;
 
   align-items: center;
@@ -1414,8 +1595,8 @@ html.is-touch-device .date-badge {
   transform: translateY(7px);
 
   transition:
-    opacity 0.35s ease,
-    transform 0.35s ease;
+    opacity 0.3s ease,
+    transform 0.38s cubic-bezier(.22, 1, .36, 1);
 }
 
 .wallpaper-card:hover .card-action {
@@ -1504,6 +1685,7 @@ html.is-touch-device .date-badge {
    Mobile
 ================================ */
 
+/* 窄屏仅做尺寸适配；展示逻辑（标题/色彩/作者常显、按钮行 hover 显隐）与宽屏同一套 */
 @media (max-width: 700px) {
   .wallpaper-card {
     border-radius: 14px;
@@ -1518,31 +1700,6 @@ html.is-touch-device .date-badge {
 
   .card-description {
     font-size: 11px;
-  }
-
-  .card-action {
-    opacity: 1;
-
-    transform: none;
-  }
-
-  .wallpaper-card:hover {
-    transform: none;
-
-    box-shadow:
-      0 6px 20px rgba(0, 0, 0, 0.08);
-  }
-
-  .wallpaper-card:hover::after {
-    opacity: 0;
-  }
-
-  .wallpaper-card:hover .wallpaper-image {
-    transform: scale(1.01);
-  }
-
-  .color-dot {
-    display: none;
   }
 }
 /* 键盘聚焦 */
@@ -2135,15 +2292,22 @@ html[data-theme="dark"] .latest-badge {
   }
 }
 
-/* 卡片信息随整体入场 */
+/*
+ * 卡片信息随整体入场。
+ * 默认置底（标题 / 色彩指纹 / 作者贴着卡片底边、完整可见），
+ * 桌面 hover 时整块上浮，给下方的按钮行腾出位置。
+ */
 .card-content {
   opacity: 0;
 
   translate: 0 8px;
 
+  transform: translateY(0);
+
   transition:
     opacity 0.65s ease,
-    translate 0.65s cubic-bezier(.22, 1, .36, 1);
+    translate 0.65s cubic-bezier(.22, 1, .36, 1),
+    transform 0.38s cubic-bezier(.22, 1, .36, 1);
 }
 
 .wallpaper-card.is-visible .card-content {
@@ -2152,6 +2316,32 @@ html[data-theme="dark"] .latest-badge {
   translate: 0 0;
 
   transition-delay: 0.12s;
+}
+
+/*
+ * 上浮只按「输入设备」判断，不按屏幕宽度区分：
+ * 宽屏 / 窄屏桌面同一套逻辑。
+ * 上浮量≈按钮行高度 + 间距，hover 后按钮行正好落在原本信息区底部。
+ */
+@media (hover: hover) and (pointer: fine) {
+  .wallpaper-card:hover .card-content {
+    transform: translateY(-30px);
+  }
+}
+
+/*
+ * 触屏端只有点击、没有鼠标：
+ * 只置底、不上浮，标题 / 色彩指纹 / 作者始终完整可见；
+ * 隐藏仅靠 hover 出现的按钮行（查看高清 / 设为壁纸）——
+ * 触屏直接点卡片进大图查看器，那里有完整操作。
+ */
+html.is-touch-device .card-content,
+html.is-touch-device .wallpaper-card:hover .card-content {
+  transform: none;
+}
+
+html.is-touch-device .card-action {
+  display: none;
 }
 
 .card-top {
@@ -2177,7 +2367,6 @@ html[data-theme="dark"] .latest-badge {
   .wallpaper-card.is-visible,
   .wallpaper-image,
   .wallpaper-image.loaded,
-  .card-content,
   .card-top {
     opacity: 1 !important;
 
@@ -2187,6 +2376,19 @@ html[data-theme="dark"] .latest-badge {
 
     filter: none !important;
 
+    transition: none !important;
+  }
+
+  /* 入场动画关掉，但 hover 上浮要保留（否则按钮行永远在卡片外），只是瞬间生效 */
+  .card-content {
+    opacity: 1 !important;
+
+    translate: none !important;
+
+    transition: none !important;
+  }
+
+  .card-action {
     transition: none !important;
   }
 }

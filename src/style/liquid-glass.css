@@ -199,10 +199,9 @@ html[data-theme="dark"] {
    3. 深色玻璃面板 / 悬浮控件
    ========================================================= */
 
-.hero-brand-text,
-.hero-label,
-.hero-refresh,
-.hero-countdown,
+/* .hero-label 不在此列：它由 App.vue 用壁纸主色调着色，
+   这里的 !important 深色玻璃会覆盖掉主色描边与背景。 */
+.hero-brand-card,
 .floating-trigger,
 .floating-panel,
 .chrome-toggle,
@@ -232,7 +231,6 @@ html[data-theme="dark"] {
     transform 0.3s var(--liquid-ease) !important;
 }
 
-.hero-refresh:hover:not(:disabled),
 .chrome-toggle:hover:not(:disabled),
 .theme-toggle:hover:not(:disabled),
 .viewer-close:hover:not(:disabled),
@@ -316,10 +314,7 @@ html[data-theme="dark"] {
   background: rgba(255, 255, 255, 0.96) !important;
 }
 
-  .hero-brand-text,
-  .hero-label,
-  .hero-refresh,
-  .hero-countdown,
+  .hero-brand-card,
   .floating-trigger,
   .floating-panel,
   .chrome-toggle,
@@ -329,6 +324,12 @@ html[data-theme="dark"] {
   .notice-toast-card,
   .operation-toast {
     background: rgba(20, 24, 32, 0.94) !important;
+  }
+
+  /* 无毛玻璃时用实色保证可读性，但描边仍跟随壁纸主色调 */
+  .hero-label {
+    background: rgba(20, 24, 32, 0.78) !important;
+    border-color: var(--hero-accent, rgba(255, 255, 255, 0.28)) !important;
   }
 
   /* 不支持 backdrop-filter 的浏览器里也要尊重深色主题 */
@@ -373,10 +374,8 @@ html[data-theme="dark"] {
   .month-trigger,
   .month-dialog,
   .bulk-dialog,
-  .hero-brand-text,
+  .hero-brand-card,
   .hero-label,
-  .hero-refresh,
-  .hero-countdown,
   .floating-trigger,
   .floating-panel,
   .chrome-toggle,

@@ -301,7 +301,10 @@
           v-if="heroItem && transitionView === 'home'"
           class="hero-section"
         >
-          <div class="hero-image">
+          <div
+            class="hero-image"
+            :style="heroAccentStyle"
+          >
 
             <!-- 图片单独缩放，文字不受影响 -->
             <img
@@ -317,70 +320,58 @@
 
             <!-- 左上角：品牌名称与副标题 -->
             <div class="hero-brand">
-             
-
-              <div class="hero-brand-text">
-                <h1>伴随·光影</h1>
-                <p>每日一景，长久珍藏。</p>
+              <div class="hero-brand-card">
+                <span class="hero-brand-mark" aria-hidden="true" />
+                <div class="hero-brand-copy">
+                  <h1>伴随·光影</h1>
+                  <p>每日一景，长久珍藏</p>
+                </div>
               </div>
             </div>
 
-            <!-- 右上角：操作与精选标签 -->
+            <!-- 右上角：今日最新（回归朴素 label）+ 节日徽标（主色调、重叠合并） -->
             <div class="hero-top">
-              <span class="hero-label">随机精选</span>
-            
-              <!-- 自动切换倒计时 -->
-              <div
-                class="hero-countdown"
-                :title="`还有 ${heroCountdown} 秒自动切换`"
-                aria-live="off"
+              <span class="hero-label">今日最新</span>
+
+              <span
+                v-if="heroCalendar?.festivalBadge"
+                class="hero-label hero-festival-badge"
+                :title="heroCalendar.fullText"
               >
-                <svg
-                  class="hero-countdown-ring"
-                  viewBox="0 0 36 36"
-                  aria-hidden="true"
+                {{ heroCalendar.festivalBadge }}
+              </span>
+            </div>
+
+            <!-- 底部：三层结构 = 信息带 / 主视觉 / 动作行 -->
+            <div class="hero-content">
+              <!-- 第一层：日期、农历、节日倒数聚成一条信息带 -->
+              <div class="hero-meta">
+                <time :datetime="heroItem.date">
+                  {{ heroItem.date }}
+                </time>
+
+                <span class="hero-meta-sep" aria-hidden="true" />
+
+                <span
+                  v-if="heroCalendar"
+                  class="hero-meta-lunar"
+                  :title="heroCalendar.fullText"
                 >
-                  <circle
-                    class="hero-countdown-track"
-                    cx="18"
-                    cy="18"
-                    r="15"
-                  />
-            
-                  <circle
-                    class="hero-countdown-progress"
-                    cx="18"
-                    cy="18"
-                    r="15"
-                    :style="{
-                      strokeDashoffset:
-                        94.25 * (1 - heroCountdown / HERO_ROTATION_SECONDS)
-                    }"
-                  />
-                </svg>
-            
-                <span class="hero-countdown-text">
-                  <strong>{{ heroCountdown }}</strong>
-                  <small>s</small>
+                  农历{{ heroCalendar.lunarText }}
+                </span>
+
+                <span
+                  v-if="heroCountdown"
+                  class="hero-countdown-chip"
+                >
+                  <span class="hero-countdown-dot" aria-hidden="true" />
+                  距{{ heroCountdown.name }}
+                  <strong>{{ heroCountdown.days }}</strong>
+                  天
                 </span>
               </div>
-            
-              <button
-                type="button"
-                class="hero-refresh"
-                @click="pickRandomHero"
-                title="手动切换并重新开始倒计时"
-              >
-                换一张 ↻
-              </button>
-            </div>
 
-            <!-- 底部：壁纸信息 -->
-            <div class="hero-content">
-              <time :datetime="heroItem.date">
-                {{ heroItem.date }}
-              </time>
-
+              <!-- 第二层：标题为主视觉，描述弱化 -->
               <h2>
                 {{ heroItem.title || 'Bing Wallpaper' }}
               </h2>
@@ -389,6 +380,7 @@
                 {{ heroItem.description || heroItem.copyright || '' }}
               </p>
 
+              <!-- 版权与操作各占一行，按钮固定在左下角 -->
               <small v-if="heroItem.copyright">
                 {{ heroItem.copyright }}
               </small>
@@ -408,13 +400,13 @@
 
 
         <TransitionGroup
-          v-if="displayResult.length > 0"
+          v-if="cardItems.length > 0"
           name="wallpaper-list"
           tag="section"
           class="wallpaper-grid"
         >
           <WallpaperCard
-            v-for="item in displayResult"
+            v-for="item in cardItems"
 
             :key="item.date"
 
@@ -460,8 +452,7 @@
         v-if="
           initialLoading ||
           loading ||
-          monthDataLoading ||
-          heroCandidatesLoading
+          monthDataLoading
         "
       />
 
@@ -680,6 +671,11 @@ import MonthPicker from './components/MonthPicker.vue'
 
 import { setHomeSeo } from './utils/seo'
 
+import {
+  getCalendarInfo,
+  getFestivalCountdown
+} from './utils/calendar'
+
 import SiteFooter from './components/SiteFooter.vue'
 
 import BulkDownload from './components/BulkDownload.vue'
@@ -758,7 +754,6 @@ const {
   noMore,
   loadInitial,
   loadNextMonth,
-  preloadPreviousMonthForHero,
   loadDates,
   retry,
   dataBaseUrl
@@ -1260,85 +1255,103 @@ const viewerVisible=ref(false)
 
 const currentItem=ref(null)
 
-const heroItem = ref(null)
+/*
+ * 首页主图固定展示数据里最新的一张。
+ *
+ * items 由 useBingData 按日期倒序维护，items[0] 即最新。
+ * 不再随机切换，也不再预加载历史月份候选。
+ */
+const heroItem = computed(() => {
+  const latest = items.value.find(item => {
+    return (
+      item?.date &&
+      (item.preview || item.base64)
+    )
+  })
+
+  return latest || null
+})
+
+/* 当前主图的农历/节日信息，随 heroItem 自动更新 */
+const heroCalendar = computed(() => {
+  return getCalendarInfo(heroItem.value?.date)
+})
+
+/* 距离下一个节日/节气的天数 */
+const heroCountdown = computed(() => {
+  return getFestivalCountdown(heroItem.value?.date)
+})
 
 /*
- * 首页随机主图的历史候选数据
- *
- * 不追加到首页 items，
- * 只用于随机主图选择。
+ * 主图强调色：取自壁纸主色调。
+ * 亮色图用加深版、暗色图用提亮版，保证叠在图片上的文字与描边始终清晰。
  */
-const heroHistoryItems = ref([])
+const heroAccentStyle = computed(() => {
+  /*
+   * 数据里的 color 是调色板对象（Vibrant / DarkVibrant / Muted ...），
+   * 不是 hex 字符串。取色顺序与 WallpaperCard 的 accentColor 保持一致。
+   */
+  const palette = heroItem.value?.color || {}
+
+  const color =
+    (typeof palette === 'string' ? palette : '') ||
+    palette.Vibrant ||
+    palette.LightVibrant ||
+    palette.Muted ||
+    palette.DarkVibrant ||
+    palette.LightMuted ||
+    palette.DarkMuted ||
+    ''
+
+  const rgb = hexToRgb(color)
+
+  if (!rgb) {
+    return {}
+  }
+
+  const luminance =
+    (
+      0.2126 * rgb.r +
+      0.7152 * rgb.g +
+      0.0722 * rgb.b
+    ) / 255
+
+  const isDark = luminance < 0.5
+
+  const accent = isDark
+    ? mixHex(color, '#ffffff', 0.55)
+    : mixHex(color, '#ffffff', 0.2)
+
+  return {
+    '--hero-accent': accent,
+    '--hero-accent-strong': isDark
+      ? mixHex(color, '#ffffff', 0.75)
+      : mixHex(color, '#000000', 0.28),
+    '--hero-accent-soft': isDark
+      ? 'rgba(255, 255, 255, 0.14)'
+      : 'rgba(255, 255, 255, 0.26)'
+  }
+})
 
 /*
- * 首页主图候选数据预加载状态
+ * 首页卡片列表：过滤掉与主图重复的那张。
+ * 只在默认首页视图生效，搜索结果与月份视图保持原样。
  */
-const heroCandidatesLoading = ref(false)
+const cardItems = computed(() => {
+  const list = displayResult.value
 
-// ========================================
-// Hero 主图自动切换
-// ========================================
-
-const HERO_ROTATION_SECONDS = 30
-
-// 剩余秒数
-const heroCountdown = ref(HERO_ROTATION_SECONDS)
-
-// 统一使用一个定时器，组件销毁时清理
-let heroCountdownTimer = null
-
-/**
- * 重置倒计时。
- */
-function resetHeroCountdown() {
-  heroCountdown.value = HERO_ROTATION_SECONDS
-}
-
-/**
- * 每秒更新倒计时。
- *
- * 浏览器后台标签页、查看详情页、月份筛选模式
- * 暂停倒计时，避免隐藏状态下自动切换主图。
- */
-function startHeroCountdown() {
-  if (heroCountdownTimer !== null) {
-    clearInterval(heroCountdownTimer)
-    heroCountdownTimer = null
+  if (
+    transitionView.value !== 'home' ||
+    searching.value ||
+    !heroItem.value
+  ) {
+    return list
   }
 
-  resetHeroCountdown()
-
-  heroCountdownTimer = setInterval(() => {
-    // 主图不可见时暂停
-    if (
-      document.visibilityState !== 'visible' ||
-      viewerVisible.value ||
-      selectedMonth.value ||
-      !heroItem.value
-    ) {
-      return
-    }
-
-    if (heroCountdown.value <= 1) {
-      // 自动切换，不重复重建定时器
-      pickRandomHero(false)
-      resetHeroCountdown()
-      return
-    }
-
-    heroCountdown.value--
-  }, 1000)
-}
-
-/**
- * 清理倒计时。
- */
-function stopHeroCountdown() {
-  if (heroCountdownTimer !== null) {
-    clearInterval(heroCountdownTimer)
-    heroCountdownTimer = null
-  }
-}
+  return list.filter(item => {
+    return item.date !== heroItem.value.date
+  })
+})
 
 // 背景切换参数：CSS 中 .ambient-background-layer.active 的淡入时长必须与之保持一致
 const BACKGROUND_FADE_MS = 1500
@@ -1535,71 +1548,6 @@ function getLocalDateKey(date = new Date()) {
 
 const latestWallpaperDate = ref(getLocalDateKey())
 let todayKeyTimer = 0
-
-
-
-
-function pickRandomHero(resetTimer = true) {
-
-  /*
-   * 合并：
-   * 1. 当前已经加载的壁纸
-   * 2. 预加载的历史月份壁纸
-   *
-   * 使用日期去重，避免滚动加载后出现重复候选。
-   */
-  const candidateMap = new Map()
-
-  for (const item of [
-    ...heroHistoryItems.value,
-    ...items.value
-  ]) {
-
-    if (
-      item?.date &&
-      (item.preview || item.base64)
-    ) {
-      candidateMap.set(
-        item.date,
-        item
-      )
-    }
-  }
-
-  const candidates = Array.from(
-    candidateMap.values()
-  )
-
-  if (!candidates.length) {
-    heroItem.value = null
-    return
-  }
-
-  /*
-   * 尽量避免连续两次展示同一张图片。
-   */
-  const alternatives = candidates.filter(
-    item => item.date !== heroItem.value?.date
-  )
-
-  const pool = alternatives.length
-    ? alternatives
-    : candidates
-
-  const index = Math.floor(
-    Math.random() * pool.length
-  )
-
-  heroItem.value = pool[index]
-
-  /*
-   * 手动切换后重置倒计时。
-   */
-  if (resetTimer) {
-    startHeroCountdown()
-  }
-}
-
 
 
 function getImageState(date){
@@ -2566,37 +2514,12 @@ async function initializeHome() {
   await loadInitial()
 
   /*
-   * 2. 预加载上一个有数据的月份。
-   *
-   * 只缓存 JSON，不追加到首页壁纸列表。
-   * 即使预加载失败，也不影响首页正常使用。
+   * 2. 主图固定取 items 中最新的一张，由 heroItem computed 自动计算。
+   * 不再预加载历史月份候选，也不需要随机选择。
    */
-  heroCandidatesLoading.value = true
-
-  try {
-    heroHistoryItems.value =
-      await preloadPreviousMonthForHero()
-
-  } catch (err) {
-    console.warn(
-      '首页历史主图候选预加载失败:',
-      err
-    )
-
-    heroHistoryItems.value = []
-
-  } finally {
-    heroCandidatesLoading.value = false
-  }
-
   await nextTick()
 
-  // 3. 从当前月份 + 历史月份中随机选择主图。
-  if (!heroItem.value) {
-    pickRandomHero()
-  }
-
-  // 4. 设置首页背景。
+  // 3. 设置首页背景。
   if (
     items.value.length > 0 &&
     items.value[0]?.base64
@@ -2604,12 +2527,12 @@ async function initializeHome() {
     setBackground(items.value[0])
   }
 
-  // 5. 继续原来的首页图片加载队列。
+  // 4. 继续原来的首页图片加载队列。
   fillImageLoadQueue()
 
   updateScrollState()
 
-  // 6. 保留原来的无限滚动监听。
+  // 5. 保留原来的无限滚动监听。
   if (!observer && loadMoreTrigger.value) {
     observer = new IntersectionObserver(
       handleLoadMore,
@@ -2628,7 +2551,6 @@ onBeforeUnmount(()=>{
 
   clearExitConfirmation()
   setNativeBackActivityHandler(null)
-  stopHeroCountdown()
 
   if (todayKeyTimer) {
     window.clearInterval(todayKeyTimer)
@@ -3375,45 +3297,103 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 
   display: flex;
   align-items: center;
-  gap: 11px;
 
   max-width: calc(100% - 48px);
 }
 
 
-.hero-brand-text {
-  padding: 7px 12px;
+.hero-brand-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
 
-  border: 1px solid rgba(255, 255, 255, 0.30);
-  border-radius: 11px;
+  padding: 10px 16px 10px 12px;
 
-  background: rgba(255, 255, 255, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 14px;
 
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  background: rgba(255, 255, 255, 0.22);
+
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 24px rgba(0, 0, 0, 0.10);
 }
 
 
-.hero-brand-text h1 {
+/* 品牌印记：一枚带光点的方形徽记 */
+.hero-brand-mark {
+  position: relative;
+
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+
+  border: 1.5px solid
+    var(--hero-accent-strong, rgba(255, 255, 255, 0.92));
+  border-radius: 8px;
+
+  background: var(--hero-accent-soft, rgba(255, 255, 255, 0.16));
+
+  transform: rotate(-8deg);
+}
+
+.hero-brand-mark::before {
+  content: '';
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+
+  background: var(--hero-accent, #fff);
+
+  transform: translate(-50%, -50%);
+}
+
+.hero-brand-mark::after {
+  content: '';
+
+  position: absolute;
+  top: 3px;
+  right: 3px;
+
+  width: 5px;
+  height: 5px;
+
+  border-radius: 50%;
+
+  background: var(--hero-accent-strong, rgba(255, 255, 255, 0.75));
+}
+
+
+.hero-brand-copy h1 {
   margin: 0;
 
   color: #fff;
-  font-size: 17px;
+  font-family: "DingTalk JinBuTi", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(21px, 2vw, 26px);
   font-weight: 750;
-  line-height: 1.3;
-  letter-spacing: 0.4px;
+  line-height: 1.15;
+  letter-spacing: 1.5px;
 
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.12);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
 }
 
 
-.hero-brand-text p {
-  margin: 3px 0 0;
+.hero-brand-copy p {
+  margin: 5px 0 0;
 
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 10px;
   line-height: 1.4;
-  letter-spacing: 0.5px;
+  letter-spacing: 2px;
 }
 
 
@@ -3431,19 +3411,20 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 }
 
 
-.hero-label,
-.hero-refresh {
+/* 保持朴素胶囊形制，但用壁纸主色调着色，与节日徽标同一套语言 */
+.hero-label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
 
   min-height: 32px;
   padding: 0 12px;
 
   color: #fff;
-  background: rgba(20, 20, 20, 0.24);
+  background: var(--hero-accent-soft, rgba(20, 20, 20, 0.24));
 
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid var(--hero-accent, rgba(255, 255, 255, 0.28));
   border-radius: 999px;
 
   backdrop-filter: blur(12px);
@@ -3453,135 +3434,27 @@ html[data-theme="dark"] .ambient-background-overlay::after {
   white-space: nowrap;
 }
 
+/* 「今日最新」左侧的主色小点：与卡片节日徽标里的色点呼应 */
+.hero-label:not(.hero-festival-badge)::before {
+  content: '';
 
-.hero-refresh {
-  cursor: pointer;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
 
-  transition:
-    background 0.2s ease,
-    transform 0.2s ease;
-}
-
-
-.hero-refresh:hover {
-  background: rgba(20, 20, 20, 0.50);
-  transform: translateY(-1px);
-}
-
-
-/* ================================
-   Hero 自动切换倒计时
-================================ */
-
-.hero-countdown {
-  position: relative;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-
-  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 50%;
 
-  color: #fff;
-  background: rgba(20, 20, 20, 0.28);
-
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-
-  box-shadow:
-    0 3px 12px rgba(0, 0, 0, 0.10),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
-
-  overflow: hidden;
+  background: var(--hero-accent-strong, #fff);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
 }
 
 
-.hero-countdown-ring {
-  position: absolute;
-  inset: 0;
-
-  width: 100%;
-  height: 100%;
-
-  transform: rotate(-90deg);
-  pointer-events: none;
-}
-
-
-.hero-countdown-track,
-.hero-countdown-progress {
-  fill: none;
-  stroke-width: 2.5;
-}
-
-
-.hero-countdown-track {
-  stroke: rgba(255, 255, 255, 0.16);
-}
-
-
-.hero-countdown-progress {
-  stroke: rgba(255, 255, 255, 0.88);
-  stroke-linecap: round;
-
-  stroke-dasharray: 94.25;
-  stroke-dashoffset: 0;
-
-  transition:
-    stroke-dashoffset 0.9s linear;
-}
-
-
-.hero-countdown-text {
-  position: relative;
-  z-index: 1;
-
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 1px;
-
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-
-.hero-countdown-text strong {
-  font-size: 11px;
-  font-weight: 750;
-}
-
-
-.hero-countdown-text small {
-  font-size: 8px;
-  font-weight: 600;
-  opacity: 0.78;
-}
-
-
-@media (max-width: 700px) {
-  .hero-countdown {
-    width: 32px;
-    height: 32px;
-    flex: 0 0 32px;
-  }
-
-  .hero-countdown-text strong {
-    font-size: 10px;
-  }
-}
-
-
-/* 尊重系统减少动态效果设置 */
-@media (prefers-reduced-motion: reduce) {
-  .hero-countdown-progress {
-    transition: none;
-  }
+/* 节日徽标沿用朴素胶囊形制，改由壁纸主色调着色 */
+.hero-festival-badge {
+  color: var(--hero-accent-strong, #fff);
+  background: var(--hero-accent-soft, rgba(255, 255, 255, 0.2));
+  border-color: var(--hero-accent, rgba(255, 255, 255, 0.4));
+  font-weight: 700;
 }
 
 
@@ -3590,27 +3463,15 @@ html[data-theme="dark"] .ambient-background-overlay::after {
    ================================ */
 
 /* 主图里的白色毛玻璃胶囊在深色下改为深色玻璃，避免局部过亮 */
-html[data-theme="dark"] .hero-brand-text,
-html[data-theme="dark"] .hero-label,
-html[data-theme="dark"] .hero-refresh {
+html[data-theme="dark"] .hero-brand-card {
   background: rgba(16, 18, 22, 0.42);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
-html[data-theme="dark"] .hero-refresh:hover {
-  background: rgba(20, 22, 26, 0.68);
-}
-
-html[data-theme="dark"] .hero-countdown {
+/* 深色下背景更暗，但主色描边保留，避免「今日最新」丢掉主色调 */
+html[data-theme="dark"] .hero-label {
   background: rgba(16, 18, 22, 0.46);
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow:
-    0 3px 12px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="dark"] .hero-countdown-progress {
-  stroke: rgba(255, 255, 255, 0.8);
+  border-color: var(--hero-accent, rgba(255, 255, 255, 0.2));
 }
 
 html[data-theme="dark"] .hero-shade {
@@ -3672,15 +3533,89 @@ html[data-theme="dark"] .hero-image {
 }
 
 
-.hero-content time {
-  color: rgba(255, 255, 255, 0.76);
-  font-size: 11px;
+/*
+ * 信息带：日期 / 农历 / 节日倒数聚在一行，
+ * 左侧一条主色短线作为这一组的视觉锚点。
+ */
+.hero-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  padding-left: 11px;
+
+  border-left: 2px solid var(--hero-accent-strong, rgba(255, 255, 255, 0.8));
+
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12px;
+  letter-spacing: 0.3px;
+}
+
+.hero-meta time {
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 1px;
+  font-weight: 700;
+}
+
+/* 淡色分隔点 */
+.hero-meta-sep {
+  width: 3px;
+  height: 3px;
+  flex: 0 0 3px;
+
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.hero-meta-lunar {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+/* 倒数收进信息带，做成一枚主色调小胶囊，不再单独占一行 */
+.hero-countdown-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 3px 9px;
+
+  color: rgba(255, 255, 255, 0.92);
+  background: var(--hero-accent-soft, rgba(255, 255, 255, 0.16));
+  border: 1px solid var(--hero-accent, rgba(255, 255, 255, 0.3));
+  border-radius: 999px;
+
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.hero-countdown-dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+
+  border-radius: 50%;
+  background: var(--hero-accent-strong, #fff);
+}
+
+.hero-countdown-chip strong {
+  color: var(--hero-accent-strong, #fff);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
 
 
 .hero-content h2 {
-  margin: 8px 0 9px;
+  margin: 11px 0 7px;
 
   color: #fff;
   font-size: clamp(26px, 3vw, 42px);
@@ -3691,13 +3626,14 @@ html[data-theme="dark"] .hero-image {
 }
 
 
+/* 描述弱化为至多两行，既给足信息又不和标题、倒数条堆叠成一片 */
 .hero-content p {
   margin: 0;
   max-width: 740px;
 
-  color: rgba(255, 255, 255, 0.91);
-  font-size: 13px;
-  line-height: 1.75;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  line-height: 1.6;
 
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -3706,19 +3642,26 @@ html[data-theme="dark"] .hero-image {
 }
 
 
+/* 版权单独一行，过长时截断，不挤压下方按钮 */
 .hero-content small {
   display: block;
-  margin-top: 6px;
+  margin-top: 7px;
 
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.6);
   font-size: 10px;
   line-height: 1.5;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 
+/* 按钮单独一行，与上方日期 / 标题 / 描述统一左对齐 */
 .hero-view-button {
-  margin-top: 14px;
-  padding: 10px 16px;
+  margin-top: 13px;
+
+  padding: 9px 16px;
 
   border: 1px solid rgba(255, 255, 255, 0.50);
   border-radius: 9px;
@@ -3737,7 +3680,7 @@ html[data-theme="dark"] .hero-image {
 
 
 .hero-view-button:hover {
-  background: #fff;
+  background: var(--hero-accent-strong, #fff);
   transform: translateY(-1px);
 }
 
@@ -3771,35 +3714,56 @@ html[data-theme="dark"] .hero-image {
   .hero-brand {
     top: 15px;
     left: 14px;
-    gap: 8px;
 
     max-width: calc(100% - 28px);
   }
 
-  .hero-brand-text {
-    padding: 6px 9px;
+  .hero-brand-card {
+    gap: 9px;
+    padding: 8px 12px 8px 9px;
   }
 
-  .hero-brand-text h1 {
-    font-size: 14px;
+  .hero-brand-mark {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    border-radius: 7px;
   }
 
-  .hero-brand-text p {
+  .hero-brand-mark::before {
+    width: 8px;
+    height: 8px;
+  }
+
+  .hero-brand-copy h1 {
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+
+  .hero-brand-copy p {
+    margin-top: 3px;
     font-size: 9px;
+    letter-spacing: 1.5px;
   }
 
-  /* 与左上角品牌卡片同一水平线，不再把右侧控件下移「换一行」 */
+  /* 与左上角品牌卡片同一水平线 */
   .hero-top {
     top: 15px;
     right: 12px;
     gap: 5px;
   }
 
-  .hero-label,
-  .hero-refresh {
+  .hero-label {
     min-height: 29px;
     padding: 0 8px;
     font-size: 10px;
+  }
+
+  /* 窄屏空间有限：节日名过长时收窄，避免把「今日最新」挤出屏幕 */
+  .hero-festival-badge {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .hero-content {
@@ -3813,6 +3777,30 @@ html[data-theme="dark"] .hero-image {
   .hero-content p {
     font-size: 12px;
   }
+
+  .hero-meta {
+    gap: 6px;
+    padding-left: 9px;
+    font-size: 11px;
+  }
+
+  .hero-meta time {
+    font-size: 11px;
+  }
+
+  .hero-countdown-chip {
+    padding: 2px 8px;
+    font-size: 10px;
+  }
+
+  /* 窄屏与宽屏一致：版权、按钮各占一行，只收紧间距 */
+  .hero-content small {
+    margin-top: 6px;
+  }
+
+  .hero-view-button {
+    margin-top: 11px;
+  }
 }
 
 
@@ -3820,7 +3808,6 @@ html[data-theme="dark"] .hero-image {
 @media (prefers-reduced-motion: reduce) {
   .hero-image,
   .hero-photo,
-  .hero-refresh,
   .hero-view-button {
     transition: none;
   }
@@ -4590,8 +4577,7 @@ html[data-theme="dark"] .history-result-more span {
     gap: 4px;
   }
 
-  .hero-label,
-  .hero-refresh {
+  .hero-label {
     padding: 0 6px;
     font-size: 9px;
   }

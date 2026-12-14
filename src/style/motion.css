@@ -139,7 +139,6 @@
    ========================================================= */
 
 :is(
-  .hero-refresh,
   .hero-view-button,
   .month-trigger,
   .github-menu-trigger,
@@ -173,7 +172,6 @@
 }
 
 :is(
-  .hero-refresh,
   .hero-view-button,
   .month-trigger,
   .github-menu-trigger,
@@ -203,7 +201,6 @@
 }
 
 :is(
-  .hero-refresh,
   .hero-view-button,
   .month-trigger,
   .github-menu-trigger,
@@ -326,8 +323,7 @@
   }
 
   :is(
-    .hero-refresh,
-    .hero-view-button,
+      .hero-view-button,
     .month-trigger,
     .github-menu-trigger,
     .search-submit,
