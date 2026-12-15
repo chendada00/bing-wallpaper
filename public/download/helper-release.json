@@ -1,11 +1,11 @@
 {
-  "version": "1.2.9",
-  "tag": "v1.2.9",
-  "publishedAt": "2026-12-13T09:39:15Z",
-  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 完善 Android 返回手势与下载导出体验\n",
+  "version": "1.2.10",
+  "tag": "v1.2.10",
+  "publishedAt": "2026-12-15T15:11:08Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 更新检测改为站内优先并补充 1.2.9 更新日志\n- 主图固定展示最新壁纸并加入农历节日信息\n\n### 修复\n\n- 修复带触摸屏桌面设备卡片 hover 上浮失效\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.9.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.9.zip",
-    "android": "/BingWallpaper-Android-v1.2.9.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.10.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.10.zip",
+    "android": "/BingWallpaper-Android-v1.2.10.apk"
   }
 }
