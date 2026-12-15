@@ -2330,18 +2330,26 @@ html[data-theme="dark"] .latest-badge {
 }
 
 /*
- * 触屏端只有点击、没有鼠标：
+ * 只在「没有 hover 能力」的设备上关闭上浮：
  * 只置底、不上浮，标题 / 色彩指纹 / 作者始终完整可见；
  * 隐藏仅靠 hover 出现的按钮行（查看高清 / 设为壁纸）——
  * 触屏直接点卡片进大图查看器，那里有完整操作。
+ *
+ * 注意这里不能用 html.is-touch-device 判断有无鼠标：
+ * main.js 把 navigator.maxTouchPoints > 0 的设备都标为触屏，
+ * 带触摸屏的桌面笔记本（实测 256）也会带上这个 class，
+ * 但它有精确指针，必须继续享受 hover 上浮与按钮行。
+ * 入场动画与图片滤镜的性能降级仍以那个 class 为准，互不影响。
  */
-html.is-touch-device .card-content,
-html.is-touch-device .wallpaper-card:hover .card-content {
-  transform: none;
-}
+@media (hover: none), (pointer: coarse) {
+  .card-content,
+  .wallpaper-card:hover .card-content {
+    transform: none;
+  }
 
-html.is-touch-device .card-action {
-  display: none;
+  .card-action {
+    display: none;
+  }
 }
 
 .card-top {
