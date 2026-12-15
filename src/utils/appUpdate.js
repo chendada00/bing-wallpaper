@@ -5,6 +5,25 @@ import { Capacitor } from '@capacitor/core'
 const RELEASE_API =
   'https://api.github.com/repos/chendada00/bing-wallpaper/releases/latest'
 
+const RELEASE_PAGE =
+  'https://github.com/chendada00/bing-wallpaper/releases/latest'
+
+/*
+ * 站内发布信息：public/download/helper-release.json 由发布流程生成，
+ * APK 与版本信息都在本站，国内访问不依赖 github.com。
+ *
+ * App 内是本地 WebView（file:// / capacitor://localhost），
+ * 相对路径 /download/... 读的是打包进 APK 的旧资源，不是线上站点，
+ * 所以必须用 VITE_SITE_URL 拼出绝对地址。
+ */
+const SITE_URL = (
+  import.meta.env.VITE_SITE_URL || ''
+).replace(/\/+$/, '')
+
+const SITE_METADATA_URL = SITE_URL
+  ? `${SITE_URL}/download/helper-release.json`
+  : ''
+
 const CACHE_KEY = 'bing-wallpaper:app-update-check'
 const CHECK_INTERVAL = 12 * 60 * 60 * 1000
 
@@ -79,35 +98,100 @@ export async function getInstalledAppVersion() {
 }
 
 /**
- * 检查 Android App 更新
+ * 校验并整理站内发布信息。
  *
- * @param {boolean} force 是否强制检查
+ * json 形如：
+ * {
+ *   version, tag, publishedAt, releaseNotes,
+ *   downloads: { android: "/BingWallpaper-Android-v1.2.9.apk", ... }
+ * }
  */
-export async function checkAndroidAppUpdate(
-  force = false
-) {
-  if (!isAndroidNativeApp()) {
-    return {
-      supported: false
+function normalizeSiteRelease(data) {
+  if (!SITE_URL) {
+    throw new Error('未配置站点地址')
+  }
+
+  if (!data || typeof data !== 'object') {
+    throw new Error('站内发布信息格式不正确')
+  }
+
+  const version = data.version
+
+  if (!/^\d+\.\d+\.\d+$/.test(version || '')) {
+    throw new Error('站内最新版本号格式不正确')
+  }
+
+  if (data.tag !== `v${version}`) {
+    throw new Error('站内版本号和 Tag 不一致')
+  }
+
+  if (
+    !data.publishedAt ||
+    Number.isNaN(new Date(data.publishedAt).getTime())
+  ) {
+    throw new Error('站内发布时间无效')
+  }
+
+  const expectedFile =
+    `BingWallpaper-Android-v${version}.apk`
+
+  // APK 放在站点根目录，路径必须和版本号严格对应
+  if (data.downloads?.android !== `/${expectedFile}`) {
+    throw new Error('站内 Android 下载地址与版本号不匹配')
+  }
+
+  const apkUrl = `${SITE_URL}${data.downloads.android}`
+
+  const parsedUrl = new URL(apkUrl)
+  const siteOrigin = new URL(SITE_URL).origin
+
+  if (
+    parsedUrl.protocol !== 'https:' ||
+    parsedUrl.origin !== siteOrigin ||
+    parsedUrl.pathname !== `/${expectedFile}`
+  ) {
+    throw new Error('站内 APK 下载地址不合法')
+  }
+
+  return {
+    latestVersion: version,
+    apkUrl,
+    releaseUrl: RELEASE_PAGE,
+    releaseNotes:
+      typeof data.releaseNotes === 'string'
+        ? data.releaseNotes
+        : '',
+    publishedAt: data.publishedAt,
+    source: 'site'
+  }
+}
+
+/**
+ * 主源：直接读站点上的发布 json。
+ */
+async function fetchSiteRelease() {
+  const response = await fetch(
+    `${SITE_METADATA_URL}?t=${Date.now()}`,
+    {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000)
     }
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `读取站内发布信息失败：HTTP ${response.status}`
+    )
   }
 
-  const installed = await getInstalledAppVersion()
+  return normalizeSiteRelease(await response.json())
+}
 
-  const currentVersion = installed.version
-
-  if (!/^\d+\.\d+\.\d+$/.test(currentVersion)) {
-    throw new Error('当前 App 版本号格式不正确')
-  }
-
-  if (!shouldCheck(currentVersion, force)) {
-    return {
-      supported: true,
-      skipped: true,
-      currentVersion
-    }
-  }
-
+/**
+ * 兜底源：GitHub Releases 最新发布。
+ * 站内 json 读不到 / 格式异常时才走这里，国内会慢一些但可用。
+ */
+async function fetchGithubRelease() {
   const response = await fetch(
     RELEASE_API,
     {
@@ -171,6 +255,62 @@ export async function checkAndroidAppUpdate(
     throw new Error('APK 下载地址不合法')
   }
 
+  return {
+    latestVersion,
+    apkUrl,
+    releaseUrl: release.html_url,
+    releaseNotes: release.body || '',
+    publishedAt: release.published_at,
+    source: 'github'
+  }
+}
+
+/**
+ * 检查 Android App 更新
+ *
+ * 站内发布 json 为主源，失败时回退 GitHub Releases，
+ * 两者都失败才抛错。返回结构对 UI 保持不变。
+ *
+ * @param {boolean} force 是否强制检查
+ */
+export async function checkAndroidAppUpdate(
+  force = false
+) {
+  if (!isAndroidNativeApp()) {
+    return {
+      supported: false
+    }
+  }
+
+  const installed = await getInstalledAppVersion()
+
+  const currentVersion = installed.version
+
+  if (!/^\d+\.\d+\.\d+$/.test(currentVersion)) {
+    throw new Error('当前 App 版本号格式不正确')
+  }
+
+  if (!shouldCheck(currentVersion, force)) {
+    return {
+      supported: true,
+      skipped: true,
+      currentVersion
+    }
+  }
+
+  let release
+
+  try {
+    release = await fetchSiteRelease()
+  } catch (error) {
+    console.warn(
+      '站内发布信息不可用，回退 GitHub Release：',
+      error
+    )
+
+    release = await fetchGithubRelease()
+  }
+
   // 只有成功取得有效发布信息才更新缓存
   localStorage.setItem(
     CACHE_KEY,
@@ -183,17 +323,18 @@ export async function checkAndroidAppUpdate(
   return {
     supported: true,
     currentVersion,
-    latestVersion,
+    latestVersion: release.latestVersion,
 
     hasUpdate:
       compareVersions(
-        latestVersion,
+        release.latestVersion,
         currentVersion
       ) > 0,
 
-    apkUrl,
-    releaseUrl: release.html_url,
-    releaseNotes: release.body || '',
-    publishedAt: release.published_at
+    apkUrl: release.apkUrl,
+    releaseUrl: release.releaseUrl,
+    releaseNotes: release.releaseNotes,
+    publishedAt: release.publishedAt,
+    source: release.source
   }
 }

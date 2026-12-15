@@ -14,7 +14,8 @@ import {
     '..'
   )
   
-  const DOWNLOAD_DIR = path.join(ROOT_DIR, 'public', 'download')
+  const PUBLIC_DIR = path.join(ROOT_DIR, 'public')
+  const DOWNLOAD_DIR = path.join(PUBLIC_DIR, 'download')
   const METADATA_FILE = path.join(DOWNLOAD_DIR, 'helper-release.json')
   
   const REPOSITORY = 'chendada00/bing-wallpaper'
@@ -52,9 +53,15 @@ import {
 
 
 
+    /*
+     * APK 直接放在站点根目录（public/ → build 后的 dist/ 根目录），
+     * 桌面助手安装包仍放 public/download/。
+     * App 检测更新时读 /download/helper-release.json，按这里的相对路径
+     * 拼出站内 APK 地址，不再走 github.com 下载。
+     */
     if (
       downloads.android &&
-      downloads.android !== `/download/${androidFile}`
+      downloads.android !== `/${androidFile}`
     ) {
       throw new Error('Android 下载地址与版本号不匹配')
     }
@@ -63,18 +70,21 @@ import {
     const files = [
       {
         name: windowsFile,
-        signature: 'MZ'
+        signature: 'MZ',
+        dir: DOWNLOAD_DIR
       },
       {
         name: macosFile,
-        signature: 'PK'
+        signature: 'PK',
+        dir: DOWNLOAD_DIR
       }
     ]
-    
+
     if (downloads.android) {
       files.push({
         name: androidFile,
-        signature: 'PK'
+        signature: 'PK',
+        dir: PUBLIC_DIR
       })
     }
   
@@ -163,6 +173,7 @@ import {
     console.log('========== 准备壁纸助手安装包 ==========')
   
     await mkdir(DOWNLOAD_DIR, { recursive: true })
+    await mkdir(PUBLIC_DIR, { recursive: true })
   
     const metadata = JSON.parse(
       await readFile(METADATA_FILE, 'utf8')
@@ -199,7 +210,7 @@ import {
       // 先写临时文件，避免下载过程中留下不完整的正式文件。
       for (const file of downloadedFiles) {
         const tempPath = path.join(
-          DOWNLOAD_DIR,
+          file.dir,
           `.${file.name}.tmp`
         )
   
@@ -207,22 +218,37 @@ import {
   
         tempFiles.push({
           tempPath,
-          filename: file.name
+          filename: file.name,
+          dir: file.dir
         })
       }
   
-      // 清理旧版本和此前使用的无版本号文件名。
-      const existingFiles = await readdir(DOWNLOAD_DIR)
+      /*
+       * 清理旧版本和此前使用的无版本号文件名。
+       * APK 现在放站点根目录，旧版可能留在 public/download/，两个目录都扫一遍。
+       */
+      const stalePatterns = [
+        {
+          dir: PUBLIC_DIR,
+          pattern: /^BingWallpaper-Android(?:-v\d+\.\d+\.\d+)?\.apk$/i
+        },
+        {
+          dir: DOWNLOAD_DIR,
+          pattern:
+            /^(?:BingWallpaperHelper-(?:Setup|mac)|BingWallpaper-Android)(?:-v\d+\.\d+\.\d+)?\.(?:exe|zip|apk)$/i
+        }
+      ]
 
-      const stalePattern =
-        /^(?:BingWallpaperHelper-(?:Setup|mac)|BingWallpaper-Android)(?:-v\d+\.\d+\.\d+)?\.(?:exe|zip|apk)$/i
-  
-      for (const filename of existingFiles) {
-        if (stalePattern.test(filename)) {
-          await rm(
-            path.join(DOWNLOAD_DIR, filename),
-            { force: true }
-          )
+      for (const { dir, pattern } of stalePatterns) {
+        const existingFiles = await readdir(dir)
+
+        for (const filename of existingFiles) {
+          if (pattern.test(filename)) {
+            await rm(
+              path.join(dir, filename),
+              { force: true }
+            )
+          }
         }
       }
   
@@ -230,7 +256,7 @@ import {
       for (const file of tempFiles) {
         await rename(
           file.tempPath,
-          path.join(DOWNLOAD_DIR, file.filename)
+          path.join(file.dir, file.filename)
         )
       }
     } catch (error) {
@@ -243,7 +269,8 @@ import {
   
     console.log('========== 安装包准备完成 ==========')
     console.log(`版本：${release.tag}`)
-    console.log('Windows 和 macOS 安装包已放入 public/download')
+    console.log('Windows / macOS 安装包已放入 public/download')
+    console.log('Android APK 已放入 public 根目录（构建后位于站点根目录）')
   }
   
   main().catch((error) => {

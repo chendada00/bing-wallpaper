@@ -448,6 +448,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.validate.outputs.version }}
           TAG: ${{ needs.validate.outputs.tag }}
+          RELEASE_BODY: ${{ needs.validate.outputs.release_body }}
         shell: bash
         run: |
           set -euo pipefail
@@ -459,10 +460,12 @@ jobs:
           MACOS_FILE="BingWallpaperHelper-mac-v${VERSION}.zip"
           ANDROID_FILE="BingWallpaper-Android-v${VERSION}.apk"
 
-          # 这里不再指向 GitHub 下载地址，而是本站的相对路径
+          # 这里不再指向 GitHub 下载地址，而是本站的相对路径。
+          # APK 放站点根目录（构建时由 prepare-helper-downloads.mjs 下载到 public/），
+          # App 检测更新直接读这份 json，国内无需访问 github.com。
           WINDOWS_URL="/download/${WINDOWS_FILE}"
           MACOS_URL="/download/${MACOS_FILE}"
-          ANDROID_URL="/download/${ANDROID_FILE}"
+          ANDROID_URL="/${ANDROID_FILE}"
 
           mkdir -p public/download
 
@@ -474,6 +477,7 @@ jobs:
             --arg version "$VERSION" \
             --arg tag "$TAG" \
             --arg publishedAt "$PUBLISHED_AT" \
+            --arg notes "$RELEASE_BODY" \
             --arg windows "$WINDOWS_URL" \
             --arg macos "$MACOS_URL" \
             --arg android "$ANDROID_URL" \
@@ -481,6 +485,7 @@ jobs:
               version: $version,
               tag: $tag,
               publishedAt: $publishedAt,
+              releaseNotes: $notes,
               downloads: {
                 windows: $windows,
                 macos: $macos,

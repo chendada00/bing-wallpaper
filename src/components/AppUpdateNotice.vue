@@ -41,7 +41,7 @@
             <div class="app-update-notes">
               <strong>更新说明</strong>
 
-              <!-- 内容来自 GitHub Release，渲染前已在 markdown.js 中转义 -->
+              <!-- 内容来自站内发布 json（GitHub 兜底），渲染前已在 markdown.js 中转义 -->
               <div
                 class="app-update-notes-body"
                 v-html="notesHtml"
@@ -161,7 +161,7 @@ let disposed = false
 
 /*
  * 设置壁纸时系统壁纸服务会短暂抢走前台，App 会在几百毫秒内经历一次
- * background -> active。如果每次回前台都重新拉一次 GitHub 接口并可能弹窗，
+ * background -> active。如果每次回前台都重新拉一次发布信息并可能弹窗，
  * 用户会看到页面闪一下、状态被重置，像 App 重启了一次。
  * 这里给「回前台检查」加一个最小间隔，冷启动仍然每次都检查。
  */
@@ -258,7 +258,7 @@ async function downloadUpdate() {
   } catch (error) {
     console.error('下载 APK 更新包失败:', error)
 
-    showFeedback('下载失败，请前往 GitHub Releases 手动下载')
+    showFeedback('下载失败，请稍后重试，或前往官网下载更新包')
 
   } finally {
     downloading.value = false

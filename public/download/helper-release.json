@@ -2,9 +2,10 @@
   "version": "1.2.9",
   "tag": "v1.2.9",
   "publishedAt": "2026-12-13T09:39:15Z",
+  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 完善 Android 返回手势与下载导出体验\n",
   "downloads": {
     "windows": "/download/BingWallpaperHelper-Setup-v1.2.9.exe",
     "macos": "/download/BingWallpaperHelper-mac-v1.2.9.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.9.apk"
+    "android": "/BingWallpaper-Android-v1.2.9.apk"
   }
 }

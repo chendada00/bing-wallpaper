@@ -457,7 +457,7 @@ const downloadUrl = computed(() => {
     return ''
   }
 
-  /* App 内用 GitHub Releases 的绝对地址，不依赖 /download 静态镜像 */
+  /* App 内用检查更新返回的绝对地址：优先本站 APK，失败时才是 GitHub */
   if (nativeAndroid) {
     return releaseInfo.value.downloads?.android || ''
   }
@@ -476,7 +476,7 @@ const downloadUrl = computed(() => {
 
   } else if (platform === 'android') {
     expectedUrl =
-      `/download/BingWallpaper-Android-v${version}.apk`
+      `/BingWallpaper-Android-v${version}.apk`
   }
 
   const actualUrl = releaseInfo.value.downloads?.[platform]
@@ -501,8 +501,9 @@ async function loadReleaseInfo() {
 
   try {
     /*
-     * 手机 App 内是 file:// 环境，读不到站点内的 helper-release.json，
-     * 直接走与「检查更新」相同的 GitHub Releases 接口，确保展示最新版本。
+     * 手机 App 内是 file:// 环境，读不到相对路径的 helper-release.json，
+     * 走与「检查更新」相同的入口：由它读本站绝对地址的 json，
+     * GitHub Releases 只作兜底，确保展示最新版本。
      */
     if (nativeAndroid) {
       const result = await checkAndroidAppUpdate(true)
@@ -562,7 +563,7 @@ async function loadReleaseInfo() {
       `/download/BingWallpaperHelper-mac-v${data.version}.zip`
 
     const expectedAndroid =
-      `/download/BingWallpaper-Android-v${data.version}.apk`
+      `/BingWallpaper-Android-v${data.version}.apk`
 
     const expectedUrls = {
       windows: expectedWindows,
@@ -622,7 +623,7 @@ const unsupportedText = computed(() => {
 
 const subtitle = computed(() => {
   if (nativeAndroid) {
-    return '当前已安装 Bing Wallpaper App。这里展示的是 GitHub 最新发布版本，可以直接更新，更新后即可一键设置手机壁纸。'
+    return '当前已安装 Bing Wallpaper App。这里展示的是本站最新发布版本，可以直接下载更新，更新后即可一键设置手机壁纸。'
   }
 
   if (platform === 'android') {
@@ -754,7 +755,7 @@ async function download() {
     } catch (error) {
       console.error('App 内下载更新包失败:', error)
       downloadError.value =
-        '下载失败，请从 GitHub Releases 手动下载。'
+        '下载失败，请稍后重试，或前往官网下载更新包。'
     }
 
     return

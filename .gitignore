@@ -19,6 +19,14 @@ dist-ssr/
 # 保留示例环境变量文件
 !.env.example
 
+# 构建时从 Release 下载到站点目录的安装包（只提交版本元数据）
+# prepare-helper-downloads.mjs 会把 APK 放到 public/ 根目录、
+# Windows/macOS 安装包放到 public/download/，不入库
+public/*.apk
+public/download/*.exe
+public/download/*.zip
+public/download/*.apk
+
 # ================================
 # Logs
 # ================================
