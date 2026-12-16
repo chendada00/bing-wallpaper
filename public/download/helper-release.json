@@ -1,11 +1,11 @@
 {
-  "version": "1.2.10",
-  "tag": "v1.2.10",
-  "publishedAt": "2026-12-15T15:11:08Z",
-  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 更新检测改为站内优先并补充 1.2.9 更新日志\n- 主图固定展示最新壁纸并加入农历节日信息\n\n### 修复\n\n- 修复带触摸屏桌面设备卡片 hover 上浮失效\n",
+  "version": "1.2.11",
+  "tag": "v1.2.11",
+  "publishedAt": "2026-12-16T16:53:36Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 新增 AI 视界聚合页，故事可按情绪与意象漫游\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.10.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.10.zip",
-    "android": "/BingWallpaper-Android-v1.2.10.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.11.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.11.zip",
+    "android": "/BingWallpaper-Android-v1.2.11.apk"
   }
 }
