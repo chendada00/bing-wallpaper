@@ -61,27 +61,32 @@
         <div class="header-inner">
 
 
-          <div class="brand">
+          <button
+            type="button"
+            class="brand"
+            aria-label="返回首页"
+            @click="handleBrandClick"
+          >
 
-            <div class="brand-icon">
+            <span class="brand-icon">
               B
-            </div>
+            </span>
 
 
-            <div class="brand-text">
+            <span class="brand-text">
 
-              <div class="brand-title">
+              <span class="brand-title">
                 Bing Wallpaper
-              </div>
+              </span>
 
 
-              <div class="brand-subtitle">
+              <span class="brand-subtitle">
                 Every day, a new view
-              </div>
+              </span>
 
-            </div>
+            </span>
 
-          </div>
+          </button>
 
 
           <AppUpdateNotice />
@@ -95,7 +100,7 @@
 
 
             <SearchPanel
-              v-if="items.length > 0 && !selectedMonth"
+              v-if="items.length > 0 && !selectedMonth && transitionView !== 'stories'"
               v-model:keyword="keyword"
               v-model:date="date"
               v-model:color="color"
@@ -140,6 +145,19 @@
               :data-base-url="dataBaseUrl"
               :max-months="BULK_DOWNLOAD_MAX_MONTHS"
             />
+
+            <button
+              type="button"
+              class="gallery-trigger"
+              :aria-expanded="transitionView === 'stories'"
+              @click="openStoryGallery"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" />
+                <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
+              </svg>
+              <span>AI 视界</span>
+            </button>
 
             <div
               ref="sourceMenu"
@@ -243,7 +261,7 @@
           这样右侧不再有任何浮层，壁纸可以铺满整屏，平板上也不会压住卡片。
         -->
         <MonthBar
-          v-if="!viewerVisible && !selectedMonth"
+          v-if="!viewerVisible && !selectedMonth && transitionView !== 'stories'"
           :items="items"
           :active-month="activeMonth"
           @select="scrollToMonth"
@@ -259,7 +277,7 @@
 
       <main
         class="main-content"
-        :class="{ 'month-filter-active': transitionView === 'month' }"
+        :class="{ 'month-filter-active': transitionView === 'month' || transitionView === 'stories' }"
       >
 
     <Transition name="view-switch" mode="out-in">
@@ -268,30 +286,42 @@
         class="view-container"
       >
 
-        <!-- 月份归档导航：融入页面，不遮挡壁纸 -->
+        <!-- AI 视界聚合页 -->
+        <AiStoryGallery
+          v-if="transitionView === 'stories'"
+          :data-base-url="dataBaseUrl"
+          @back="returnToHome"
+          @open="openStoryWallpaper"
+        />
+
+        <!-- 月份归档导航：胶囊面包屑 -->
         <nav
-          v-if="transitionView === 'month'"
-          class="archive-nav"
+          v-else-if="transitionView === 'month'"
+          class="archive-pill"
           aria-label="月份归档导航"
         >
           <button
             type="button"
-            class="archive-nav-back"
+            class="archive-pill-back"
             @click="returnToHome"
           >
-            <span aria-hidden="true">←</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
             <span>全部壁纸</span>
           </button>
 
-          <span class="archive-nav-divider" aria-hidden="true">/</span>
+          <span class="archive-pill-divider" aria-hidden="true">/</span>
 
-          <span class="archive-nav-month">
+          <span class="archive-pill-current">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h18" />
+            </svg>
             {{ selectedMonth }}
           </span>
 
-          <span class="archive-nav-count">
-            {{ monthViewItems.length }} 张
-          </span>
+          <span class="archive-pill-count">{{ monthViewItems.length }} 张</span>
         </nav>
 
 
@@ -400,7 +430,7 @@
 
 
         <TransitionGroup
-          v-if="cardItems.length > 0"
+          v-if="cardItems.length > 0 && transitionView !== 'stories'"
           name="wallpaper-list"
           tag="section"
           class="wallpaper-grid"
@@ -434,7 +464,7 @@
         </TransitionGroup>
 
         <div
-          v-if="scope==='all' && historyTotal>historyVisibleCount"
+          v-if="scope==='all' && historyTotal>historyVisibleCount && transitionView !== 'stories'"
           class="history-result-more"
         >
           <button
@@ -450,9 +480,10 @@
     </Transition>
       <LoadingState
         v-if="
-          initialLoading ||
+          (initialLoading ||
           loading ||
-          monthDataLoading
+          monthDataLoading) &&
+          transitionView !== 'stories'
         "
       />
 
@@ -460,7 +491,7 @@
 
 
         <div
-          v-if="error"
+          v-if="error && transitionView !== 'stories'"
           class="error-state"
           role="alert"
         >
@@ -499,7 +530,7 @@
 
 
         <EndState
-          v-if="!loading && !initialLoading && noMore"
+          v-if="!loading && !initialLoading && noMore && transitionView !== 'stories'"
         />
 
 
@@ -668,6 +699,7 @@ import SearchPanel from './components/SearchPanel.vue'
 import MonthBar from './components/MonthBar.vue'
 import NotificationToast from './components/NotificationToast.vue'
 import MonthPicker from './components/MonthPicker.vue'
+import AiStoryGallery from './components/AiStoryGallery.vue'
 
 import { setHomeSeo } from './utils/seo'
 
@@ -1023,12 +1055,16 @@ async function restoreMonthFromHash(key) {
 async function returnToHome() {
   monthIndexError.value = ''
 
-  // 如果当前 URL 是月份哈希，清除哈希。
-  if (/^#\d{4}-\d{2}$/.test(window.location.hash)) {
+  // 如果当前 URL 是月份或聚合页哈希，清除哈希。
+  if (
+    /^#\d{4}-\d{2}$/.test(window.location.hash) ||
+    STORY_HASH_RE.test(window.location.hash)
+  ) {
     window.history.replaceState(
       {
         ...(window.history.state || {}),
         wallpaperMonth: null,
+        storyView: false,
         wallpaperModal: false
       },
       '',
@@ -1069,10 +1105,71 @@ async function returnToHome() {
   })
 }
 
+// 点击左上角品牌：从任意视图回到首页并滚动到顶部。
+function handleBrandClick() {
+  if (viewerVisible.value) {
+    closeWallpaperModal()
+  }
 
+  if (selectedMonth.value || transitionView.value === 'stories') {
+    void returnToHome()
+    return
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+// ================================
+// AI 视界聚合页
+// ================================
+
+// 打开聚合页，并同步 URL 哈希。
+async function openStoryGallery({ updateUrl = true } = {}) {
+  if (transitionView.value === 'stories') {
+    if (updateUrl && window.location.hash !== STORY_HASH) {
+      window.history.pushState(
+        { ...(window.history.state || {}), storyView: true, wallpaperModal: false },
+        '',
+        `${window.location.pathname}${window.location.search}${STORY_HASH}`
+      )
+    }
+    return
+  }
+
+  // 关闭可能存在的详情弹窗。
+  if (viewerVisible.value) {
+    closeViewer()
+  }
+
+  clear()
+  historySearchItems.value = []
+
+  if (updateUrl && window.location.hash !== STORY_HASH) {
+    window.history.pushState(
+      { ...(window.history.state || {}), storyView: true, wallpaperModal: false },
+      '',
+      `${window.location.pathname}${window.location.search}${STORY_HASH}`
+    )
+  }
+
+  selectedMonth.value = ''
+  transitionView.value = 'stories'
+
+  await nextTick()
+  window.scrollTo({ top: 0, behavior: 'instant' })
+}
+
+// 从聚合页点进某一天的壁纸：复用日期加载能力，再走统一的详情入口。
+async function openStoryWallpaper(date) {
+  const item = await findWallpaperByDate(date)
+  if (!item) return
+  openWallpaperModal(item)
+}
 
 const WALLPAPER_HASH_RE = /^#(\d{4}-\d{2}-\d{2})$/
 const MONTH_HASH_RE = /^#(\d{4}-(0[1-9]|1[0-2]))$/
+const STORY_HASH = '#stories'
+const STORY_HASH_RE = /^#stories$/
 
 function getWallpaperDateFromHash() {
   const match = window.location.hash.match(WALLPAPER_HASH_RE)
@@ -1181,6 +1278,18 @@ function handleWallpaperHistoryChange() {
   const hash = window.location.hash
 
   // =========================
+  // AI 视界聚合页
+  // =========================
+  if (STORY_HASH_RE.test(hash)) {
+    hashOpenRequestId++
+    if (viewerVisible.value) {
+      closeViewer()
+    }
+    void openStoryGallery({ updateUrl: false })
+    return
+  }
+
+  // =========================
   // 月份归档
   // =========================
   const monthMatch = hash.match(MONTH_HASH_RE)
@@ -1213,8 +1322,8 @@ function handleWallpaperHistoryChange() {
     hashOpenRequestId++
     closeViewer()
 
-    // URL 返回首页时，清除月份视图状态。
-    if (selectedMonth.value) {
+    // URL 返回首页时，清除月份或聚合页视图状态。
+    if (selectedMonth.value || transitionView.value === 'stories') {
       void returnToHome()
     }
 
@@ -1471,7 +1580,7 @@ function dismissMoreMenu() {
  */
 function handleMoreMenuClick(event) {
   if (!moreMenuOpen.value) return
-  if (!event.target.closest('.month-trigger, .bulk-download-trigger')) return
+  if (!event.target.closest('.month-trigger, .bulk-download-trigger, .gallery-trigger')) return
 
   dismissMoreMenu()
 }
@@ -2362,7 +2471,7 @@ function handleMouseMove(event){
 
 
 async function handleLoadMore(entries) {
-  if (selectedMonth.value) {
+  if (selectedMonth.value || transitionView.value === 'stories') {
     return
   }
 
@@ -2439,7 +2548,7 @@ onMounted(async () => {
       closeWallpaperModal()
       return
     }
-    if (selectedMonth.value) {
+    if (selectedMonth.value || transitionView.value === 'stories') {
       clearExitConfirmation()
       await returnToHome()
       return
@@ -2475,6 +2584,20 @@ onMounted(async () => {
 
   // 先判断 URL 决定初始化目标，避免月份链接闪现首页。
   const hash = window.location.hash
+
+  // 聚合页链接：直接进入故事视图，并加载一张壁纸作为背景，避免刷新后白底。
+  if (STORY_HASH_RE.test(hash)) {
+    setHomeSeo()
+    await openStoryGallery({ updateUrl: false })
+
+    // 背景层依赖壁纸数据；刷新直达聚合页时没有首页数据，这里补一份并设置背景。
+    await loadInitial()
+    if (items.value.length && items.value[0]?.base64) {
+      applyBackground(items.value[0])
+    }
+    return
+  }
+
   const monthMatch = hash.match(MONTH_HASH_RE)
 
   if (monthMatch) {
@@ -3137,8 +3260,28 @@ html[data-theme="dark"] .ambient-background-overlay::after {
   align-items: center;
 
   gap: 10px;
+
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 12px;
+  transition: opacity 0.2s ease;
 }
 
+.brand:hover { opacity: 0.72; }
+.brand:active { opacity: 0.55; }
+.brand:focus-visible { outline: 2px solid #9588df; outline-offset: 4px; }
+
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
 
 .brand-icon {
   width: 32px;
@@ -6059,6 +6202,167 @@ html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type
 /* GitHub 图标统一用中性色（继承按钮的黑色 / 深色下的白色），不跟随主题色 */
 .header-more.is-open :deep(.github-menu-trigger svg) {
   color: inherit !important;
+}
+
+/* ==========================================
+   AI 视界入口按钮
+   桌面端与其它 trigger 平铺；移动端收进「更多」面板。
+========================================== */
+.gallery-trigger {
+  --gallery-btn-accent: #9588df;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 12px;
+
+  border: 1px solid rgba(149, 136, 223, 0.34);
+  border-radius: 10px;
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--gallery-btn-accent) 16%, rgba(255, 255, 255, 0.5)),
+      rgba(255, 255, 255, 0.42));
+  color: #4a3f7a;
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.gallery-trigger:hover,
+.gallery-trigger[aria-expanded="true"] {
+  transform: translateY(-1px);
+  border-color: var(--gallery-btn-accent);
+  box-shadow: 0 6px 18px rgba(149, 136, 223, 0.22);
+}
+.gallery-trigger:active { transform: scale(0.97); }
+.gallery-trigger svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.gallery-trigger:focus-visible {
+  outline: 2px solid var(--gallery-btn-accent);
+  outline-offset: 3px;
+}
+
+html[data-theme="dark"] .gallery-trigger {
+  color: #d7cffb;
+  border-color: rgba(149, 136, 223, 0.42);
+  background:
+    linear-gradient(135deg,
+      rgba(149, 136, 223, 0.22),
+      rgba(40, 40, 48, 0.6));
+}
+
+/* 中屏：跟随其它 trigger 压缩 */
+@media (max-width: 900px) {
+  .gallery-trigger span { display: none; }
+  .gallery-trigger { padding: 0; width: 34px; }
+}
+
+/* 移动端下拉面板里：铺满整行，靠左对齐 */
+@media (max-width: 640px) {
+  .header-more.is-open .gallery-trigger {
+    width: 100%;
+    min-height: 38px;
+    padding: 0 14px;
+    justify-content: flex-start;
+    background: rgba(149, 136, 223, 0.1);
+    border-color: rgba(149, 136, 223, 0.28);
+  }
+  .header-more.is-open .gallery-trigger span { display: inline; }
+  html[data-theme="dark"] .header-more.is-open .gallery-trigger {
+    background: rgba(149, 136, 223, 0.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-trigger { transition: none; }
+}
+
+/* ==========================================
+   月份归档胶囊导航（与 AI 视界面包屑统一）
+========================================== */
+.archive-pill {
+  --pill-accent: #9588df;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 6px;
+  margin: 4px 0 18px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #1c1c1c;
+}
+html[data-theme="dark"] .archive-pill {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.055);
+  color: #eee;
+}
+
+.archive-pill-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 12px 0 9px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.62;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+.archive-pill-back svg { width: 14px; height: 14px; }
+.archive-pill-back:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--pill-accent) 12%, transparent);
+}
+.archive-pill-divider { opacity: 0.3; font-size: 12px; }
+.archive-pill-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pill-accent) 15%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.archive-pill-current svg { width: 13px; height: 13px; color: var(--pill-accent); }
+.archive-pill-count {
+  padding: 0 10px 0 4px;
+  font-size: 11px;
+  opacity: 0.5;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .archive-pill, .archive-pill-back { transition: none; }
 }
 
 </style>
