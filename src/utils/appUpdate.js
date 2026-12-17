@@ -27,6 +27,10 @@ const SITE_METADATA_URL = SITE_URL
 const CACHE_KEY = 'bing-wallpaper:app-update-check'
 const CHECK_INTERVAL = 12 * 60 * 60 * 1000
 
+// 站内 / GitHub 版本交叉验证结果缓存，避免每次启动都访问 GitHub
+const SYNC_CHECK_KEY = 'bing-wallpaper:app-source-check'
+const SYNC_CHECK_INTERVAL = 30 * 60 * 1000
+
 /**
  * 是否 Android 原生 App
  */
@@ -153,9 +157,15 @@ function normalizeSiteRelease(data) {
     throw new Error('站内 APK 下载地址不合法')
   }
 
+  /*
+   * SITE_URL 是中文域名（如 bing.伴随.cn）。JS 的 URL 会自动转 punycode
+   * 做校验，但把原始中文 host 交给 Android DownloadManager 时，
+   * java.net.URL 不接受非 ASCII hostname，下载任务会创建失败，
+   * 表现为「下载项没有地址、一直失败」。这里统一回写 punycode 形式。
+   */
   return {
     latestVersion: version,
-    apkUrl,
+    apkUrl: parsedUrl.href,
     releaseUrl: RELEASE_PAGE,
     releaseNotes:
       typeof data.releaseNotes === 'string'
@@ -189,7 +199,11 @@ async function fetchSiteRelease() {
 
 /**
  * 兜底源：GitHub Releases 最新发布。
- * 站内 json 读不到 / 格式异常时才走这里，国内会慢一些但可用。
+ * 站内 json 读不到 / 格式异常 / 版本落后时走这里。
+ *
+ * 说明：站点把 .json 配了 CORS，但 APK 静态文件没有，WebView 内无法读取
+ * APK 内容做探测；因此用「版本是否落后」作为站内 APK 是否同步部署的判断
+ * 依据——发布流程里 json 与 APK 是同一次同步更新的。
  */
 async function fetchGithubRelease() {
   const response = await fetch(
@@ -266,6 +280,64 @@ async function fetchGithubRelease() {
 }
 
 /**
+ * 判断站内 APK 是否已随发布同步。
+ *
+ * 发布流程里 helper-release.json 与 APK 是同一次部署的：若 GitHub 上已有
+ * 更新版本、而站点 json 还停在旧版本，说明站点的 APK 多半没传上去
+ * （旧版地址会返回 SPA 首页 HTML）。此时改用 GitHub 的真实 APK。
+ *
+ * GitHub 只作交叉验证，访问失败不影响站内主流程；结果做短时缓存，
+ * 避免每次冷启动都访问 github.com。
+ */
+async function resolveFreshRelease(siteRelease) {
+  const siteVersion = siteRelease.latestVersion
+
+  // 缓存存的是「站点是否滞后」的判定；命中时无需重复访问 GitHub
+  let cached = null
+  try {
+    cached = JSON.parse(localStorage.getItem(SYNC_CHECK_KEY) || 'null')
+  } catch {
+    // 缓存异常时重新校验
+  }
+
+  if (
+    cached &&
+    cached.siteVersion === siteVersion &&
+    Date.now() - cached.checkedAt < SYNC_CHECK_INTERVAL &&
+    cached.useGithub === false
+  ) {
+    return siteRelease
+  }
+
+  let github
+  try {
+    github = await fetchGithubRelease()
+  } catch (error) {
+    console.warn('GitHub 交叉验证不可用，沿用站内地址：', error)
+    return siteRelease
+  }
+
+  // GitHub 版本更高 => 站点滞后，APK 很可能没同步部署
+  const useGithub =
+    compareVersions(github.latestVersion, siteVersion) > 0
+
+  try {
+    localStorage.setItem(
+      SYNC_CHECK_KEY,
+      JSON.stringify({ siteVersion, useGithub, checkedAt: Date.now() })
+    )
+  } catch {
+    // 缓存写入失败不影响本次结果
+  }
+
+  /*
+   * 站点滞后时整体切到 GitHub：版本号、更新说明、APK 地址取自同一次发布，
+   * 避免「显示站内旧版本、却下载 GitHub 新版本 APK」的错位。
+   */
+  return useGithub ? github : siteRelease
+}
+
+/**
  * 检查 Android App 更新
  *
  * 站内发布 json 为主源，失败时回退 GitHub Releases，
@@ -301,7 +373,10 @@ export async function checkAndroidAppUpdate(
   let release
 
   try {
-    release = await fetchSiteRelease()
+    const siteRelease = await fetchSiteRelease()
+
+    // 站内优先；仅当站点版本明显落后于 GitHub（APK 未同步）时才切 GitHub
+    release = await resolveFreshRelease(siteRelease)
   } catch (error) {
     console.warn(
       '站内发布信息不可用，回退 GitHub Release：',

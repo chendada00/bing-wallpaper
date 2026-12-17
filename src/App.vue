@@ -100,7 +100,7 @@
 
 
             <SearchPanel
-              v-if="items.length > 0 && !selectedMonth && transitionView !== 'stories'"
+              v-if="items.length > 0 && transitionView === 'home'"
               v-model:keyword="keyword"
               v-model:date="date"
               v-model:color="color"
@@ -142,6 +142,7 @@
             />
 
             <BulkDownload
+              ref="bulkDownloadRef"
               :data-base-url="dataBaseUrl"
               :max-months="BULK_DOWNLOAD_MAX_MONTHS"
             />
@@ -261,7 +262,7 @@
           这样右侧不再有任何浮层，壁纸可以铺满整屏，平板上也不会压住卡片。
         -->
         <MonthBar
-          v-if="!viewerVisible && !selectedMonth && transitionView !== 'stories'"
+          v-if="!viewerVisible && transitionView === 'home'"
           :items="items"
           :active-month="activeMonth"
           @select="scrollToMonth"
@@ -277,7 +278,7 @@
 
       <main
         class="main-content"
-        :class="{ 'month-filter-active': transitionView === 'month' || transitionView === 'stories' }"
+        :class="{ 'month-filter-active': transitionView !== 'home' }"
       >
 
     <Transition name="view-switch" mode="out-in">
@@ -290,6 +291,7 @@
         <AiStoryGallery
           v-if="transitionView === 'stories'"
           :data-base-url="dataBaseUrl"
+          :show-back-nav="!nativeApp"
           @back="returnToHome"
           @open="openStoryWallpaper"
         />
@@ -303,12 +305,12 @@
           <button
             type="button"
             class="archive-pill-back"
-            @click="returnToHome"
+            @click="backFromMonth"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m15 18-6-6 6-6" />
             </svg>
-            <span>全部壁纸</span>
+            <span>{{ monthReturnView === 'months' ? '月份列表' : '全部壁纸' }}</span>
           </button>
 
           <span class="archive-pill-divider" aria-hidden="true">/</span>
@@ -324,8 +326,31 @@
           <span class="archive-pill-count">{{ monthViewItems.length }} 张</span>
         </nav>
 
+        <!-- 月份浏览：独立页面，网页端与 App 共用 -->
+        <MonthBrowser
+          v-else-if="transitionView === 'months'"
+          :months="availableMonths"
+          :loading="monthIndexLoading"
+          :error="monthIndexError"
+          :selected-month="selectedMonth"
+          :selecting="loadingMonthKey"
+          @select="selectMonth"
+          @retry="openMonthPicker"
+        />
 
+        <!-- 下载中心：独立页面 -->
+        <DownloadPage
+          v-else-if="transitionView === 'download'"
+          @open-bulk="openBulkFromPage"
+          @open-guide="openGuideFromPage"
+          @navigate="handleQuickNavigate"
+        />
 
+        <!-- 关于 / 仓库 / 备案 -->
+        <AboutPage
+          v-else-if="transitionView === 'about'"
+          @navigate="handleQuickNavigate"
+        />
 
         <section
           v-if="heroItem && transitionView === 'home'"
@@ -427,10 +452,8 @@
           </div>
         </section>
 
-
-
         <TransitionGroup
-          v-if="cardItems.length > 0 && transitionView !== 'stories'"
+          v-if="cardItems.length > 0 && (transitionView === 'home' || transitionView === 'month')"
           name="wallpaper-list"
           tag="section"
           class="wallpaper-grid"
@@ -464,7 +487,7 @@
         </TransitionGroup>
 
         <div
-          v-if="scope==='all' && historyTotal>historyVisibleCount && transitionView !== 'stories'"
+          v-if="scope==='all' && historyTotal>historyVisibleCount && transitionView === 'home'"
           class="history-result-more"
         >
           <button
@@ -483,7 +506,7 @@
           (initialLoading ||
           loading ||
           monthDataLoading) &&
-          transitionView !== 'stories'
+          (transitionView === 'home' || transitionView === 'month')
         "
       />
 
@@ -491,7 +514,7 @@
 
 
         <div
-          v-if="error && transitionView !== 'stories'"
+          v-if="error && (transitionView === 'home' || transitionView === 'month')"
           class="error-state"
           role="alert"
         >
@@ -530,7 +553,7 @@
 
 
         <EndState
-          v-if="!loading && !initialLoading && noMore && transitionView !== 'stories'"
+          v-if="!loading && !initialLoading && noMore && (transitionView === 'home' || transitionView === 'month')"
         />
 
 
@@ -543,7 +566,17 @@
 
       </main>
 
-      <SiteFooter/>
+      <SiteFooter
+        v-if="!nativeApp"
+        ref="siteFooterRef"
+        @navigate="handleQuickNavigate"
+      />
+      <WallpaperGuideModal
+        v-if="nativeApp"
+        :visible="appGuideVisible"
+        mode="install"
+        @close="appGuideOverlay.close()"
+      />
 
 
       <ImageViewer
@@ -567,6 +600,14 @@
         再按一次返回键退出应用
       </div>
     </Teleport>
+
+    <!-- App 底部主导航：网页端不渲染，备案号改在「关于」页展示 -->
+    <AppTabBar
+      v-if="nativeApp"
+      :active="activeTab"
+      :hidden="chromeHidden || viewerVisible"
+      @navigate="handleTabNavigate"
+    />
 
     <!--
       右下角悬浮控件组：
@@ -700,7 +741,13 @@ import MonthBar from './components/MonthBar.vue'
 import NotificationToast from './components/NotificationToast.vue'
 import MonthPicker from './components/MonthPicker.vue'
 import AiStoryGallery from './components/AiStoryGallery.vue'
+import MonthBrowser from './components/MonthBrowser.vue'
+import DownloadPage from './components/DownloadPage.vue'
+import AboutPage from './components/AboutPage.vue'
+import AppTabBar from './components/AppTabBar.vue'
+import WallpaperGuideModal from './components/WallpaperGuideModal.vue'
 
+import { isAppEnvironment } from './utils/platform'
 import { setHomeSeo } from './utils/seo'
 
 import {
@@ -737,6 +784,17 @@ import {
 import {
   useTheme
 } from './composables/useTheme'
+
+// App 专用界面标记：真机由 Capacitor 判定，开发预览用 ?appPreview=1
+const nativeApp = isAppEnvironment()
+const bulkDownloadRef = ref(null)
+const siteFooterRef = ref(null)
+
+// App 不渲染网页页脚，单独保留壁纸助手弹层供下载中心使用
+const appGuideVisible = ref(false)
+const appGuideOverlay = useOverlayHistory('app-guide', () => {
+  appGuideVisible.value = false
+})
 
 // 主题：默认跟随系统，可手动切换
 const {
@@ -828,9 +886,33 @@ const historyIndex=useHistoryIndex(dataBaseUrl)
 const selectedMonth = ref('')
 
 // 当前实际展示的页面视图。
-// home：首页；month：月份归档。
+// home：首页；month：月份归档；months：月份浏览；
+// download：下载中心；about：关于；stories：AI 视界。
 // 与 selectedMonth 分离，避免数据状态更新时立即销毁首页。
 const transitionView = ref('home')
+
+// 从月份归档返回时回到哪个入口。
+const monthReturnView = ref('home')
+
+// 底部导航高亮：月份归档归属于「月份」入口。
+const activeTab = computed(() => {
+  if (transitionView.value === 'month' || transitionView.value === 'months') {
+    return 'months'
+  }
+  return transitionView.value
+})
+
+// 独立页面的 URL 哈希。
+const STATIC_HASH_VIEW = {
+  '#months': 'months',
+  '#download': 'download',
+  '#about': 'about'
+}
+const VIEW_HASH = {
+  months: '#months',
+  download: '#download',
+  about: '#about'
+}
 
 // 当前月份对应的壁纸数据。
 const monthViewItems = ref([])
@@ -906,6 +988,137 @@ async function openMonthPicker() {
   }
 }
 
+// ================================
+// 独立页面导航
+// ================================
+
+/* 进入页面前统一收起顶栏弹层，避免返回时弹出一个看不见的面板 */
+function closeHeaderMenus() {
+  sourceMenuOpen.value = false
+  dismissMoreMenu()
+}
+
+/* 网页端同步页面哈希；原生 App 由返回键管理视图，不写浏览器历史 */
+function syncPageHash(view, updateUrl) {
+  if (!updateUrl || nativeApp) return
+
+  const targetHash = VIEW_HASH[view] || ''
+
+  if (window.location.hash === targetHash) return
+
+  window.history.pushState(
+    {
+      ...(window.history.state || {}),
+      overlayId: null,
+      overlayName: null,
+      wallpaperMonth: null,
+      storyView: false,
+      wallpaperModal: false
+    },
+    '',
+    `${window.location.pathname}${window.location.search}${targetHash}`
+  )
+}
+
+async function enterSimpleView(view, { updateUrl = true } = {}) {
+  closeHeaderMenus()
+
+  selectedMonth.value = ''
+  monthViewItems.value = []
+  monthReturnView.value = 'home'
+  resetHomeImageLoadState()
+
+  transitionView.value = view
+  syncPageHash(view, updateUrl)
+
+  await nextTick()
+  window.scrollTo({ top: 0, behavior: 'instant' })
+}
+
+async function openMonthBrowser({ updateUrl = true } = {}) {
+  closeHeaderMenus()
+  monthIndexError.value = ''
+
+  selectedMonth.value = ''
+  monthViewItems.value = []
+  monthReturnView.value = 'home'
+  resetHomeImageLoadState()
+
+  // 先切页面，再异步读取索引：网络慢时也能立刻看到「月份浏览」和加载态。
+  transitionView.value = 'months'
+  syncPageHash('months', updateUrl)
+
+  await nextTick()
+  window.scrollTo({ top: 0, behavior: 'instant' })
+
+  if (!historyIndex.index.value) {
+    await openMonthPicker()
+  }
+}
+
+function openDownloadCenter(options = {}) {
+  return enterSimpleView('download', options)
+}
+
+function openAboutPage(options = {}) {
+  return enterSimpleView('about', options)
+}
+
+async function backFromMonth() {
+  if (monthReturnView.value === 'months') {
+    await openMonthBrowser()
+    return
+  }
+
+  await returnToHome()
+}
+
+/* 下载中心的按钮拉起原有弹层，复用同一套下载逻辑 */
+function openBulkFromPage() {
+  bulkDownloadRef.value?.openDialog()
+}
+
+function openGuideFromPage() {
+  if (siteFooterRef.value) {
+    siteFooterRef.value.openGuide()
+    return
+  }
+
+  appGuideVisible.value = true
+  appGuideOverlay.open()
+}
+
+/* 首页快捷入口、下载页与底部导航统一走这里 */
+function handleQuickNavigate(view) {
+  if (view === 'home') {
+    void returnToHome()
+    return
+  }
+
+  if (view === 'months') {
+    void openMonthBrowser()
+    return
+  }
+
+  if (view === 'download') {
+    void openDownloadCenter()
+    return
+  }
+
+  if (view === 'about') {
+    void openAboutPage()
+    return
+  }
+
+  if (view === 'stories') {
+    void openStoryGallery()
+  }
+}
+
+function handleTabNavigate(view) {
+  handleQuickNavigate(view)
+}
+
 // 用户点击某个月份。
 
 async function selectMonth(month, options = {}) {
@@ -972,7 +1185,7 @@ async function selectMonth(month, options = {}) {
     await nextTick()
 
     // 7. 更新 URL。
-    if (updateUrl) {
+    if (updateUrl && !nativeApp) {
       const monthHash = `#${key}`
 
       if (window.location.hash !== monthHash) {
@@ -991,6 +1204,8 @@ async function selectMonth(month, options = {}) {
     // 8. 提交业务状态。
     // selectedMonth 在这里更新，但模板不再直接依赖它控制视图。
     selectedMonth.value = key
+    monthReturnView.value =
+      transitionView.value === 'months' ? 'months' : 'home'
 
     // 9. 真正切换视图。
     // Transition mode="out-in" 将负责先退出首页再进入月份视图。
@@ -1055,10 +1270,11 @@ async function restoreMonthFromHash(key) {
 async function returnToHome() {
   monthIndexError.value = ''
 
-  // 如果当前 URL 是月份或聚合页哈希，清除哈希。
+  // 如果当前 URL 是独立页面哈希，清除哈希。
   if (
     /^#\d{4}-\d{2}$/.test(window.location.hash) ||
-    STORY_HASH_RE.test(window.location.hash)
+    STORY_HASH_RE.test(window.location.hash) ||
+    STATIC_HASH_VIEW[window.location.hash]
   ) {
     window.history.replaceState(
       {
@@ -1079,6 +1295,7 @@ async function returnToHome() {
 
   // 提交首页业务状态。
   selectedMonth.value = ''
+  monthReturnView.value = 'home'
 
   // 切换实际视图。
   transitionView.value = 'home'
@@ -1111,7 +1328,7 @@ function handleBrandClick() {
     closeWallpaperModal()
   }
 
-  if (selectedMonth.value || transitionView.value === 'stories') {
+  if (selectedMonth.value || transitionView.value !== 'home') {
     void returnToHome()
     return
   }
@@ -1126,7 +1343,7 @@ function handleBrandClick() {
 // 打开聚合页，并同步 URL 哈希。
 async function openStoryGallery({ updateUrl = true } = {}) {
   if (transitionView.value === 'stories') {
-    if (updateUrl && window.location.hash !== STORY_HASH) {
+    if (updateUrl && !nativeApp && window.location.hash !== STORY_HASH) {
       window.history.pushState(
         { ...(window.history.state || {}), storyView: true, wallpaperModal: false },
         '',
@@ -1136,6 +1353,8 @@ async function openStoryGallery({ updateUrl = true } = {}) {
     return
   }
 
+  closeHeaderMenus()
+
   // 关闭可能存在的详情弹窗。
   if (viewerVisible.value) {
     closeViewer()
@@ -1144,7 +1363,7 @@ async function openStoryGallery({ updateUrl = true } = {}) {
   clear()
   historySearchItems.value = []
 
-  if (updateUrl && window.location.hash !== STORY_HASH) {
+  if (updateUrl && !nativeApp && window.location.hash !== STORY_HASH) {
     window.history.pushState(
       { ...(window.history.state || {}), storyView: true, wallpaperModal: false },
       '',
@@ -1290,6 +1509,27 @@ function handleWallpaperHistoryChange() {
   }
 
   // =========================
+  // 独立页面：月份浏览 / 下载 / 关于
+  // =========================
+  const staticView = STATIC_HASH_VIEW[hash]
+
+  if (staticView) {
+    hashOpenRequestId++
+    if (viewerVisible.value) {
+      closeViewer()
+    }
+
+    if (staticView === 'months') {
+      void openMonthBrowser({ updateUrl: false })
+    } else if (staticView === 'download') {
+      void openDownloadCenter({ updateUrl: false })
+    } else {
+      void openAboutPage({ updateUrl: false })
+    }
+    return
+  }
+
+  // =========================
   // 月份归档
   // =========================
   const monthMatch = hash.match(MONTH_HASH_RE)
@@ -1322,8 +1562,8 @@ function handleWallpaperHistoryChange() {
     hashOpenRequestId++
     closeViewer()
 
-    // URL 返回首页时，清除月份或聚合页视图状态。
-    if (selectedMonth.value || transitionView.value === 'stories') {
+    // URL 返回首页时，清除任何独立页面状态。
+    if (selectedMonth.value || transitionView.value !== 'home') {
       void returnToHome()
     }
 
@@ -2471,7 +2711,7 @@ function handleMouseMove(event){
 
 
 async function handleLoadMore(entries) {
-  if (selectedMonth.value || transitionView.value === 'stories') {
+  if (selectedMonth.value || transitionView.value !== 'home') {
     return
   }
 
@@ -2548,7 +2788,7 @@ onMounted(async () => {
       closeWallpaperModal()
       return
     }
-    if (selectedMonth.value || transitionView.value === 'stories') {
+    if (selectedMonth.value || transitionView.value !== 'home') {
       clearExitConfirmation()
       await returnToHome()
       return
@@ -2584,6 +2824,26 @@ onMounted(async () => {
 
   // 先判断 URL 决定初始化目标，避免月份链接闪现首页。
   const hash = window.location.hash
+
+  // 独立页面链接：先备好首页数据作为背景，再进入对应页面。
+  const initialStaticView = STATIC_HASH_VIEW[hash]
+
+  if (initialStaticView) {
+    setHomeSeo()
+
+    // 先进入目标页面，避免历史索引或壁纸 JSON 慢时先闪一帧首页。
+    if (initialStaticView === 'months') {
+      await openMonthBrowser({ updateUrl: false })
+    } else if (initialStaticView === 'download') {
+      await openDownloadCenter({ updateUrl: false })
+    } else {
+      await openAboutPage({ updateUrl: false })
+    }
+
+    // 背景与首页数据继续补齐，不影响当前页面展示。
+    await initializeHome()
+    return
+  }
 
   // 聚合页链接：直接进入故事视图，并加载一张壁纸作为背景，避免刷新后白底。
   if (STORY_HASH_RE.test(hash)) {
@@ -4985,7 +5245,8 @@ html[data-theme="dark"] .history-result-more span {
    */
   .header-more.is-open :deep(.month-trigger),
   .header-more.is-open :deep(.bulk-download-trigger),
-  .header-more.is-open :deep(.github-menu-trigger) {
+  .header-more.is-open :deep(.github-menu-trigger),
+  .header-more.is-open .gallery-trigger {
     position: relative;
     box-sizing: border-box;
     display: flex !important;
@@ -5024,7 +5285,8 @@ html[data-theme="dark"] .history-result-more span {
   /* 左侧一条主题色小竖线，与月份卡片一致 */
   .header-more.is-open :deep(.month-trigger)::before,
   .header-more.is-open :deep(.bulk-download-trigger)::before,
-  .header-more.is-open :deep(.github-menu-trigger)::before {
+  .header-more.is-open :deep(.github-menu-trigger)::before,
+  .header-more.is-open .gallery-trigger::before {
     content: '';
     position: absolute;
     top: 11px;
@@ -5040,7 +5302,8 @@ html[data-theme="dark"] .history-result-more span {
   /* 统一图标底板：30px 圆角块，图标本身 18px */
   .header-more.is-open :deep(.month-trigger svg),
   .header-more.is-open :deep(.bulk-download-trigger svg),
-  .header-more.is-open :deep(.github-menu-trigger svg) {
+  .header-more.is-open :deep(.github-menu-trigger svg),
+  .header-more.is-open .gallery-trigger svg {
     box-sizing: border-box;
     width: 30px !important;
     height: 30px !important;
@@ -5054,7 +5317,8 @@ html[data-theme="dark"] .history-result-more span {
   /* 右侧统一的进入指示；GitHub 项展开时旋转成向下 */
   .header-more.is-open :deep(.month-trigger)::after,
   .header-more.is-open :deep(.bulk-download-trigger)::after,
-  .header-more.is-open :deep(.github-menu-trigger)::after {
+  .header-more.is-open :deep(.github-menu-trigger)::after,
+  .header-more.is-open .gallery-trigger::after {
     content: '›';
     margin-left: auto;
     flex: 0 0 auto;
@@ -5078,11 +5342,18 @@ html[data-theme="dark"] .history-result-more span {
     display: block;
   }
 
+  /* 中屏把 AI 视界压成纯图标方块，面板里恢复文字并铺满整行 */
+  .header-more.is-open .gallery-trigger span {
+    display: inline !important;
+  }
+
   .header-more.is-open :deep(.month-trigger:hover:not(:disabled)),
   .header-more.is-open :deep(.month-trigger.active),
   .header-more.is-open :deep(.bulk-download-trigger:hover),
   .header-more.is-open :deep(.github-menu-trigger:hover),
-  .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"]) {
+  .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"]),
+  .header-more.is-open .gallery-trigger:hover,
+  .header-more.is-open .gallery-trigger[aria-expanded="true"] {
     background: linear-gradient(135deg, var(--item-strong), var(--item-surface)) !important;
     border-color: var(--item) !important;
     box-shadow:
@@ -5347,7 +5618,8 @@ html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:nth-of-type
 html[data-theme="dark"] .header-more.is-open :deep(.month-trigger),
 html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger),
 html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger),
-html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item) {
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item),
+html[data-theme="dark"] .header-more.is-open .gallery-trigger {
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
@@ -5356,14 +5628,16 @@ html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item) {
 html[data-theme="dark"] .header-more.is-open :deep(.month-trigger svg),
 html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger svg),
 html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger svg),
-html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item-mark) {
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item-mark),
+html[data-theme="dark"] .header-more.is-open .gallery-trigger svg {
   color: var(--item);
   background: var(--item-strong) !important;
 }
 
 html[data-theme="dark"] .header-more.is-open :deep(.month-trigger)::after,
 html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger)::after,
-html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger)::after {
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger)::after,
+html[data-theme="dark"] .header-more.is-open .gallery-trigger::after {
   color: var(--item);
 }
 
@@ -5372,7 +5646,9 @@ html[data-theme="dark"] .header-more.is-open :deep(.month-trigger.active),
 html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger:hover),
 html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger:hover),
 html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"]),
-html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:hover) {
+html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item:hover),
+html[data-theme="dark"] .header-more.is-open .gallery-trigger:hover,
+html[data-theme="dark"] .header-more.is-open .gallery-trigger[aria-expanded="true"] {
   background: linear-gradient(135deg, var(--item-strong), var(--item-surface)) !important;
   border-color: var(--item) !important;
 }
@@ -6266,26 +6542,29 @@ html[data-theme="dark"] .gallery-trigger {
       rgba(40, 40, 48, 0.6));
 }
 
+/*
+ * 「更多」面板里 AI 视界与其它入口共用同一套整行菜单项样式，
+ * 因此也要给出同款主题色变量（紫色，与按钮原本的紫色一脉相承）。
+ * 放在此处可保证覆盖前面两组更靠前的主题色定义。
+ */
+.header-more.is-open .gallery-trigger {
+  --item: #6f63c9;
+  --item-soft: rgba(111, 99, 201, 0.1);
+  --item-strong: rgba(111, 99, 201, 0.2);
+  --item-border: rgba(111, 99, 201, 0.24);
+}
+
+html[data-theme="dark"] .header-more.is-open .gallery-trigger {
+  --item: #c0a0ff;
+  --item-soft: rgba(192, 160, 255, 0.1);
+  --item-strong: rgba(192, 160, 255, 0.2);
+  --item-border: rgba(192, 160, 255, 0.24);
+}
+
 /* 中屏：跟随其它 trigger 压缩 */
 @media (max-width: 900px) {
   .gallery-trigger span { display: none; }
   .gallery-trigger { padding: 0; width: 34px; }
-}
-
-/* 移动端下拉面板里：铺满整行，靠左对齐 */
-@media (max-width: 640px) {
-  .header-more.is-open .gallery-trigger {
-    width: 100%;
-    min-height: 38px;
-    padding: 0 14px;
-    justify-content: flex-start;
-    background: rgba(149, 136, 223, 0.1);
-    border-color: rgba(149, 136, 223, 0.28);
-  }
-  .header-more.is-open .gallery-trigger span { display: inline; }
-  html[data-theme="dark"] .header-more.is-open .gallery-trigger {
-    background: rgba(149, 136, 223, 0.14);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

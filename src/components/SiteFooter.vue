@@ -133,9 +133,15 @@
           </a>
         </div>
 
-        <span class="copyright">
+        <button
+          type="button"
+          class="copyright"
+          data-tooltip="关于本项目与开源仓库"
+          aria-label="关于本项目与开源仓库"
+          @click="emit('navigate', 'about')"
+        >
           © {{ currentYear }} 保留所有权利
-        </span>
+        </button>
 
       </div>
 
@@ -147,6 +153,8 @@
 import { ref } from 'vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
+
+const emit = defineEmits(['navigate'])
 
 const currentYear = new Date().getFullYear()
 
@@ -163,6 +171,9 @@ function openGuide() {
 function closeGuide() {
   guideOverlay.close()
 }
+
+// 供下载中心页面直接拉起安装/更新说明
+defineExpose({ openGuide })
 </script>
 
 <style scoped>
@@ -450,10 +461,61 @@ function closeGuide() {
   color: #2b5af4;
 }
 
+/* 版权文字同时是「关于」页入口：外观保持朴素，只加悬停提示 */
 .copyright {
+  position: relative;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--text-secondary, #777);
+  font: inherit;
   font-size: 12px;
   white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.copyright:hover {
+  color: #2b5af4;
+}
+
+html[data-theme="dark"] .copyright:hover {
+  color: #93b4ff;
+}
+
+.copyright::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(30, 30, 30, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+  color: #fff;
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  z-index: 1001;
+}
+
+.copyright:hover::after,
+.copyright:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
 }
 
 /* =================================
@@ -749,7 +811,8 @@ function closeGuide() {
     width: min(280px, calc(100vw - 28px));
   }
 
-  .personal-link::after {
+  .personal-link::after,
+  .copyright::after {
     display: none;
   }
 }

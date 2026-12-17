@@ -119,3 +119,7 @@ release-signing.properties
 .capacitor/
 .tmp*
 .chome*
+
+
+
+/BingWallpaper-测试版.apk

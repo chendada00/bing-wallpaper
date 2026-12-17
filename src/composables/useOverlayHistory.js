@@ -1,6 +1,7 @@
 import { onBeforeUnmount } from 'vue'
 import { App as CapacitorApp } from '@capacitor/app'
 import { isAndroidApp } from '../utils/androidWallpaper'
+import { isAppEnvironment } from '../utils/platform'
 
 let overlaySequence = 0
 
@@ -65,7 +66,9 @@ export function useOverlayHistory(name, onClose) {
     if (typeof window === 'undefined' || currentId) return
     currentId = `${name}-${++overlaySequence}`
 
-    if (isAndroidApp()) {
+    // App 环境（真机 Android / iOS 与开发预览）统一用原生弹层栈：
+    // 既不往 WebView 历史写记录，也不会在关闭时触发 popstate 误切页面。
+    if (isAppEnvironment()) {
       nativeBackActivityHandler?.()
       nativeOverlays.push({ id: currentId, onClose })
       startNativeBackListener()
@@ -99,7 +102,7 @@ export function useOverlayHistory(name, onClose) {
       return
     }
 
-    if (isAndroidApp()) {
+    if (isAppEnvironment()) {
       removeNativeOverlay()
       currentId = null
       onClose?.()
@@ -123,7 +126,7 @@ export function useOverlayHistory(name, onClose) {
       return
     }
 
-    if (isAndroidApp()) {
+    if (isAppEnvironment()) {
       removeNativeOverlay()
       currentId = null
       onClose?.()
@@ -143,7 +146,7 @@ export function useOverlayHistory(name, onClose) {
 
   // 程序性关闭：只移除登记，不触发返回，也不操作历史。
   function reset() {
-    if (isAndroidApp()) removeNativeOverlay()
+    if (isAppEnvironment()) removeNativeOverlay()
     currentId = null
     removeListener()
   }
@@ -155,7 +158,7 @@ export function useOverlayHistory(name, onClose) {
   }
 
   onBeforeUnmount(() => {
-    if (!isAndroidApp() && currentId && window.history.state?.overlayId === currentId) {
+    if (!isAppEnvironment() && currentId && window.history.state?.overlayId === currentId) {
       window.history.replaceState(
         {
           ...(window.history.state || {}),

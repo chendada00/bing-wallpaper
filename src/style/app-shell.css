@@ -1,0 +1,109 @@
+/*
+ * =========================================================
+ * App 专用 UI 规则
+ *
+ * 只作用于 html.native-app（Capacitor 真机，或开发模式 ?appPreview=1）。
+ * 浏览器网页端完全不受影响，沿用原有的顶栏 / 页脚布局。
+ *
+ * 这里统一收口 App 的形态差异：
+ * 1. 底部五宫格导航代替网页页脚；
+ * 2. 状态栏 / 手势条安全区；
+ * 3. 顶栏只保留品牌与搜索，月份 / 批量下载 / AI 视界改由底部导航进入；
+ * 4. 触屏下不使用实时模糊，避免 WebView 滚动掉帧。
+ * =========================================================
+ */
+
+html.native-app,
+html.native-app body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.native-app #app {
+  padding-bottom: 0;
+}
+
+/* 底部导航高度 + 手势条留白，给主内容让出滚动空间 */
+html.native-app .app {
+  --footer-space: 78px;
+  --chrome-hidden-gap: 18px;
+}
+
+html.native-app .main-content {
+  padding-bottom: calc(
+    84px + env(safe-area-inset-bottom, 0px)
+  );
+}
+
+html.native-app .site-header {
+  /* 透明状态栏由顶栏自己吃掉安全区，状态栏图标由主题控制 */
+  padding-top: env(safe-area-inset-top, 0px);
+  background: rgba(247, 247, 247, 0.94);
+}
+
+html[data-theme="dark"].native-app .site-header {
+  background: rgba(16, 16, 16, 0.94);
+}
+
+/* App 顶栏只留「品牌 + 搜索」，其它入口都在底部导航里 */
+html.native-app .more-trigger,
+html.native-app .header-links,
+html.native-app .month-picker,
+html.native-app .bulk-download,
+html.native-app .gallery-trigger,
+html.native-app .header-info {
+  display: none !important;
+}
+
+html.native-app .header-inner {
+  height: 52px;
+  gap: 10px;
+}
+
+html.native-app .header-right {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 沉浸式隐藏导航时，底部 tabbar 也要跟着收起 */
+html.native-app .app-tabbar {
+  transform: translateY(0);
+  transition: transform 0.26s cubic-bezier(.4, 0, .2, 1);
+}
+
+html.native-app .app.chrome-hidden .app-tabbar {
+  transform: translateY(120%);
+  pointer-events: none;
+}
+
+/* 悬浮按钮上移到 tabbar 之上，不挡底部导航 */
+html.native-app .floating-controls {
+  right: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+html.native-app .floating-controls.is-viewer {
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+/* App 的导航显隐按钮会让人找不到底部入口，只保留主题切换 */
+html.native-app .floating-controls .chrome-toggle:not(.theme-toggle) {
+  display: none;
+}
+
+html.native-app .exit-confirm-toast {
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+}
+
+/* App 里的页面标题不再额外放大，底部导航已经是稳定的方向感来源 */
+html.native-app .month-browser > header,
+html.native-app .download-page > header,
+html.native-app .about-page > header {
+  padding-top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.native-app .app-tabbar {
+    transition: none;
+  }
+}

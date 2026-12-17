@@ -3,6 +3,14 @@ import App from './App.vue'
 import './style.css'
 import './style/motion.css'
 import './style/liquid-glass.css'
+import './style/app-shell.css'
+
+// App 专用界面：真机由 Capacitor 判定，开发预览用 ?appPreview=1
+import { isAppEnvironment } from './utils/platform'
+
+if (isAppEnvironment()) {
+  document.documentElement.classList.add('native-app')
+}
 
 // 主题：默认跟随系统，可在「跟随系统 / 深色 / 浅色」之间手动切换
 import { useTheme } from './composables/useTheme'

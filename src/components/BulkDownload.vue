@@ -1148,6 +1148,9 @@ onBeforeUnmount(() => {
   pauseResolver = null
   resolve?.()
 })
+
+// 供下载中心页面直接拉起弹层
+defineExpose({ openDialog })
 </script>
 
 <style scoped>

@@ -39,8 +39,20 @@ export async function downloadUrlToSystem(url, fileName, options = {}) {
     throw new Error('缺少下载地址或文件名')
   }
 
+  /*
+   * Android DownloadManager 底层用 java.net.URL，不接受中文域名这类
+   * 非 ASCII host（会导致下载项无地址且一直失败）。统一转成 punycode
+   * 的 ASCII 地址；规整失败时保留原值，交给原生层报错。
+   */
+  let downloadUrl = url
+  try {
+    downloadUrl = new URL(url).href
+  } catch {
+    // 非法地址原样透传，由原生层校验并给出明确错误
+  }
+
   const result = await NativeDownload.downloadUrl({
-    url,
+    url: downloadUrl,
     name,
     mimeType: options.mimeType || 'application/octet-stream',
     title: options.title || name,

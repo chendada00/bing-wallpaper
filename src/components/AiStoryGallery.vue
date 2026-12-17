@@ -1,7 +1,7 @@
 <template>
   <section class="story-gallery" :style="galleryStyle">
-    <!-- 顶部导航：胶囊面包屑 -->
-    <nav class="gallery-nav" aria-label="AI 视界导航">
+    <!-- 顶部导航：胶囊面包屑（App 端有底部导航，不再重复展示） -->
+    <nav v-if="showBackNav" class="gallery-nav" aria-label="AI 视界导航">
       <button type="button" class="gallery-nav-back" @click="$emit('back')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m15 18-6-6 6-6" />
@@ -314,6 +314,11 @@ const props = defineProps({
   dataBaseUrl: {
     type: String,
     required: true
+  },
+  // App 端有底部导航，隐藏顶部的「返回全部壁纸」胶囊
+  showBackNav: {
+    type: Boolean,
+    default: true
   }
 })
 
