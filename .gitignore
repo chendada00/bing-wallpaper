@@ -20,8 +20,8 @@ dist-ssr/
 !.env.example
 
 # 构建时从 Release 下载到站点目录的安装包（只提交版本元数据）
-# prepare-helper-downloads.mjs 会把 APK 放到 public/ 根目录、
-# Windows/macOS 安装包放到 public/download/，不入库
+# prepare-helper-downloads.mjs 会把所有安装包放到 public/download/，不入库
+# public/*.apk 仅用于兜底早前误放在 public 根目录的历史 APK
 public/*.apk
 public/download/*.exe
 public/download/*.zip

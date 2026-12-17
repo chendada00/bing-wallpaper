@@ -461,11 +461,12 @@ jobs:
           ANDROID_FILE="BingWallpaper-Android-v${VERSION}.apk"
 
           # 这里不再指向 GitHub 下载地址，而是本站的相对路径。
-          # APK 放站点根目录（构建时由 prepare-helper-downloads.mjs 下载到 public/），
+          # 所有安装包统一放 /download/（构建时由
+          # prepare-helper-downloads.mjs 下载到 public/download/），
           # App 检测更新直接读这份 json，国内无需访问 github.com。
           WINDOWS_URL="/download/${WINDOWS_FILE}"
           MACOS_URL="/download/${MACOS_FILE}"
-          ANDROID_URL="/${ANDROID_FILE}"
+          ANDROID_URL="/download/${ANDROID_FILE}"
 
           mkdir -p public/download
 

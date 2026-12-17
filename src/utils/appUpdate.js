@@ -107,7 +107,7 @@ export async function getInstalledAppVersion() {
  * json 形如：
  * {
  *   version, tag, publishedAt, releaseNotes,
- *   downloads: { android: "/BingWallpaper-Android-v1.2.9.apk", ... }
+ *   downloads: { android: "/download/BingWallpaper-Android-v1.2.9.apk", ... }
  * }
  */
 function normalizeSiteRelease(data) {
@@ -139,8 +139,10 @@ function normalizeSiteRelease(data) {
   const expectedFile =
     `BingWallpaper-Android-v${version}.apk`
 
-  // APK 放在站点根目录，路径必须和版本号严格对应
-  if (data.downloads?.android !== `/${expectedFile}`) {
+  // APK 与 helper-release.json 同在 /download/，路径必须和版本号严格对应
+  const expectedPath = `/download/${expectedFile}`
+
+  if (data.downloads?.android !== expectedPath) {
     throw new Error('站内 Android 下载地址与版本号不匹配')
   }
 
@@ -152,7 +154,7 @@ function normalizeSiteRelease(data) {
   if (
     parsedUrl.protocol !== 'https:' ||
     parsedUrl.origin !== siteOrigin ||
-    parsedUrl.pathname !== `/${expectedFile}`
+    parsedUrl.pathname !== expectedPath
   ) {
     throw new Error('站内 APK 下载地址不合法')
   }

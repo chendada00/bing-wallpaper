@@ -476,7 +476,7 @@ const downloadUrl = computed(() => {
 
   } else if (platform === 'android') {
     expectedUrl =
-      `/BingWallpaper-Android-v${version}.apk`
+      `/download/BingWallpaper-Android-v${version}.apk`
   }
 
   const actualUrl = releaseInfo.value.downloads?.[platform]
@@ -563,7 +563,7 @@ async function loadReleaseInfo() {
       `/download/BingWallpaperHelper-mac-v${data.version}.zip`
 
     const expectedAndroid =
-      `/BingWallpaper-Android-v${data.version}.apk`
+      `/download/BingWallpaper-Android-v${data.version}.apk`
 
     const expectedUrls = {
       windows: expectedWindows,

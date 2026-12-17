@@ -24,7 +24,10 @@
         <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" />
         <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
       </svg>
-      <span>AI 视界</span>
+      <span
+        class="ai-story-trigger-label"
+        :title="triggerLabel"
+      >{{ triggerLabel }}</span>
     </button>
 
     <Teleport to="body" :disabled="exportMode">
@@ -344,6 +347,14 @@ function normalizeTags(value) {
 const moodTags = computed(() => normalizeTags(aiStory.value.mood))
 const visualTags = computed(() => normalizeTags(aiStory.value.visualElements))
 
+/*
+ * 入口按钮的名字取「细节之诗」(visualElements) 的第一个词。
+ * 旧数据缺该字段、字段为空或内容无效时，仍沿用「AI 视界」。
+ */
+const triggerLabel = computed(
+  () => visualTags.value[0] || 'AI 视界'
+)
+
 // 只使用月度数据中的 preview
 const previewFailed = ref(false)
 
@@ -568,6 +579,14 @@ onBeforeUnmount(() => {
 .ai-story-close:focus-visible {
   outline: 2px solid var(--ai-accent);
   outline-offset: 3px;
+}
+
+/* 细节之诗的词长短不一，限制宽度避免挤压卡片标题，完整词用 title 展示 */
+.ai-story-trigger-label {
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ai-story-trigger-icon {

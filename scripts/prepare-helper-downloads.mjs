@@ -54,14 +54,14 @@ import {
 
 
     /*
-     * APK 直接放在站点根目录（public/ → build 后的 dist/ 根目录），
-     * 桌面助手安装包仍放 public/download/。
-     * App 检测更新时读 /download/helper-release.json，按这里的相对路径
-     * 拼出站内 APK 地址，不再走 github.com 下载。
+     * 所有安装包统一放在 public/download/（构建后即 /download/ 目录），
+     * 与 helper-release.json 同级。App 检测更新时读
+     * /download/helper-release.json，按这里的相对路径拼出站内 APK 地址，
+     * 不再走 github.com 下载。
      */
     if (
       downloads.android &&
-      downloads.android !== `/${androidFile}`
+      downloads.android !== `/download/${androidFile}`
     ) {
       throw new Error('Android 下载地址与版本号不匹配')
     }
@@ -84,7 +84,7 @@ import {
       files.push({
         name: androidFile,
         signature: 'PK',
-        dir: PUBLIC_DIR
+        dir: DOWNLOAD_DIR
       })
     }
   
@@ -225,7 +225,8 @@ import {
   
       /*
        * 清理旧版本和此前使用的无版本号文件名。
-       * APK 现在放站点根目录，旧版可能留在 public/download/，两个目录都扫一遍。
+       * 现在统一放 public/download/；public/ 根目录也扫一遍，
+       * 用来清掉早前误放在站点根目录的历史 APK。
        */
       const stalePatterns = [
         {
@@ -269,8 +270,7 @@ import {
   
     console.log('========== 安装包准备完成 ==========')
     console.log(`版本：${release.tag}`)
-    console.log('Windows / macOS 安装包已放入 public/download')
-    console.log('Android APK 已放入 public 根目录（构建后位于站点根目录）')
+    console.log('Windows / macOS / Android 安装包已放入 public/download（构建后位于 /download/）')
   }
   
   main().catch((error) => {
