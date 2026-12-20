@@ -1,11 +1,11 @@
 {
-  "version": "1.2.13",
-  "tag": "v1.2.13",
-  "publishedAt": "2026-12-17T14:35:08Z",
-  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 统一 APK 下载目录为 /download/ 并优化 AI 视界入口命名\n",
+  "version": "1.2.14",
+  "tag": "v1.2.14",
+  "publishedAt": "2026-12-20T12:16:09Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 适配 App 端操作逻辑与交互动效\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.13.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.13.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.13.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.14.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.14.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.14.apk"
   }
 }
