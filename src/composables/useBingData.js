@@ -346,6 +346,48 @@ export function useBingData() {
     await loadNextMonth()
   }
 
+  /**
+   * 下拉刷新：清掉当前月的内存缓存并重新拉取首页数据。
+   * 不触碰搜索索引，刷新后由调用方重建图片加载队列。
+   */
+  async function refresh() {
+    items.value = []
+    monthCache.clear()
+    loadedMonths.clear()
+    monthPromises.clear()
+
+    cursor = null
+    emptyMonths = 0
+    noMore.value = false
+    error.value = ''
+    initialLoading.value = true
+
+    try {
+      await loadInitial()
+    } finally {
+      initialLoading.value = false
+    }
+  }
+
+  /**
+   * 强制重新读取指定日期所在月份的数据（月份归档刷新用）。
+   */
+  async function refreshDates(dates) {
+    const keys = new Set(
+      (Array.isArray(dates) ? dates : [])
+        .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date))
+        .map(date => date.slice(0, 7))
+    )
+
+    for (const key of keys) {
+      monthCache.delete(key)
+      loadedMonths.delete(key)
+      monthPromises.delete(key)
+    }
+
+    return loadDates(dates)
+  }
+
   return {
     items,
     loading,
@@ -357,6 +399,8 @@ export function useBingData() {
     loadDates,
     loadAllHistory,
     retry,
+    refresh,
+    refreshDates,
     dataBaseUrl: DATA_BASE_URL
   }
 }

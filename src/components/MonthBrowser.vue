@@ -14,8 +14,9 @@
     </header>
 
     <div v-if="loading" class="mb-state">
-      <span class="mb-spinner" aria-hidden="true" />
-      <p>正在读取历史档案…</p>
+      <div class="mb-progress">
+        <LoadingProgressBar label="正在读取历史档案…" />
+      </div>
     </div>
 
     <div v-else-if="error" class="mb-state mb-state-error">
@@ -73,6 +74,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import LoadingProgressBar from './LoadingProgressBar.vue'
 
 const props = defineProps({
   months: {
@@ -147,14 +149,19 @@ function seasonClass(month) {
   min-width: 0;
 }
 
+/*
+ * 页面头部浮在氛围壁纸上，壁纸主色会变，固定的浅灰小字在偏暖/偏亮的
+ * 背景上对比度不够。统一加深字色 + 一层柔光描边，保证任何底色都可读。
+ */
 .mb-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #8a7fb5;
+  color: #62549b;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.8px;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.7);
 }
 
 .mb-eyebrow::before {
@@ -174,9 +181,10 @@ function seasonClass(month) {
 
 .mb-page-head p {
   margin: 8px 0 0;
-  color: #6f7278;
+  color: #42454c;
   font-size: 13px;
   line-height: 1.6;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
 .mb-total {
@@ -194,8 +202,10 @@ function seasonClass(month) {
 }
 
 .mb-total span {
-  color: #83868c;
+  color: #4b4e55;
   font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
 .mb-state {
@@ -216,6 +226,10 @@ function seasonClass(month) {
   line-height: 1.7;
 }
 
+.mb-progress {
+  width: min(440px, 90%);
+}
+
 .mb-state-icon {
   display: grid;
   place-items: center;
@@ -233,7 +247,6 @@ function seasonClass(month) {
   color: #b26953;
 }
 
-.mb-spinner,
 .mb-month-spinner {
   display: block;
   width: 16px;
@@ -289,8 +302,10 @@ function seasonClass(month) {
 }
 
 .mb-year-head span {
-  color: #898c92;
+  color: #4b4e55;
   font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
 .mb-month-grid {
@@ -443,7 +458,12 @@ html[data-theme="dark"] .mb-page-head h1 {
 html[data-theme="dark"] .mb-page-head p,
 html[data-theme="dark"] .mb-total span,
 html[data-theme="dark"] .mb-year-head span {
-  color: #a5a7ad;
+  color: #dcdde3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+html[data-theme="dark"] .mb-eyebrow {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
 }
 
 html[data-theme="dark"] .mb-total strong {
@@ -593,7 +613,6 @@ html[data-theme="dark"] .season-winter {
     transform: none;
   }
 
-  .mb-spinner,
   .mb-month-spinner {
     animation: none;
   }

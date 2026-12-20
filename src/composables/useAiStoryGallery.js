@@ -87,14 +87,17 @@ export function useAiStoryGallery(dataBaseUrl) {
 
   let cancelled = false
 
-  async function load() {
+  async function load(force = false) {
     if (loading.value || loaded.value) return
     loading.value = true
     error.value = ''
     cancelled = false
 
+    // 刷新时带上时间戳，绕开 WebView / CDN 的强缓存。
+    const bust = force ? `?t=${Date.now()}` : ''
+
     try {
-      const indexResponse = await fetch(`${dataBaseUrl}/data/index.json`)
+      const indexResponse = await fetch(`${dataBaseUrl}/data/index.json${bust}`)
       if (!indexResponse.ok) {
         throw new Error(`HTTP ${indexResponse.status}`)
       }
@@ -113,7 +116,7 @@ export function useAiStoryGallery(dataBaseUrl) {
           batch.map(async key => {
             const [year, month] = key.split('-')
             const response = await fetch(
-              `${dataBaseUrl}/data/${year}/${month}.json`
+              `${dataBaseUrl}/data/${year}/${month}.json${bust}`
             )
             if (!response.ok) return []
             const data = await response.json()
@@ -150,6 +153,20 @@ export function useAiStoryGallery(dataBaseUrl) {
     cancelled = true
   }
 
+  /** 下拉刷新：清空模块缓存并强制重新聚合。 */
+  async function refresh() {
+    cache.stories = []
+    cache.loaded = false
+
+    stories.value = []
+    loaded.value = false
+    loadedMonths.value = 0
+    error.value = ''
+
+    if (loading.value) return
+    await load(true)
+  }
+
   return {
     stories,
     loading,
@@ -158,6 +175,7 @@ export function useAiStoryGallery(dataBaseUrl) {
     loadedMonths,
     totalMonths,
     load,
-    cancel
+    cancel,
+    refresh
   }
 }

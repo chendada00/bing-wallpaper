@@ -52,6 +52,13 @@ export function useHistoryIndex(dataBaseUrl) {
     return pending
   }
 
+  /** 下拉刷新：丢弃本地索引重新读取（有请求在飞时复用它）。 */
+  async function refresh() {
+    if (pending) return pending
+    index.value = null
+    return load()
+  }
+
   function search(keyword = '', date = '') {
     if (!index.value) {
       return []
@@ -115,6 +122,7 @@ export function useHistoryIndex(dataBaseUrl) {
     loading,
     error,
     load,
+    refresh,
     search
   }
 }

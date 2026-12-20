@@ -50,11 +50,13 @@
 
     <!-- 加载态 -->
     <div v-if="loading && !stories.length" class="gallery-loading">
-      <div class="gallery-spinner" aria-hidden="true" />
-      <p>正在汇聚散落的光影故事…</p>
-      <span v-if="totalMonths">
-        已读取 {{ loadedMonths }} / {{ totalMonths }} 个月
-      </span>
+      <div class="gallery-progress">
+        <LoadingProgressBar
+          label="正在汇聚散落的光影故事…"
+          :progress="galleryProgress"
+          :detail="totalMonths ? `已读取 ${loadedMonths} / ${totalMonths} 个月` : ''"
+        />
+      </div>
     </div>
 
     <!-- 错误态 -->
@@ -65,33 +67,7 @@
     </div>
 
     <template v-else>
-      <!-- 情绪地图 -->
-      <section v-if="moodEntries.length" class="gallery-section">
-        <div class="gallery-section-head">
-          <h3>情绪地图</h3>
-          <span>点选情绪，筛选对应的故事</span>
-        </div>
-        <div class="mood-map-scroll">
-          <div class="mood-map">
-            <button
-              v-for="entry in visibleMoods"
-              :key="entry.name"
-              type="button"
-              class="mood-tile"
-              :class="{ active: selectedMoods.includes(entry.name) }"
-              :style="moodTileStyle(entry)"
-              :aria-pressed="selectedMoods.includes(entry.name)"
-              :title="`${entry.name} · ${entry.count} 篇`"
-              @click="toggleMood(entry.name)"
-            >
-              <span class="mood-tile-name">{{ entry.name }}</span>
-              <span class="mood-tile-count">{{ entry.count }}</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 筛选栏 -->
+      <!-- 分类筛选：搜索行常驻，情绪 / 意象收进可折叠面板，移动端默认收起，首屏直接看到故事墙 -->
       <section class="gallery-filter">
         <div class="filter-row">
           <label class="filter-search">
@@ -114,23 +90,29 @@
               :class="{ open: monthOpen }"
               :aria-expanded="monthOpen"
               aria-haspopup="listbox"
-              @click.stop="monthOpen = !monthOpen"
+              @click.stop="toggleMonthOpen"
             >
               <span class="month-select-label">月份</span>
-              <span class="month-select-value">{{ selectedMonth || '全部' }}</span>
+              <span class="month-select-value">{{ monthSelectLabel }}</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </button>
             <Transition name="month-pop">
-              <div v-if="monthOpen" class="month-select-pop" role="listbox" aria-label="选择月份">
+              <div
+                v-if="monthOpen"
+                class="month-select-pop"
+                role="listbox"
+                aria-label="选择月份"
+                :aria-multiselectable="multiSelect"
+              >
                 <div class="month-select-scroll">
                   <button
                     type="button"
                     class="month-option"
-                    :class="{ active: selectedMonth === '' }"
+                    :class="{ active: !selectedMonths.length }"
                     role="option"
-                    :aria-selected="selectedMonth === ''"
+                    :aria-selected="!selectedMonths.length"
                     @click="selectMonthValue('')"
                   >全部月份</button>
                   <button
@@ -138,9 +120,9 @@
                     :key="m"
                     type="button"
                     class="month-option"
-                    :class="{ active: selectedMonth === m }"
+                    :class="{ active: selectedMonths.includes(m) }"
                     role="option"
-                    :aria-selected="selectedMonth === m"
+                    :aria-selected="selectedMonths.includes(m)"
                     @click="selectMonthValue(m)"
                   >{{ m }}</button>
                 </div>
@@ -164,27 +146,78 @@
           >
             清除筛选
           </button>
+
+          <!-- 分类面板开关：移动端默认收起，避免挤压首屏故事墙 -->
+          <button
+            v-if="moodEntries.length || visualEntries.length"
+            type="button"
+            class="filter-toggle"
+            :class="{ open: filtersOpen }"
+            :aria-expanded="filtersOpen"
+            @click="filtersOpen = !filtersOpen"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16M7 12h10M10 18h4" />
+            </svg>
+            <span>情绪 / 意象</span>
+            <span v-if="categoryFilterCount" class="filter-toggle-count">{{ categoryFilterCount }}</span>
+            <svg class="filter-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
         </div>
 
-        <div v-if="visualEntries.length" class="visual-block">
-          <div class="visual-block-head">
-            <h4>画面意象</h4>
-            <span>点选意象，找到有相同细节的风景</span>
+        <!-- 可折叠分类内容：展开后每类占三行，滚轮转成横向滑动且不带动页面 -->
+        <div v-if="filtersOpen" class="filter-categories" @wheel="onFilterWheel">
+          <div v-if="moodEntries.length" class="gallery-section">
+            <div class="gallery-section-head">
+              <h3>情绪地图</h3>
+              <span>滚轮 / 横向滑动，点选情绪筛选</span>
+            </div>
+            <div class="filter-tags-scroll">
+              <div class="filter-tags">
+                <div v-for="(row, rowIndex) in moodRows" :key="rowIndex" class="filter-tags-row">
+                  <button
+                    v-for="entry in row"
+                    :key="entry.name"
+                    type="button"
+                    class="filter-chip mood-chip"
+                    :class="{ active: selectedMoods.includes(entry.name) }"
+                    :style="chipStyle(entry, moodEntries)"
+                    :aria-pressed="selectedMoods.includes(entry.name)"
+                    :title="`${entry.name} · ${entry.count} 篇`"
+                    @click="toggleMood(entry.name)"
+                  >
+                    {{ entry.name }}<span class="chip-count">{{ entry.count }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="filter-tags-scroll">
-            <div class="filter-tags">
-              <button
-                v-for="entry in visibleVisuals"
-                :key="entry.name"
-                type="button"
-                class="filter-chip"
-                :class="{ active: selectedVisuals.includes(entry.name) }"
-                :aria-pressed="selectedVisuals.includes(entry.name)"
-                :title="entry.name"
-                @click="toggleVisual(entry.name)"
-              >
-                {{ entry.name }}
-              </button>
+
+          <div v-if="visualEntries.length" class="gallery-section visual-block">
+            <div class="gallery-section-head">
+              <h3>画面意象</h3>
+              <span>滚轮 / 横向滑动，点选意象筛选</span>
+            </div>
+            <div class="filter-tags-scroll">
+              <div class="filter-tags">
+                <div v-for="(row, rowIndex) in visualRows" :key="rowIndex" class="filter-tags-row">
+                  <button
+                    v-for="entry in row"
+                    :key="entry.name"
+                    type="button"
+                    class="filter-chip visual-chip"
+                    :class="{ active: selectedVisuals.includes(entry.name) }"
+                    :style="chipStyle(entry, visualEntries)"
+                    :aria-pressed="selectedVisuals.includes(entry.name)"
+                    :title="`${entry.name} · ${entry.count} 篇`"
+                    @click="toggleVisual(entry.name)"
+                  >
+                    {{ entry.name }}<span class="chip-count">{{ entry.count }}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -253,7 +286,7 @@
       </button>
     </template>
 
-    <!-- 故事详情抽屉：复用壁纸数据展示完整故事，并提供打开壁纸入口 -->
+    <!-- 故事详情：沿用原有居中卡片 / 移动端底部抽屉外观，入场保留弹性动画 -->
     <Teleport to="body">
       <Transition name="story-detail">
         <div
@@ -309,6 +342,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useAiStoryGallery } from '../composables/useAiStoryGallery'
+import { useOverlayHistory } from '../composables/useOverlayHistory'
+import LoadingProgressBar from './LoadingProgressBar.vue'
 
 const props = defineProps({
   dataBaseUrl: {
@@ -332,46 +367,140 @@ const {
   loadedMonths,
   totalMonths,
   load,
-  cancel
+  cancel,
+  refresh
 } = useAiStoryGallery(props.dataBaseUrl)
+
+const galleryProgress = computed(() => {
+  if (!totalMonths.value) return null
+  return Math.min(100, Math.round((loadedMonths.value / totalMonths.value) * 100))
+})
+
+defineExpose({ refresh })
+
+// 故事详情抽屉与月份下拉都纳入统一返回栈：
+// App 走返回键 / 侧滑，Web 走浏览器返回。
+const detailOverlay = useOverlayHistory('story-detail', () => {
+  activeStory.value = null
+})
+const monthOverlay = useOverlayHistory('story-month', () => {
+  monthOpen.value = false
+})
 
 const keyword = ref('')
 const selectedMoods = ref([])
 const selectedVisuals = ref([])
-const selectedMonth = ref('')
+const selectedMonths = ref([])
+
+// 月份选择器标题：单选直接显示月份，多选显示数量
+const monthSelectLabel = computed(() => {
+  const list = selectedMonths.value
+  if (!list.length) return '全部'
+  return list.length === 1 ? list[0] : `${list.length} 个月份`
+})
 const pageSize = ref(24)
 const activeStory = ref(null)
 const multiSelect = ref(false)
 const monthOpen = ref(false)
 const monthSelectRef = ref(null)
 
+// 分类筛选面板：触屏（App / 移动浏览器）默认收起，让故事墙直接进入首屏；
+// 桌面端默认展开，保持原有可发现性。
+const isTouch =
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(hover: none)').matches ||
+    document.documentElement?.classList?.contains('is-touch-device'))
+const filtersOpen = ref(!isTouch)
+
+/*
+ * 展开的筛选面板独占滚轮：竖向滚轮映射到横向滚动，方便浏览三行标签；
+ * 只要指针在面板内就吞掉 wheel，页面不会跟着上下滚。
+ * overscroll-behavior: contain 再兜一层，避免滚动链传到页面。
+ */
+function onFilterWheel(event) {
+  event.preventDefault()
+  const panel = event.currentTarget
+  const scope =
+    event.target?.closest?.('.filter-tags-scroll') ||
+    panel.querySelector('.filter-tags-scroll')
+  if (!scope || scope.scrollWidth <= scope.clientWidth) return
+
+  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  const delta = horizontal ? event.deltaX : event.deltaY
+  if (!delta) return
+  // deltaMode 1 是按行滚动，换算成像素避免一次滚得太少
+  const unit = event.deltaMode === 1 ? 16 : 1
+  scope.scrollLeft += delta * unit
+}
+
+// 已选的情绪 / 意象数量，折叠时也在开关上提示
+const categoryFilterCount = computed(() =>
+  selectedMoods.value.length + selectedVisuals.value.length
+)
+
 onMounted(() => {
   load()
   document.addEventListener('click', handleMonthOutsideClick)
+  document.addEventListener('keydown', handleKeydown)
 })
 onBeforeUnmount(() => {
   cancel()
   document.removeEventListener('click', handleMonthOutsideClick)
+  document.removeEventListener('keydown', handleKeydown)
 })
+
+function handleKeydown(event) {
+  if (event.key !== 'Escape') return
+  if (activeStory.value) {
+    closeDetail()
+    return
+  }
+  if (monthOpen.value) monthOverlay.close()
+}
 
 function handleMonthOutsideClick(event) {
   if (monthOpen.value && monthSelectRef.value &&
       !monthSelectRef.value.contains(event.target)) {
-    monthOpen.value = false
+    monthOverlay.close()
   }
 }
 
+function toggleMonthOpen() {
+  if (monthOpen.value) {
+    monthOverlay.close()
+    return
+  }
+  monthOpen.value = true
+  monthOverlay.open()
+}
+
 function selectMonthValue(value) {
-  selectedMonth.value = value
-  monthOpen.value = false
+  // 空值 = 全部月份；其余按「多选」开关决定累加还是单选
+  selectedMonths.value = value
+    ? toggleTag(selectedMonths.value, value)
+    : []
+  // 多选时保持下拉打开，方便连续挑选
+  if (!multiSelect.value) monthOverlay.close()
   pageSize.value = 24
 }
 
-function countEntries(getter) {
+/*
+ * 统计池：只按月份收窄，不受当前情绪 / 意象 / 关键词影响。
+ * 否则选中某个情绪后其它情绪会从面板里消失，无法再切换。
+ */
+const monthScopedStories = computed(() => {
+  const months = selectedMonths.value
+  if (!months.length) return stories.value
+  return stories.value.filter(story =>
+    months.some(month => story.date.startsWith(month))
+  )
+})
+
+function countEntries(getter, pool = stories.value) {
   const counter = new Map()
   const accentByKey = new Map()
 
-  for (const story of stories.value) {
+  for (const story of pool) {
     const values = Array.from(new Set(getter(story)))
     for (const value of values) {
       counter.set(value, (counter.get(value) || 0) + 1)
@@ -384,12 +513,30 @@ function countEntries(getter) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
 }
 
-const moodEntries = computed(() => countEntries(story => story.mood))
-const visualEntries = computed(() => countEntries(story => story.visualElements))
+// 选了月份后，情绪地图与画面意象的标签、数量都按该月份范围重新统计
+const moodEntries = computed(() =>
+  countEntries(story => story.mood, monthScopedStories.value)
+)
+const visualEntries = computed(() =>
+  countEntries(story => story.visualElements, monthScopedStories.value)
+)
 
 // 全部情绪 / 意象都渲染，由容器内部滚动承载，不再撑长整个页面。
 const visibleMoods = computed(() => moodEntries.value)
 const visibleVisuals = computed(() => visualEntries.value)
+
+/*
+ * 三行横向排布用独立 flex 行实现，而不是 grid 列：
+ * grid 每列宽度由该列最宽的标签决定，短标签右侧会留出一大片空白。
+ * 按 i % 3 分行可保持与原来「按列填充」一致的视觉顺序。
+ */
+function splitRows(list) {
+  const rows = [[], [], []]
+  list.forEach((entry, index) => rows[index % 3].push(entry))
+  return rows
+}
+const moodRows = computed(() => splitRows(visibleMoods.value))
+const visualRows = computed(() => splitRows(visibleVisuals.value))
 
 const monthOptions = computed(() =>
   Array.from(new Set(stories.value.map(story => story.date.slice(0, 7))))
@@ -401,14 +548,15 @@ const hasFilter = computed(() =>
   Boolean(keyword.value.trim()) ||
   selectedMoods.value.length > 0 ||
   selectedVisuals.value.length > 0 ||
-  selectedMonth.value !== ''
+  selectedMonths.value.length > 0
 )
 
 const filteredStories = computed(() => {
   const query = keyword.value.trim().toLowerCase()
 
   return stories.value.filter(story => {
-    if (selectedMonth.value && !story.date.startsWith(selectedMonth.value)) return false
+    if (selectedMonths.value.length &&
+        !selectedMonths.value.some(month => story.date.startsWith(month))) return false
 
     if (selectedMoods.value.length &&
         !selectedMoods.value.some(tag => story.mood.includes(tag))) return false
@@ -451,8 +599,9 @@ const galleryStyle = computed(() => ({
   '--story-accent': '#9588df'
 }))
 
-function moodTileStyle(entry) {
-  const max = Math.max(moodEntries.value[0]?.count || 1, 1)
+// 情绪 / 意象共用：按各自分类的最高数量归一化强调色浓度与字号
+function chipStyle(entry, entries) {
+  const max = Math.max(entries[0]?.count || 1, 1)
   const weight = Math.min(1, 0.45 + entry.count / max * 0.55)
   return {
     '--tile-accent': entry.accent,
@@ -499,32 +648,49 @@ watch(multiSelect, enabled => {
   if (selectedVisuals.value.length > 1) {
     selectedVisuals.value = selectedVisuals.value.slice(0, 1)
   }
+  if (selectedMonths.value.length > 1) {
+    selectedMonths.value = selectedMonths.value.slice(0, 1)
+  }
+})
+
+/*
+ * 切换月份（含切回全部）后清空下面的分类筛选：
+ * 已选的情绪 / 意象可能在新月份里根本不存在，留着会把结果直接筛空。
+ * 搜索关键词与月份选择同一行，不属于「下面的筛选」，予以保留。
+ */
+watch(selectedMonths, () => {
+  selectedMoods.value = []
+  selectedVisuals.value = []
 })
 
 function clearFilters() {
   keyword.value = ''
   selectedMoods.value = []
   selectedVisuals.value = []
-  selectedMonth.value = ''
+  selectedMonths.value = []
   pageSize.value = 24
 }
 
 function openStory(story) {
   activeStory.value = story
+  detailOverlay.open()
 }
 
 function closeDetail() {
-  activeStory.value = null
+  detailOverlay.close()
 }
 
-function openWallpaper() {
+async function openWallpaper() {
   if (!activeStory.value) return
   const date = activeStory.value.date
-  closeDetail()
+
+  // 先让详情抽屉走完回退，再打开壁纸详情，避免两个弹层叠在返回栈里。
+  await detailOverlay.closeAndWait()
+  activeStory.value = null
   emit('open', date)
 }
 
-watch([keyword, selectedMonth], () => {
+watch([keyword, selectedMonths], () => {
   pageSize.value = 24
 })
 
@@ -708,12 +874,16 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 10px;
   min-height: 320px;
-  color: var(--gallery-muted);
+  /* 加载 / 错误文案浮在氛围壁纸上，用主文字色而非 55% 透明度的弱化色 */
+  color: var(--gallery-text);
   font-size: 13px;
   text-align: center;
 }
 .gallery-loading p, .gallery-error p { margin: 0; }
-.gallery-loading span { font-size: 11px; opacity: 0.7; }
+
+.gallery-progress {
+  width: min(460px, 90%);
+}
 .gallery-error strong { color: var(--gallery-text); font-size: 15px; }
 .gallery-error button {
   margin-top: 6px;
@@ -726,16 +896,6 @@ onBeforeUnmount(() => {
   font-size: 12px;
   cursor: pointer;
 }
-.gallery-spinner {
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--gallery-border);
-  border-top-color: var(--story-accent);
-  border-radius: 50%;
-  animation: gallery-spin 0.9s linear infinite;
-}
-@keyframes gallery-spin { to { transform: rotate(360deg); } }
-
 /* 分区标题 */
 .gallery-section { margin-top: 8px; }
 .gallery-section-head {
@@ -747,103 +907,34 @@ onBeforeUnmount(() => {
 .gallery-section-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .gallery-section-head span { font-size: 11px; color: var(--gallery-muted); }
 
-/* 情绪地图：固定高度区域内部滚动，默认五行可见（滚动条样式在全局 style.css） */
-.mood-map-scroll {
-  position: relative;
-  height: 250px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 2px 10px 6px 2px;
-  -webkit-overflow-scrolling: touch;
-}
-.mood-map {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.mood-tile {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 16px;
-  border: 1px solid color-mix(in srgb, var(--tile-accent) 26%, var(--gallery-border));
-  border-radius: 12px;
+/* 情绪 / 画面意象 chip：沿用各自 entry 的强调色，浓度由数量归一化 */
+.mood-chip,
+.visual-chip {
+  border-color: color-mix(in srgb, var(--tile-accent) 30%, var(--gallery-border));
   background: color-mix(in srgb, var(--tile-accent) var(--tile-strength), var(--gallery-surface));
-  color: var(--gallery-text);
-  font: inherit;
-  font-size: var(--tile-size);
-  font-weight: 500;
-  cursor: pointer;
-  overflow: hidden;
-  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  font-size: var(--tile-size, 12px);
 }
-.mood-tile::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--tile-accent);
-  opacity: 0.75;
-  transition: width 0.2s ease;
+.mood-chip.active,
+.visual-chip.active {
+  border-color: var(--tile-accent);
+  background: color-mix(in srgb, var(--tile-accent) 34%, var(--gallery-surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tile-accent) 20%, transparent);
 }
-.mood-tile:hover { transform: translateY(-2px); }
-
-/* 选中态：描边加粗 + 双层光晕 + 更浓底色 + 加粗文字，一眼可辨 */
-.mood-tile.active {
-  border: 2px solid var(--tile-accent);
-  background: color-mix(in srgb, var(--tile-accent) 42%, var(--gallery-surface));
-  font-weight: 700;
-  color: var(--gallery-text);
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--tile-accent) 22%, transparent),
-    0 6px 18px color-mix(in srgb, var(--tile-accent) 28%, transparent);
-  transform: translateY(-1px);
-  z-index: 2;
-}
-.mood-tile.active::before { width: 5px; opacity: 1; }
-.mood-tile.active .mood-tile-count { color: var(--gallery-text); opacity: 0.8; }
-/* 选中时右上角显示对勾 */
-.mood-tile.active::after {
-  content: '✓';
-  position: absolute;
-  top: -1px;
-  right: 5px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--tile-accent);
-}
-.mood-tile-count {
+.chip-count {
+  margin-left: 5px;
   font-size: 10px;
-  color: var(--gallery-muted);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.gallery-expand {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  margin-top: 12px;
-  padding: 0 12px;
-  border: 1px solid var(--gallery-border);
-  border-radius: 9px;
-  background: transparent;
-  color: var(--gallery-muted);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition: color 0.2s ease, border-color 0.2s ease;
-}
-.gallery-expand:hover {
-  color: var(--gallery-text);
-  border-color: color-mix(in srgb, var(--story-accent) 45%, transparent);
-}
-.filter-chip-more {
-  border-style: dashed;
-  color: var(--story-accent);
+  /*
+   * 数量单独着色：跟随该情绪的强调色，画面意象等没有强调色时退回故事主色。
+   * 混主文字色压住亮度：60% 强调色保留彩度，40% 文字色保证 10px 小数字
+   * 在浅色/深色底上都读得清，又不抢标签主体。
+   */
+  color: color-mix(
+    in srgb,
+    var(--tile-accent, var(--story-accent)) 60%,
+    var(--gallery-text)
+  );
 }
 
 /* 筛选栏 */
@@ -1024,40 +1115,98 @@ onBeforeUnmount(() => {
 }
 .filter-clear:hover { color: var(--gallery-text); }
 
-.visual-block { margin-top: 16px; }
-.visual-block-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--gallery-border);
-}
-.visual-block-head h4 { margin: 0; font-size: 12px; font-weight: 600; }
-.visual-block-head span { font-size: 11px; color: var(--gallery-muted); }
-.filter-tags-scroll {
-  height: 206px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  margin-top: 10px;
-  padding-right: 10px;
-  -webkit-overflow-scrolling: touch;
-}
-.filter-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.filter-chip {
-  min-height: 27px;
-  padding: 0 11px;
+/* 可折叠分类面板 */
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
   border: 1px solid var(--gallery-border);
-  border-radius: 999px;
+  border-radius: 10px;
   background: transparent;
   color: var(--gallery-muted);
   font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.filter-toggle svg { width: 14px; height: 14px; flex: 0 0 14px; }
+.filter-toggle-chevron { transition: transform 0.22s ease; opacity: 0.7; }
+.filter-toggle.open {
+  color: var(--gallery-text);
+  border-color: color-mix(in srgb, var(--story-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--story-accent) 8%, transparent);
+}
+.filter-toggle.open .filter-toggle-chevron { transform: rotate(180deg); }
+.filter-toggle-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--story-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.filter-categories {
+  margin-top: 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--gallery-border);
+  /* 面板内滚轮不向外传递，页面上下滚动被隔离 */
+  overscroll-behavior: contain;
+}
+.filter-categories .gallery-section { margin-top: 14px; }
+.filter-categories .gallery-section + .gallery-section { margin-top: 18px; }
+
+/* 分类内容固定三行，按列向右排布，横向滚动查看 */
+.filter-tags-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  margin-top: 10px;
+  padding: 2px 2px 8px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+/* 三行独立 flex 行：chip 按自身内容宽度排布，间距固定，不会互相撑出空白 */
+.filter-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: max-content;
+  padding: 2px 0;
+}
+.filter-tags-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--gallery-border);
+  border-radius: 999px;
+  color: var(--gallery-muted);
+  font: inherit;
   font-size: 11px;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.18s ease;
+}
+/* 柔和底色：只给没有强调色的普通 chip，避免盖掉情绪/意象的配色 */
+.filter-chip:not(.mood-chip):not(.visual-chip) {
+  background: color-mix(in srgb, var(--gallery-surface-strong) 42%, transparent);
+}
+.filter-chip:not(.mood-chip):not(.visual-chip):hover {
+  background: color-mix(in srgb, var(--gallery-surface-strong) 68%, transparent);
 }
 .filter-chip:hover { color: var(--gallery-text); }
 .filter-chip.active {
@@ -1207,7 +1356,7 @@ onBeforeUnmount(() => {
 .gallery-more:hover { border-color: color-mix(in srgb, var(--story-accent) 45%, transparent); }
 .gallery-more span { font-size: 11px; color: var(--gallery-muted); }
 
-/* 详情抽屉 */
+/* 详情抽屉：桌面居中卡片，窄屏贴底（还原原有外观） */
 .story-detail-backdrop {
   position: fixed;
   inset: 0;
@@ -1309,10 +1458,17 @@ onBeforeUnmount(() => {
 .story-detail-open:hover { background: color-mix(in srgb, var(--detail-accent) 34%, rgba(255,255,255,0.08)); transform: translateY(-1px); }
 .story-detail-note { margin: 16px 0 0; font-size: 10px; color: rgba(255,255,255,0.32); }
 
-.story-detail-enter-active, .story-detail-leave-active { transition: opacity 0.2s ease; }
-.story-detail-enter-active .story-detail, .story-detail-leave-active .story-detail { transition: transform 0.24s cubic-bezier(.2,.8,.2,1), opacity 0.2s ease; }
+/* 保留弹性入场 / 退场动画，外观沿用上面的原版卡片 */
+.story-detail-enter-active, .story-detail-leave-active { transition: opacity 0.28s ease; }
+.story-detail-enter-active .story-detail {
+  transition: transform 0.46s cubic-bezier(0.18, 1.12, 0.32, 1), opacity 0.28s ease;
+}
+.story-detail-leave-active .story-detail {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.72, 0.18), opacity 0.24s ease;
+}
 .story-detail-enter-from, .story-detail-leave-to { opacity: 0; }
-.story-detail-enter-from .story-detail, .story-detail-leave-to .story-detail { opacity: 0; transform: translateY(12px) scale(0.985); }
+.story-detail-enter-from .story-detail { opacity: 0; transform: translateY(28px) scale(0.96); }
+.story-detail-leave-to .story-detail { opacity: 0; transform: translateY(18px) scale(0.98); }
 
 @media (max-width: 1100px) {
   .story-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1329,15 +1485,17 @@ onBeforeUnmount(() => {
   .story-card-media { aspect-ratio: 16 / 9; }
   .story-detail-backdrop { align-items: flex-end; padding: 0; }
   .story-detail { width: 100%; max-height: 88dvh; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  /* 贴底抽屉改为从屏幕底部弹性滑入 */
+  .story-detail-enter-from .story-detail,
+  .story-detail-leave-to .story-detail { transform: translateY(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mood-tile, .story-card, .story-card-media img, .story-detail-open,
+  .filter-chip, .story-card, .story-card-media img, .story-detail-open,
   .story-card-enter-active, .story-card-leave-active,
   .story-detail-enter-active, .story-detail-leave-active,
   .story-detail-enter-active .story-detail, .story-detail-leave-active .story-detail {
     transition: none;
   }
-  .gallery-spinner { animation: none; }
 }
 </style>

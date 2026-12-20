@@ -271,7 +271,12 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'card',
-    validator: value => ['card', 'viewer'].includes(value)
+    validator: value => ['card', 'viewer', 'hero'].includes(value)
+  },
+  // 自定义入口文案：主页主图固定叫「AI 视界」，而不是第一个意象词
+  label: {
+    type: String,
+    default: ''
   },
   // 离屏导出时复用同一套模板与样式，不显示交互按钮。
   exportMode: {
@@ -352,7 +357,7 @@ const visualTags = computed(() => normalizeTags(aiStory.value.visualElements))
  * 旧数据缺该字段、字段为空或内容无效时，仍沿用「AI 视界」。
  */
 const triggerLabel = computed(
-  () => visualTags.value[0] || 'AI 视界'
+  () => props.label || visualTags.value[0] || 'AI 视界'
 )
 
 // 只使用月度数据中的 preview
@@ -596,13 +601,16 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--ai-accent-2) 55%, white);
 }
 
-.ai-story-trigger--viewer {
+/* 详情页工具栏 / 首页主图：放大到与主图按钮同一档尺寸 */
+.ai-story-trigger--viewer,
+.ai-story-trigger--hero {
   min-height: 38px;
   padding: 0 14px;
   font-size: 12px;
 }
 
-.ai-story-trigger--viewer .ai-story-trigger-icon {
+.ai-story-trigger--viewer .ai-story-trigger-icon,
+.ai-story-trigger--hero .ai-story-trigger-icon {
   width: 16px;
   height: 16px;
 }

@@ -71,7 +71,8 @@ html.native-app .app-tabbar {
   transition: transform 0.26s cubic-bezier(.4, 0, .2, 1);
 }
 
-html.native-app .app.chrome-hidden .app-tabbar {
+html.native-app .app.chrome-hidden .app-tabbar,
+html.native-app .app-tabbar.is-hidden {
   transform: translateY(120%);
   pointer-events: none;
 }

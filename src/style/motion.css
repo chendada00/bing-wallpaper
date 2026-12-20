@@ -19,21 +19,18 @@
 .view-switch-enter-active,
 .view-switch-leave-active {
   transition:
-    opacity 0.32s var(--motion-smooth),
-    transform 0.38s var(--motion-spring),
-    filter 0.32s ease !important;
+    opacity 0.22s var(--motion-smooth),
+    transform 0.26s var(--motion-spring) !important;
 }
 
 .view-switch-enter-from {
   opacity: 0 !important;
-  transform: translateY(14px) scale(0.99) !important;
-  filter: blur(3px) !important;
+  transform: translateY(8px) !important;
 }
 
 .view-switch-leave-to {
   opacity: 0 !important;
-  transform: translateY(-10px) scale(0.99) !important;
-  filter: blur(3px) !important;
+  transform: translateY(-6px) !important;
 }
 
 
@@ -274,7 +271,45 @@
 
 
 /* =========================================================
-   7. 减少动态效果：统一降级
+   7. 大标题滚动收缩 / 渐显
+   ========================================================= */
+
+:root {
+  --title-shrink: 0;
+}
+
+/*
+ * 大标题：进入视图时渐显（只动透明度和滤镜），
+ * 滚动时由 App.vue 写入的 --title-shrink 统一收缩，两者互不覆盖。
+ */
+:is(
+  .brand-title,
+  .hero-brand h1,
+  .gallery-title,
+  .mb-page-head h1,
+  .dl-page-head h1,
+  .ab-page-head h1
+) {
+  transform-origin: left center;
+  transform: scale(calc(1 - var(--title-shrink, 0) * 0.1));
+  transition: transform 0.18s var(--motion-smooth);
+  animation: motion-title-reveal 0.55s var(--motion-spring) both;
+}
+
+@keyframes motion-title-reveal {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+
+/* =========================================================
+   8. 减少动态效果：统一降级
    ========================================================= */
 
 @media (prefers-reduced-motion: reduce) {
@@ -357,6 +392,19 @@
   .viewer-progress-bar::after,
   .ambient-background-layer.leaving,
   .ambient-background-layer.active:not(.leaving) {
+    animation: none !important;
+  }
+
+  :is(
+    .brand-title,
+    .hero-brand h1,
+    .gallery-title,
+    .mb-page-head h1,
+    .dl-page-head h1,
+    .ab-page-head h1
+  ) {
+    transform: none !important;
+    transition: none !important;
     animation: none !important;
   }
 }

@@ -4,8 +4,15 @@
       <div
         v-if="visible"
         class="viewer"
-        :style="viewerStyle"
+        :class="{
+          'is-swiping': swipeDragging,
+          'is-slide-animating': slideAnimating,
+          'is-slide-next': slideDirection === 'next',
+          'is-slide-prev': slideDirection === 'prev'
+        }"
+        :style="viewerRootStyle"
         @click.self="close"
+        v-on="viewerSwipeHandlers"
       >
         <!-- =====================================================
         * 主色调氛围背景
@@ -161,7 +168,15 @@
         * 唯一滚动区域
         * ===================================================== -->
         <div class="viewer-scroll">
-          <div class="viewer-content">
+          <!--
+            双页跟手轨道：当前页 + 相邻页预览同时随手指平移。
+            peek 页只展示 base64 占位图与标题，不加载高清图。
+          -->
+          <div
+            ref="viewerTrackRef"
+            class="viewer-track"
+          >
+          <div ref="viewerContentRef" class="viewer-content">
 
             <!-- ===================================================
             * 显示器 / 设备边框
@@ -555,6 +570,35 @@
 
             </div>
           </div>
+
+          <!-- 相邻页预览：与当前页同处一条轨道，滑动时从右侧 / 左侧同步进入 -->
+          <div
+            v-if="peekItem"
+            ref="viewerPeekRef"
+            class="viewer-peek"
+            aria-hidden="true"
+          >
+            <div
+              class="viewer-peek-frame"
+              :class="showDeviceFrame ? frameClass : ''"
+              :style="showDeviceFrame ? { '--peek-ratio': frameStyle.aspectRatio } : null"
+            >
+              <div class="viewer-peek-screen">
+                <img
+                  v-if="peekItem.base64"
+                  :src="peekItem.base64"
+                  alt=""
+                  class="viewer-peek-image"
+                >
+                <div class="viewer-peek-shade" />
+              </div>
+            </div>
+            <div class="viewer-peek-copy">
+              <time :datetime="peekItem.date">{{ peekItem.date }}</time>
+              <strong>{{ peekItem.title || peekItem.date }}</strong>
+            </div>
+          </div>
+          </div>
         </div>
       </div>
     </Transition>
@@ -564,6 +608,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -587,6 +632,7 @@ import FloatingToolbar from './FloatingToolbar.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 import WallpaperTargetDialog from './WallpaperTargetDialog.vue'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
+import { createSwipeHandlers } from '../composables/useSwipeGesture'
 
 const highResImageUrl = computed(() => {
   return getHighResImageUrl(
@@ -621,6 +667,292 @@ const emit = defineEmits([
   'close',
   'change'
 ])
+
+/*
+ * =========================================================
+ * 左右滑动切换壁纸（双页跟手轨道）
+ *
+ * 当前页与相邻页预览同处一条轨道，拖动时一起实时跟随手指：
+ * 当前页左移的同时，下一页从右侧同步进入（反向亦然）。
+ * 松手按「距离 + 速度」决定提交或弹簧回位；提交用惯性过渡，不突然跳转。
+ *
+ * 性能要点：ImageViewer 是几千行的重型组件，拖动时若每次 touchmove 都改
+ * 响应式状态，Vue 会逐帧 patch 整棵 VNode 树，在 WebView 上必然掉帧。
+ * 所以跟手阶段完全绕过 Vue：用 rAF 合并一帧内的 touchmove，直接把 CSS
+ * 变量写到轨道 DOM 上；只有「方向变化」「动画开/关」这类低频状态才走响应式。
+ *
+ * 注意：壁纸图片区是「移动壁纸」的专属手势区，不参与切换（见 shouldIgnore）。
+ * =========================================================
+ */
+const viewerTrackRef = ref(null)     // 双页轨道，拖动开始时测量一页宽度
+const viewerContentRef = ref(null)   // 当前页
+const viewerPeekRef = ref(null)      // 相邻页预览
+const swipeDragging = ref(false)     // 手指按下且横向主导 —— 关闭过渡，纯跟手
+const slideAnimating = ref(false)    // 提交 / 回位的惯性动画中 —— 开启过渡
+const peekDir = ref('')              // '' | 'next' | 'prev'
+const slideDirection = ref('')       // 按钮 / 键盘切换的入场方向
+
+let trackWidth = 0                   // 轨道宽度，拖动开始时测量
+let stepWidth = 0                    // 相邻页实际步距（当前页主视觉宽 + 呼吸间距）
+let dragStartSlideX = 0              // 中断弹簧回位时，接上当前可视位移
+let rafId = null
+let pendingDx = 0
+let pendingDy = 0
+let commitTimer = null
+let resetTimer = null
+let slideTimer = null
+let swipeCommitPending = false       // 提交引起的 item 变化，切换到新页后静默归位
+
+// 相邻页预览取壁纸数据（base64 占位图 + 标题 + 日期），无需加载高清图
+const peekItem = computed(() => {
+  if (!peekDir.value) return null
+  const index = currentIndex.value + (peekDir.value === 'next' ? 1 : -1)
+  return props.items[index] || null
+})
+
+/*
+ * 步距 = 当前页主视觉宽度 + 一点呼吸间距。
+ * 横屏 / 桌面下主视觉几乎占满轨道，步距就是一整页，行为不变；
+ * 竖屏设备边框只有 360px 宽，若仍按整页宽摆放相邻页，两页中间会空出
+ * 半屏，滑动时完全接不上。用真实主视觉宽度才能让两页始终紧邻。
+ */
+function measureTrack() {
+  const el = viewerTrackRef.value
+  trackWidth = el?.clientWidth || window.innerWidth || 1
+  const monitor = viewerContentRef.value?.querySelector?.('.viewer-monitor')
+  const visualWidth = monitor?.offsetWidth || trackWidth
+  const gap = Math.min(28, Math.max(16, trackWidth * 0.03))
+  stepWidth = Math.min(trackWidth, visualWidth + gap)
+}
+
+/*
+ * 直接写元素的 transform / opacity。
+ * 不用继承型 CSS 自定义变量：改祖先上的变量会让整棵子树逐帧重算样式，
+ * 在这个大组件里比 Vue 重渲染还卡。transform 走合成层，不触发重排重绘。
+ */
+function writeTrackVars(x, progress) {
+  const track = viewerTrackRef.value
+  const cur = viewerContentRef.value
+  const peek = viewerPeekRef.value
+  if (track) track.style.transform = `translate3d(${x}px, 0, 0)`
+  if (cur) {
+    cur.style.transform = `scale(${(1 - progress * 0.05).toFixed(3)})`
+    cur.style.opacity = (1 - progress * 0.4).toFixed(3)
+  }
+  if (peek) {
+    // 用 px 步距而不是 translateX(100%)：竖屏下相邻页要贴着当前页进入
+    const offset = peekDir.value === 'prev' ? -stepWidth : stepWidth
+    peek.style.transform =
+      `translate3d(${offset}px, 0, 0) scale(${(0.94 + progress * 0.06).toFixed(3)})`
+    peek.style.opacity = (0.35 + progress * 0.65).toFixed(3)
+  }
+}
+
+// 读取轨道当前真实位移（动画中间态），用于手势中断时无缝接手
+function currentTrackX() {
+  const el = viewerTrackRef.value
+  if (!el) return 0
+  try {
+    const transform = window.getComputedStyle(el).transform
+    if (!transform || transform === 'none') return 0
+    return new DOMMatrixReadOnly(transform).m41 || 0
+  } catch {
+    return 0
+  }
+}
+
+function clearSlideTimers() {
+  if (commitTimer) { clearTimeout(commitTimer); commitTimer = null }
+  if (resetTimer) { clearTimeout(resetTimer); resetTimer = null }
+}
+
+function cancelDragFrame() {
+  if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null }
+}
+
+/*
+ * Vue 更新 class 要等微任务，紧跟其后的写样式可能仍被上一状态的
+ * transition 接管。跟手 / 归位时用 inline transition 强制关掉或交还 CSS。
+ */
+function setInstantTransition(on) {
+  const els = [viewerTrackRef.value, viewerContentRef.value, viewerPeekRef.value]
+  for (const el of els) {
+    if (el) el.style.transition = on ? 'none' : ''
+  }
+}
+
+function resetSlide() {
+  clearSlideTimers()
+  cancelDragFrame()
+  slideAnimating.value = false
+  swipeDragging.value = false
+  peekDir.value = ''
+  viewerTrackRef.value?.style.removeProperty('--peek-offset')
+  // 提交后 item 已换成新页，必须瞬间归位，不能出现回滑
+  setInstantTransition(true)
+  writeTrackVars(0, 0)
+  requestAnimationFrame(() => setInstantTransition(false))
+}
+
+/* rAF 中真正应用一帧的位移；方向变化才动响应式状态 */
+function applyDrag(dx, dy) {
+  // 横向未占主导时完全不接管，纵向滚动交给 viewer-scroll
+  if (Math.abs(dx) <= Math.abs(dy)) return
+
+  if (!swipeDragging.value) swipeDragging.value = true
+
+  const direction = dx < 0 ? 'next' : 'prev'
+  const canSwitch = direction === 'next' ? hasNext.value : hasPrevious.value
+
+  if (!canSwitch) {
+    if (peekDir.value !== '') peekDir.value = ''
+    writeTrackVars(dragStartSlideX + dx * 0.22, 0)
+    return
+  }
+
+  if (peekDir.value !== direction) {
+    peekDir.value = direction
+    // peek 元素首帧由 CSS 定位，这里同步步距，避免第一帧落在整页宽之外
+    viewerTrackRef.value?.style.setProperty(
+      '--peek-offset',
+      `${direction === 'prev' ? -stepWidth : stepWidth}px`
+    )
+  }
+  const x = dragStartSlideX + dx
+  writeTrackVars(x, Math.min(1, Math.abs(x) / stepWidth))
+}
+
+const viewerSwipeHandlers = createSwipeHandlers({
+  threshold: 46,
+  verticalRatio: 1.4,
+  ignoreEdgeStart: true,
+  maxDuration: 2400,
+  // 提交动画期间不接收新手势（避免重复切换）；弹簧回位可以被新滑动中断
+  enabled: () =>
+    props.visible &&
+    !guideVisible.value &&
+    !wallpaperTargetDialogVisible.value &&
+    !commitTimer,
+  /*
+   * 壁纸图片区是「移动/调整壁纸显示区域」的专属手势区，不参与左右切换。
+   * 只在 App 设备边框模式下忽略图片区（此时 deviceDragHandlers 负责拖动焦点）；
+   * 浏览器里图片区仍可滑动切换。
+   */
+  shouldIgnore: event =>
+    showDeviceFrame.value &&
+    Boolean(event.target?.closest?.('.viewer-image-wrapper')),
+  onDragStart() {
+    clearSlideTimers()
+    cancelDragFrame()
+    measureTrack()
+    viewerTrackRef.value?.style.setProperty('--peek-offset', `${stepWidth}px`)
+    // 中断未完成的弹簧回位时，从当前可视位移接着走，避免跳帧
+    dragStartSlideX = slideAnimating.value ? currentTrackX() : 0
+    peekDir.value = ''
+    slideAnimating.value = false
+    // 跟手全程无过渡；交还 CSS transition 在 onDragEnd 里做
+    setInstantTransition(true)
+    writeTrackVars(dragStartSlideX, Math.min(1, Math.abs(dragStartSlideX) / stepWidth))
+  },
+  onDragMove(dx, dy) {
+    pendingDx = dx
+    pendingDy = dy
+    if (rafId !== null) return
+    rafId = requestAnimationFrame(() => {
+      rafId = null
+      applyDrag(pendingDx, pendingDy)
+    })
+  },
+  onDragEnd(dx, dy, event, details) {
+    cancelDragFrame()
+    setInstantTransition(false)
+    swipeDragging.value = false
+    const direction = peekDir.value
+
+    // 先置为动画态（Vue 会在 nextTick 更新 class），再改变量，
+    // 保证这一帧走的是 CSS transition 而不是瞬间跳变。
+    slideAnimating.value = true
+    const settle = () => writeTrackVars(0, 0)
+
+    if (!direction || !peekItem.value) {
+      // 无相邻页 / 纯纵向：弹簧回位
+      void nextTick(settle)
+      resetTimer = window.setTimeout(() => {
+        slideAnimating.value = false
+        peekDir.value = ''
+        resetTimer = null
+      }, 300)
+      return
+    }
+
+    const velocity = Math.abs(dx) / Math.max(details?.duration || 300, 1)
+    const shouldCommit =
+      Math.abs(dx) > stepWidth * 0.28 ||
+      (velocity > 0.45 && Math.abs(dx) > 36)
+
+    if (shouldCommit) {
+      // 惯性滑向目标页：步距与 peek 一致，新页正好落在当前页的位置
+      const targetX = direction === 'next' ? -stepWidth : stepWidth
+      void nextTick(() => writeTrackVars(targetX, 1))
+      commitTimer = window.setTimeout(() => {
+        commitTimer = null
+        const target = props.items[
+          currentIndex.value + (direction === 'next' ? 1 : -1)
+        ]
+        if (!target) {
+          resetSlide()
+          return
+        }
+        swipeCommitPending = true
+        emit('change', target)
+        // 兜底：父级若因故没有更新 item，不能把轨道留在屏幕外
+        resetTimer = window.setTimeout(() => {
+          resetTimer = null
+          if (!swipeCommitPending) return
+          swipeCommitPending = false
+          resetSlide()
+        }, 600)
+      }, 300)
+    } else {
+      // 未达阈值：弹簧回位
+      void nextTick(settle)
+      resetTimer = window.setTimeout(() => {
+        slideAnimating.value = false
+        peekDir.value = ''
+        resetTimer = null
+      }, 300)
+    }
+  }
+})
+
+const viewerRootStyle = computed(() => ({ ...viewerStyle.value }))
+
+watch(
+  () => props.item?.date,
+  (date, previousDate) => {
+    if (!date || !previousDate || date === previousDate) return
+
+    // 滑动提交引起的切换：item 已更新为新页，静默归位（无入场动画），
+    // 视觉上新页正好停在 peek 的位置，衔接自然。
+    if (swipeCommitPending) {
+      swipeCommitPending = false
+      resetSlide()
+      return
+    }
+
+    // 按钮 / 键盘切换：保留短促的入场动画
+    if (slideAnimating.value) resetSlide()
+    const nextIndex = props.items.findIndex(item => item.date === date)
+    const previousIndex = props.items.findIndex(item => item.date === previousDate)
+    slideDirection.value = nextIndex > previousIndex ? 'next' : 'prev'
+
+    if (slideTimer) clearTimeout(slideTimer)
+    slideTimer = window.setTimeout(() => {
+      slideDirection.value = ''
+      slideTimer = null
+    }, 280)
+  }
+)
 
 /*
  * =========================================================
@@ -2481,6 +2813,11 @@ onBeforeUnmount(() => {
     clearTimeout(operationToastTimer)
     operationToastTimer = null
   }
+
+  if (slideTimer) {
+    clearTimeout(slideTimer)
+    slideTimer = null
+  }
 })
 </script>
 
@@ -2831,6 +3168,194 @@ onBeforeUnmount(() => {
   flex-direction: column;
 
   align-items: center;
+
+  transform: scale(1);
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------
+ * 双页跟手轨道
+ *
+ * .viewer-track 整体横向平移，当前页与相邻页一起实时跟随手指；
+ * 两页各自做轻微缩放 / 透明度变化形成空间层次。
+ * 手指按住（is-swiping）时没有任何过渡；松手后（is-slide-animating）
+ * 才开启惯性 / 弹簧过渡，避免跟手出现延迟。
+ * --------------------------------------------------------- */
+.viewer-track {
+  position: relative;
+  width: 100%;
+  /* 明确高度，让内部 .viewer-content 的 min-height:100% 与原来一致 */
+  height: 100%;
+  min-height: 100%;
+  transform: translate3d(0, 0, 0);
+}
+
+.viewer.is-slide-animating .viewer-track {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.viewer.is-slide-animating .viewer-content,
+.viewer.is-slide-animating .viewer-peek {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease;
+}
+
+/* 相邻页预览：绝对定位在轨道内，靠 translateX 放到当前页右侧 / 左侧 */
+.viewer-peek {
+  position: absolute;
+  top: 0;
+  left: 0;
+
+  width: 100%;
+  min-height: 100%;
+
+  box-sizing: border-box;
+  padding: 0 0 56px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* 当前页内容从轨道顶部开始，peek 必须同样顶对齐，竖屏下两页才在同一水平线 */
+  justify-content: flex-start;
+  gap: 16px;
+
+  pointer-events: none;
+  transform: translateX(var(--peek-offset, 100%)) scale(0.94);
+  opacity: 0.35;
+}
+
+.viewer-peek-frame {
+  position: relative;
+  width: min(760px, 88%);
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+/*
+ * 设备边框模式下，相邻页要沿用当前页的机身比例与尺寸：
+ * 竖屏是 360px 宽的竖手机，横屏是 720px 宽的横手机。
+ * 若沿用默认的 16/9 横框，竖屏滑动时会出现一个宽扁色块，
+ * 与竖直手机边框完全接不上（横屏恰好接近，所以一直没暴露）。
+ */
+.viewer-peek-frame.is-phone,
+.viewer-peek-frame.is-tablet {
+  box-sizing: border-box;
+  padding: 9px;
+  border: 0;
+  border-radius: 34px;
+  aspect-ratio: var(--peek-ratio, 9 / 16);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 36%),
+    linear-gradient(145deg, #f8f9fb 0%, #e6e9ee 36%, #cfd4dd 70%, #b2b9c5 100%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.viewer-peek-frame.is-phone.is-portrait,
+.viewer-peek-frame.is-tablet.is-portrait {
+  width: min(360px, 88%);
+}
+
+.viewer-peek-frame.is-phone.is-landscape,
+.viewer-peek-frame.is-tablet.is-landscape {
+  width: min(720px, 88%);
+  border-radius: 26px;
+}
+
+.viewer-peek-frame.is-phone .viewer-peek-screen,
+.viewer-peek-frame.is-tablet .viewer-peek-screen {
+  border-radius: 26px;
+}
+
+html[data-theme="dark"] .viewer-peek-frame.is-phone,
+html[data-theme="dark"] .viewer-peek-frame.is-tablet {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 38%),
+    linear-gradient(145deg, #34383f 0%, #262a30 42%, #191c21 100%);
+}
+
+.viewer-peek-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer-peek-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(1px) saturate(0.92);
+  transform: scale(1.02);
+}
+
+.viewer-peek-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.3));
+}
+
+.viewer-peek-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 20px;
+  color: rgba(255, 255, 255, 0.86);
+  text-align: center;
+}
+
+.viewer-peek-copy time {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  opacity: 0.65;
+}
+
+.viewer-peek-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer.is-slide-animating .viewer-track,
+  .viewer.is-slide-animating .viewer-content,
+  .viewer.is-slide-animating .viewer-peek {
+    transition-duration: 0.01ms;
+  }
+}
+
+/* 滑动 / 按钮 / 方向键切换后的短促入场，方向由日期顺序决定 */
+.viewer.is-slide-next .viewer-monitor {
+  animation: viewer-slide-next 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.viewer.is-slide-prev .viewer-monitor {
+  animation: viewer-slide-prev 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes viewer-slide-next {
+  from {
+    opacity: 0.55;
+    transform: translateX(38px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes viewer-slide-prev {
+  from {
+    opacity: 0.55;
+    transform: translateX(-38px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
 }
 
 
@@ -5165,6 +5690,15 @@ onBeforeUnmount(() => {
   .viewer-transition-enter-active .viewer-nav,
   .viewer-transition-leave-active .viewer-nav {
     transition-duration: 0.01ms;
+  }
+
+  .viewer-content {
+    transition: none;
+  }
+
+  .viewer.is-slide-next .viewer-monitor,
+  .viewer.is-slide-prev .viewer-monitor {
+    animation: none;
   }
 }
 
