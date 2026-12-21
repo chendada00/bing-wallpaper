@@ -663,13 +663,21 @@ html[data-theme="dark"] .ambient-background-overlay::after {
   padding: 0 12px;
 
   color: #fff;
-  background: var(--hero-accent-soft, rgba(20, 20, 20, 0.24));
+  /* 深色半透明垫底 + 主色调叠加：浅色壁纸（天空/雪地）下白字也能看清，
+     不再融进高亮背景。用 gradient 承载主色半透明（颜色不能做多背景的前层），
+     最后一层纯色垫底；主色调着色与描边照旧保留。 */
+  background:
+    linear-gradient(var(--hero-accent-soft, rgba(20, 20, 20, 0.24)), var(--hero-accent-soft, rgba(20, 20, 20, 0.24))),
+    rgba(10, 12, 16, 0.38);
 
   border: 1px solid var(--hero-accent, rgba(255, 255, 255, 0.28));
   border-radius: 999px;
 
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+
+  /* 文字阴影兜底：任何壁纸明暗下白字都有清晰描边 */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 
   font-size: 11px;
   white-space: nowrap;
@@ -685,15 +693,16 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 
   border-radius: 50%;
 
-  background: var(--hero-accent-strong, #fff);
+  background: var(--hero-accent, #fff);
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
 }
 
 
-/* 节日徽标沿用朴素胶囊形制，改由壁纸主色调着色 */
+/* 节日徽标沿用朴素胶囊形制，保留主色调描边与叠加着色。
+   字色与底色不再随壁纸主色自适应：主色偏暗时 --hero-accent-strong 会被算成
+   近白色，叠在白色半透明底 + 浅色天空上会完全看不见（「有时候看不清」的根源）。
+   统一继承 .hero-label 的深色垫底 + 白字 + 黑色文字阴影，任何壁纸下对比度稳定。 */
 .hero-festival-badge {
-  color: var(--hero-accent-strong, #fff);
-  background: var(--hero-accent-soft, rgba(255, 255, 255, 0.2));
   border-color: var(--hero-accent, rgba(255, 255, 255, 0.4));
   font-weight: 700;
 }
@@ -826,8 +835,11 @@ html[data-theme="dark"] .hero-image {
 
   padding: 3px 9px;
 
-  color: rgba(255, 255, 255, 0.92);
-  background: var(--hero-accent-soft, rgba(255, 255, 255, 0.16));
+  color: rgba(255, 255, 255, 0.96);
+  /* 同 hero-label：深色垫底 + 主色调叠加，浅色壁纸下白字也看得清 */
+  background:
+    linear-gradient(var(--hero-accent-soft, rgba(255, 255, 255, 0.16)), var(--hero-accent-soft, rgba(255, 255, 255, 0.16))),
+    rgba(10, 12, 16, 0.38);
   border: 1px solid var(--hero-accent, rgba(255, 255, 255, 0.3));
   border-radius: 999px;
 
@@ -837,6 +849,8 @@ html[data-theme="dark"] .hero-image {
 
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
 .hero-countdown-dot {
@@ -845,11 +859,13 @@ html[data-theme="dark"] .hero-image {
   flex: 0 0 5px;
 
   border-radius: 50%;
-  background: var(--hero-accent-strong, #fff);
+  /* 色点用描边主色（偏亮），避免自适应主色偏暗时在深色垫底上消失 */
+  background: var(--hero-accent, #fff);
 }
 
 .hero-countdown-chip strong {
-  color: var(--hero-accent-strong, #fff);
+  /* 同节日徽标：数字不用自适应主色做字色，统一白字并继承胶囊的黑色文字阴影 */
+  color: #fff;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
