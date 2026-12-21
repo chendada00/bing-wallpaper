@@ -1008,8 +1008,10 @@ html:not(.is-touch-device) .ai-story-dialog-leave-to .ai-story-dialog {
   .ai-story-backdrop {
     align-items: flex-end;
     padding: 0;
-    /* 触屏没有 blur 兜底，用实底避免底层首页透出（原 .58 会透出清晰首页） */
-    background: rgba(9,10,14,.98);
+    /* 半透明底：入场动画已在源头去掉（触屏瞬间到位），不再有半透明中间帧闪屏。
+       这里保留一点通透感；因触屏无 blur 兜底，不透明度不宜过低，否则会清晰
+       透出底层首页卡片。想要更透/更实，调这里第二个数值即可。 */
+    background: rgba(9,10,14,.88);
   }
 
   .ai-story-dialog {

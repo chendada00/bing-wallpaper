@@ -1493,8 +1493,10 @@ html:not(.is-touch-device) .story-detail-leave-to .story-detail { opacity: 0; tr
   .story-detail-backdrop {
     align-items: flex-end;
     padding: 0;
-    /* 触屏没有 blur 兜底，用实底避免底层首页透出（原 .66 会透出清晰首页） */
-    background: rgba(9,10,14,.98);
+    /* 半透明底：入场动画已在源头去掉（触屏瞬间到位），不再有半透明中间帧闪屏。
+       保留一点通透感；触屏无 blur 兜底，不透明度不宜过低，否则会清晰透出
+       底层首页卡片。想要更透/更实，调这里第二个数值即可。 */
+    background: rgba(9,10,14,.88);
   }
   .story-detail { width: 100%; max-height: 88dvh; border-radius: 20px 20px 0 0; border-bottom: 0; }
   /* 贴底抽屉从屏幕底部滑入：仅桌面声明动画，触屏端该过渡已不生效，无需位移初始态 */
