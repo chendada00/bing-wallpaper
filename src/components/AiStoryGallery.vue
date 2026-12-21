@@ -1458,17 +1458,24 @@ onBeforeUnmount(() => {
 .story-detail-open:hover { background: color-mix(in srgb, var(--detail-accent) 34%, rgba(255,255,255,0.08)); transform: translateY(-1px); }
 .story-detail-note { margin: 16px 0 0; font-size: 10px; color: rgba(255,255,255,0.32); }
 
-/* 保留弹性入场 / 退场动画，外观沿用上面的原版卡片 */
-.story-detail-enter-active, .story-detail-leave-active { transition: opacity 0.28s ease; }
-.story-detail-enter-active .story-detail {
+/*
+ * 弹性入场 / 退场动画只在非触屏设备声明。
+ * 原因同 AiStoryPanel：opacity 过渡加在遮罩 (.story-detail-backdrop) 本体上，
+ * 淡入中间帧遮罩半透明，触屏端禁用了 blur 后底层首页会透出来形成「两层叠加」
+ * 闪。触屏设备不声明这些动画，弹窗瞬间到位；桌面端动画完全不变。
+ */
+html:not(.is-touch-device) .story-detail-enter-active,
+html:not(.is-touch-device) .story-detail-leave-active { transition: opacity 0.28s ease; }
+html:not(.is-touch-device) .story-detail-enter-active .story-detail {
   transition: transform 0.46s cubic-bezier(0.18, 1.12, 0.32, 1), opacity 0.28s ease;
 }
-.story-detail-leave-active .story-detail {
+html:not(.is-touch-device) .story-detail-leave-active .story-detail {
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.72, 0.18), opacity 0.24s ease;
 }
-.story-detail-enter-from, .story-detail-leave-to { opacity: 0; }
-.story-detail-enter-from .story-detail { opacity: 0; transform: translateY(28px) scale(0.96); }
-.story-detail-leave-to .story-detail { opacity: 0; transform: translateY(18px) scale(0.98); }
+html:not(.is-touch-device) .story-detail-enter-from,
+html:not(.is-touch-device) .story-detail-leave-to { opacity: 0; }
+html:not(.is-touch-device) .story-detail-enter-from .story-detail { opacity: 0; transform: translateY(28px) scale(0.96); }
+html:not(.is-touch-device) .story-detail-leave-to .story-detail { opacity: 0; transform: translateY(18px) scale(0.98); }
 
 @media (max-width: 1100px) {
   .story-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1483,11 +1490,16 @@ onBeforeUnmount(() => {
   .gallery-filter { padding: 14px; }
   .story-grid { grid-template-columns: 1fr; gap: 12px; }
   .story-card-media { aspect-ratio: 16 / 9; }
-  .story-detail-backdrop { align-items: flex-end; padding: 0; }
+  .story-detail-backdrop {
+    align-items: flex-end;
+    padding: 0;
+    /* 触屏没有 blur 兜底，用实底避免底层首页透出（原 .66 会透出清晰首页） */
+    background: rgba(9,10,14,.98);
+  }
   .story-detail { width: 100%; max-height: 88dvh; border-radius: 20px 20px 0 0; border-bottom: 0; }
-  /* 贴底抽屉改为从屏幕底部弹性滑入 */
-  .story-detail-enter-from .story-detail,
-  .story-detail-leave-to .story-detail { transform: translateY(100%); }
+  /* 贴底抽屉从屏幕底部滑入：仅桌面声明动画，触屏端该过渡已不生效，无需位移初始态 */
+  html:not(.is-touch-device) .story-detail-enter-from .story-detail,
+  html:not(.is-touch-device) .story-detail-leave-to .story-detail { transform: translateY(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

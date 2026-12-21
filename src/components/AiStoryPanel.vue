@@ -972,23 +972,34 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--ai-accent) 60%, #999);
 }
 
-.ai-story-dialog-enter-active,
-.ai-story-dialog-leave-active {
+/*
+ * 入场 / 退场动画只在非触屏设备声明。
+ *
+ * 为什么会闪：这组 opacity 过渡加在遮罩 (.ai-story-backdrop) 本体上，淡入的
+ * 每一帧遮罩都是半透明的，底下的首页会透出来 —— 就是「首页 + 弹窗两层叠加」。
+ * 桌面端 backdrop-filter 的 blur 把底层糊掉了所以看不见；触屏端为性能禁用了
+ * blur，清晰首页就暴露出来，硬改背景色也无效（opacity<1 时任何颜色都半透明）。
+ *
+ * 根治：触屏设备根本不声明这些动画类，弹窗瞬间到位、没有任何半透明中间帧；
+ * 桌面端动画完全不变。不在全局用 !important 压制，源头按设备正确声明。
+ */
+html:not(.is-touch-device) .ai-story-dialog-enter-active,
+html:not(.is-touch-device) .ai-story-dialog-leave-active {
   transition: opacity .2s ease;
 }
 
-.ai-story-dialog-enter-active .ai-story-dialog,
-.ai-story-dialog-leave-active .ai-story-dialog {
+html:not(.is-touch-device) .ai-story-dialog-enter-active .ai-story-dialog,
+html:not(.is-touch-device) .ai-story-dialog-leave-active .ai-story-dialog {
   transition: transform .24s cubic-bezier(.2,.8,.2,1), opacity .2s ease;
 }
 
-.ai-story-dialog-enter-from,
-.ai-story-dialog-leave-to {
+html:not(.is-touch-device) .ai-story-dialog-enter-from,
+html:not(.is-touch-device) .ai-story-dialog-leave-to {
   opacity: 0;
 }
 
-.ai-story-dialog-enter-from .ai-story-dialog,
-.ai-story-dialog-leave-to .ai-story-dialog {
+html:not(.is-touch-device) .ai-story-dialog-enter-from .ai-story-dialog,
+html:not(.is-touch-device) .ai-story-dialog-leave-to .ai-story-dialog {
   opacity: 0;
   transform: translateY(12px) scale(.985);
 }
@@ -997,7 +1008,8 @@ onBeforeUnmount(() => {
   .ai-story-backdrop {
     align-items: flex-end;
     padding: 0;
-    background: rgba(5,7,12,.58);
+    /* 触屏没有 blur 兜底，用实底避免底层首页透出（原 .58 会透出清晰首页） */
+    background: rgba(9,10,14,.98);
   }
 
   .ai-story-dialog {

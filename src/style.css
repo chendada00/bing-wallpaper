@@ -107,12 +107,19 @@ body {
  * 玻璃模糊、全屏滤镜与混色会强制 GPU 反复回读背景，滚动、弹窗和图片
  * 切换时容易出现局部白/黑闪。触屏端保留半透明底色与圆角，但不再实时
  * 模糊背景，也不长期预留大型合成层；桌面端视觉效果不变。
+ *
+ * 同时全局关闭触摸按压高亮：只有 <button> 单独设了 transparent，但卡片
+ * <article class="wallpaper-card"> 和图片 <img> 没有，默认 tap-highlight
+ * 是 rgba(0,0,0,.18)。手指点卡片上的「AI 视界」按钮时接触面常落在图片上，
+ * 浏览器就给整张可点击卡片渲染一块 18% 黑色高亮，弹窗瞬间弹出后这块高亮
+ * 还没消 —— 表现就是「被点的那块图片区域闪一下」。触屏端对所有元素关掉它。
  */
 html.is-touch-device *,
 html.is-touch-device *::before,
 html.is-touch-device *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  -webkit-tap-highlight-color: transparent !important;
   will-change: auto !important;
 }
 
@@ -128,6 +135,12 @@ html.is-touch-device .viewer-glass-bg::after {
 html.is-touch-device .ambient-background-layer {
   filter: blur(12px) saturate(1.05) !important;
 }
+
+/*
+ * AI 视界 / 故事详情弹窗的闪屏已在各自的组件里从源头修复：过渡动画用
+ * html:not(.is-touch-device) 正向限定在桌面，触屏端不声明任何过渡类，
+ * 遮罩实底也写进了组件的窄屏媒体查询。这里不再需要全局 !important 压制。
+ */
 
 
 /* ================================

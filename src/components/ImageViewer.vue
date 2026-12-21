@@ -2851,53 +2851,54 @@ onBeforeUnmount(() => {
 
 
 /* =========================================================
- * 查看器整体背景淡入淡出
+ * 查看器入场 / 退场动画
+ *
+ * 与 AI 视界弹窗同一病根：这组 opacity 过渡加在查看器根元素 (.viewer) 本体，
+ * 淡入的每一帧整个遮罩都是半透明的，底层首页会透出来 —— 触屏端为性能禁用了
+ * backdrop-filter 的 blur，清晰首页就暴露成「点图片闪一下」。桌面端有 blur
+ * 兜底所以不闪。硬改背景色无效：opacity<1 时任何颜色都半透明。
+ *
+ * 根治：动画只在非触屏设备声明，触屏端源码里根本没有过渡类，查看器瞬间到位、
+ * 不产生任何半透明中间帧；桌面端动画完全不变。不在全局用 !important 压制。
  * ========================================================= */
 
-.viewer-transition-enter-active,
-.viewer-transition-leave-active {
+/* 查看器整体背景淡入淡出 */
+html:not(.is-touch-device) .viewer-transition-enter-active,
+html:not(.is-touch-device) .viewer-transition-leave-active {
   transition: opacity 0.32s ease;
 }
 
-.viewer-transition-enter-from,
-.viewer-transition-leave-to {
+html:not(.is-touch-device) .viewer-transition-enter-from,
+html:not(.is-touch-device) .viewer-transition-leave-to {
   opacity: 0;
 }
 
-.viewer-transition-enter-to,
-.viewer-transition-leave-from {
+html:not(.is-touch-device) .viewer-transition-enter-to,
+html:not(.is-touch-device) .viewer-transition-leave-from {
   opacity: 1;
 }
 
-
-/* =========================================================
- * 氛围背景动画
- * ========================================================= */
-
-.viewer-transition-enter-active .viewer-color-bg,
-.viewer-transition-leave-active .viewer-color-bg {
+/* 氛围背景动画 */
+html:not(.is-touch-device) .viewer-transition-enter-active .viewer-color-bg,
+html:not(.is-touch-device) .viewer-transition-leave-active .viewer-color-bg {
   transition: opacity 0.45s ease;
 }
 
-.viewer-transition-enter-from .viewer-color-bg,
-.viewer-transition-leave-to .viewer-color-bg {
+html:not(.is-touch-device) .viewer-transition-enter-from .viewer-color-bg,
+html:not(.is-touch-device) .viewer-transition-leave-to .viewer-color-bg {
   opacity: 0;
 }
 
-
-/* =========================================================
- * 显示器主体动画
- * ========================================================= */
-
-.viewer-transition-enter-active .viewer-monitor,
-.viewer-transition-leave-active .viewer-monitor {
+/* 显示器主体动画 */
+html:not(.is-touch-device) .viewer-transition-enter-active .viewer-monitor,
+html:not(.is-touch-device) .viewer-transition-leave-active .viewer-monitor {
   transition:
     opacity 0.45s ease,
     transform 0.45s cubic-bezier(.22, 1, .36, 1);
 }
 
-.viewer-transition-enter-from .viewer-monitor,
-.viewer-transition-leave-to .viewer-monitor {
+html:not(.is-touch-device) .viewer-transition-enter-from .viewer-monitor,
+html:not(.is-touch-device) .viewer-transition-leave-to .viewer-monitor {
   opacity: 0;
 
   transform:
@@ -2905,8 +2906,8 @@ onBeforeUnmount(() => {
     scale(0.97);
 }
 
-.viewer-transition-enter-to .viewer-monitor,
-.viewer-transition-leave-from .viewer-monitor {
+html:not(.is-touch-device) .viewer-transition-enter-to .viewer-monitor,
+html:not(.is-touch-device) .viewer-transition-leave-from .viewer-monitor {
   opacity: 1;
 
   transform:
@@ -2914,29 +2915,25 @@ onBeforeUnmount(() => {
     scale(1);
 }
 
-
-/* =========================================================
- * 关闭按钮、左右切换按钮
- * ========================================================= */
-
-.viewer-transition-enter-active .viewer-close,
-.viewer-transition-leave-active .viewer-close,
-.viewer-transition-enter-active .viewer-nav,
-.viewer-transition-leave-active .viewer-nav {
+/* 关闭按钮、左右切换按钮 */
+html:not(.is-touch-device) .viewer-transition-enter-active .viewer-close,
+html:not(.is-touch-device) .viewer-transition-leave-active .viewer-close,
+html:not(.is-touch-device) .viewer-transition-enter-active .viewer-nav,
+html:not(.is-touch-device) .viewer-transition-leave-active .viewer-nav {
   transition: opacity 0.3s ease;
 }
 
-.viewer-transition-enter-from .viewer-close,
-.viewer-transition-leave-to .viewer-close,
-.viewer-transition-enter-from .viewer-nav,
-.viewer-transition-leave-to .viewer-nav {
+html:not(.is-touch-device) .viewer-transition-enter-from .viewer-close,
+html:not(.is-touch-device) .viewer-transition-leave-to .viewer-close,
+html:not(.is-touch-device) .viewer-transition-enter-from .viewer-nav,
+html:not(.is-touch-device) .viewer-transition-leave-to .viewer-nav {
   opacity: 0;
 }
 
-.viewer-transition-enter-to .viewer-close,
-.viewer-transition-leave-from .viewer-close,
-.viewer-transition-enter-to .viewer-nav,
-.viewer-transition-leave-from .viewer-nav {
+html:not(.is-touch-device) .viewer-transition-enter-to .viewer-close,
+html:not(.is-touch-device) .viewer-transition-leave-from .viewer-close,
+html:not(.is-touch-device) .viewer-transition-enter-to .viewer-nav,
+html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
   opacity: 1;
 }
 
@@ -5934,9 +5931,10 @@ html[data-theme="dark"] .viewer-monitor-brand {
 
 /* =========================================================
    触屏降级：打开预览时的闪屏/图片撕裂
-   根因是 blur(100px) + mix-blend-mode + 无限 transform 动画 +
-   soft-light 噪点在同一层被 opacity 过渡反复合成。
-   移动端保留静态玻璃底色，去掉高成本混合与持续动画。
+   入场/退场动画已在上方用 html:not(.is-touch-device) 正向限定为桌面专用，
+   触屏端不声明任何 viewer-transition 过渡，查看器瞬间到位，不再有半透明
+   中间帧透出底层首页。这里只保留与动画无关的性能降级：降 blur 成本、去掉
+   高成本混合与软光噪点层。
    ========================================================= */
 @media (hover: none), (pointer: coarse) {
   .viewer-color-bg {
@@ -5949,31 +5947,6 @@ html[data-theme="dark"] .viewer-monitor-brand {
   .viewer-glass-bg::after {
     display: none !important;
     animation: none !important;
-  }
-
-  .viewer-transition-enter-active,
-  .viewer-transition-leave-active {
-    transition: opacity 0.2s ease !important;
-  }
-
-  .viewer-transition-enter-active .viewer-color-bg,
-  .viewer-transition-leave-active .viewer-color-bg,
-  .viewer-transition-enter-active .viewer-close,
-  .viewer-transition-leave-active .viewer-close,
-  .viewer-transition-enter-active .viewer-nav,
-  .viewer-transition-leave-active .viewer-nav {
-    transition: opacity 0.2s ease !important;
-  }
-
-  /* 只做淡入，去掉显示器缩放/位移，减少整层重绘 */
-  .viewer-transition-enter-active .viewer-monitor,
-  .viewer-transition-leave-active .viewer-monitor {
-    transition: opacity 0.2s ease !important;
-  }
-
-  .viewer-transition-enter-from .viewer-monitor,
-  .viewer-transition-leave-to .viewer-monitor {
-    transform: none !important;
   }
 }
 
