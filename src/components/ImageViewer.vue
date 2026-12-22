@@ -375,7 +375,7 @@
                 <ResolutionBadge
                   :item="item"
                   :accent-color="primaryColor"
-                  variant="viewer"
+                  variant="meta"
                 />
               </div>
 
@@ -416,162 +416,141 @@
               </div>
 
               <!-- =================================================
-              * 主色调
+              * 色彩概览：左侧主色调 + 右侧颜色占比圆环
               * ================================================= -->
               <div
-                v-if="colorPalette.length"
-                class="viewer-colors"
+                v-if="colorPalette.length || colorWheelSegments.length"
+                class="viewer-palette"
               >
-                <div class="viewer-colors-title">
-                  主色调
-                </div>
+                <template v-if="colorPalette.length">
+                  <div class="viewer-section-title viewer-palette-colors-title">
+                    主色调
+                  </div>
 
-                <div class="viewer-color-list">
-                  <button
-                    v-for="color in colorPalette"
-                    :key="color"
-                    class="viewer-color"
-                    :class="{
-                      copied: copiedColor === color
-                    }"
-                    :title="`复制 ${color}`"
-                    @click="copyColor(color)"
-                  >
-                    <span
-                      class="color-preview"
-                      :style="{
-                        backgroundColor: color
+                  <div class="viewer-color-list">
+                    <button
+                      v-for="color in colorPalette"
+                      :key="color"
+                      class="viewer-color"
+                      :class="{
+                        copied: copiedColor === color
                       }"
-                    />
-
-                    <span class="color-name">
-                      {{ color.toUpperCase() }}
-                    </span>
-
-                    <span class="color-copy">
-                      {{
-                        copiedColor === color
-                          ? '✓'
-                          : '复制'
-                      }}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-
-              <!-- =================================================
-              * 颜色分布
-              * ================================================= -->
-              <div
-                v-if="histogramCells.length"
-                class="viewer-histogram"
-              >
-                <div class="viewer-section-title">
-                  <span>颜色分布</span>
-
-                  <span class="viewer-section-meta">
-                    108 个 HSV 色彩区域
-                  </span>
-                </div>
-
-                <div class="histogram-description">
-                  统计整张图片的颜色组成，不对应图片中的空间位置。
-                </div>
-
-                <div class="histogram-wrapper">
-
-                  <!-- Hue 横轴 -->
-                  <div class="histogram-hue-axis">
-                    <span
-                      v-for="hue in HISTOGRAM_HUES"
-                      :key="hue.name"
-                      class="histogram-hue-label"
+                      :title="`复制 ${color}`"
+                      @click="copyColor(color)"
                     >
-                      {{ hue.name }}
-                    </span>
-                  </div>
-
-                  <div class="histogram-main">
-
-                    <!-- 左侧 Saturation / Value 标签 -->
-                    <div class="histogram-row-labels">
                       <span
-                        v-for="row in HISTOGRAM_ROWS"
-                        :key="row.key"
-                        class="histogram-row-label"
-                      >
-                        {{ row.label }}
-                      </span>
-                    </div>
-
-                    <!-- 108 个颜色区域 -->
-                    <div class="histogram-grid">
-                      <button
-                        v-for="(cell, index) in histogramCells"
-                        :key="index"
-                        type="button"
-                        class="histogram-cell"
-                        :class="{
-                          active:
-                            hoveredHistogramIndex === index
-                        }"
+                        class="color-preview"
                         :style="{
-                          backgroundColor: cell.color,
-                          opacity: cell.opacity
+                          backgroundColor: color
                         }"
-                        :aria-label="cell.description"
-                        @mouseenter="
-                          hoveredHistogramIndex = index
-                        "
-                        @mouseleave="
-                          hoveredHistogramIndex = -1
-                        "
-                        @focus="
-                          hoveredHistogramIndex = index
-                        "
-                        @blur="
-                          hoveredHistogramIndex = -1
-                        "
                       />
+
+                      <span class="color-name">
+                        {{ color.toUpperCase() }}
+                      </span>
+
+                      <span class="color-copy">
+                        {{
+                          copiedColor === color
+                            ? '✓'
+                            : '复制'
+                        }}
+                      </span>
+                    </button>
+                  </div>
+                </template>
+
+                <template v-if="colorWheelSegments.length">
+                  <div class="viewer-section-title viewer-palette-wheel-title">
+                    颜色分布
+                  </div>
+
+                  <div class="viewer-palette-wheel-body">
+                    <div class="color-wheel">
+                      <svg
+                        class="color-wheel-svg"
+                        viewBox="0 0 120 120"
+                        role="img"
+                        aria-label="图片颜色占比圆环"
+                      >
+                        <title>按像素占比</title>
+
+                      <!-- 内圈淡玻璃盘：让圆环内部有层次，默认留白不显示信息 -->
+                      <circle
+                        class="color-wheel-inner"
+                        cx="60"
+                        cy="60"
+                        r="34"
+                      />
+
+                      <circle
+                        class="color-wheel-track"
+                        cx="60"
+                        cy="60"
+                        r="45"
+                        fill="none"
+                        stroke-width="16"
+                      />
+
+                      <g>
+                        <path
+                          v-for="segment in colorWheelSegments"
+                          :key="segment.name"
+                          :d="segment.path"
+                          fill="none"
+                          :stroke="segment.color"
+                          :stroke-width="
+                            activeWheelSegment === segment
+                              ? 20
+                              : 16
+                          "
+                          class="color-wheel-arc"
+                          :class="{
+                            active:
+                              activeWheelSegment === segment
+                          }"
+                          pointer-events="none"
+                        />
+
+                        <!-- 透明宽命中区：极小占比弧段也能稳定指向 -->
+                        <path
+                          v-for="segment in colorWheelSegments"
+                          :key="`${segment.name}-hit`"
+                          :d="segment.path"
+                          fill="none"
+                          stroke="transparent"
+                          stroke-width="28"
+                          class="color-wheel-hit"
+                          tabindex="0"
+                          @mouseenter="
+                            activeWheelSegment = segment
+                          "
+                          @mouseleave="
+                            activeWheelSegment = null
+                          "
+                          @focus="
+                            activeWheelSegment = segment
+                          "
+                          @blur="
+                            activeWheelSegment = null
+                          "
+                        />
+                      </g>
+                    </svg>
+
+                    <div class="color-wheel-center">
+                      <template v-if="activeWheelSegment">
+                        <span class="color-wheel-center-name">
+                          {{ activeWheelSegment.name }}
+                        </span>
+                        <strong>
+                          {{ activeWheelSegment.percentage }}%
+                        </strong>
+                      </template>
                     </div>
                   </div>
                 </div>
-
-                <!-- 当前格子详细信息 -->
-                <div class="histogram-hover-info">
-                  <template v-if="hoveredHistogramCell">
-                    <span
-                      class="histogram-hover-color"
-                      :style="{
-                        backgroundColor:
-                          hoveredHistogramCell.color
-                      }"
-                    />
-
-                    <span class="histogram-hover-main">
-                      {{ hoveredHistogramCell.hueName }}
-                      ·
-                      {{ hoveredHistogramCell.saturationName }}
-                      ·
-                      {{ hoveredHistogramCell.valueName }}
-                    </span>
-
-                    <span class="histogram-hover-range">
-                      Hue {{ hoveredHistogramCell.hueRange }}
-                    </span>
-
-                    <strong>
-                      {{ hoveredHistogramCell.percentage }}%
-                    </strong>
-                  </template>
-
-                  <template v-else>
-                    <span class="histogram-hover-placeholder">
-                      将鼠标移动到色彩区域，可查看该区域的颜色和像素占比
-                    </span>
-                  </template>
-                </div>
+                </template>
               </div>
 
             </div>
@@ -618,6 +597,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   watch
 } from 'vue'
 
@@ -1618,21 +1598,147 @@ const histogramCells = computed(() => {
 })
 
 /*
- * 当前 hover 的直方图格子
+ * 颜色占比圆环：把 108 个 HSV 区域按 12 个色相聚合，
+ * 每段弧长 = 该色相的像素占比，颜色用该色相区间的代表色，
+ * 保证圆环颜色与「红 / 橙 / 青…」名称一一对应。
  */
-const hoveredHistogramIndex = ref(-1)
+const WHEEL_CENTER = 60
+const WHEEL_RADIUS = 45
 
-const hoveredHistogramCell = computed(() => {
-  if (hoveredHistogramIndex.value < 0) {
-    return null
+function wheelPoint(angleDeg) {
+  const rad =
+    (angleDeg - 90) *
+    Math.PI /
+    180
+
+  return {
+    x:
+      WHEEL_CENTER +
+      WHEEL_RADIUS *
+        Math.cos(rad),
+    y:
+      WHEEL_CENTER +
+      WHEEL_RADIUS *
+        Math.sin(rad)
   }
+}
+
+function describeWheelArc(
+  startAngle,
+  endAngle
+) {
+  const sweep = Math.min(
+    endAngle - startAngle,
+    359.5
+  )
+  const gap =
+    sweep > 1 ? 0.35 : 0
+
+  const start =
+    wheelPoint(startAngle)
+  const end =
+    wheelPoint(
+      startAngle + sweep - gap
+    )
+  const largeArc =
+    sweep > 180 ? 1 : 0
 
   return (
-    histogramCells.value[
-      hoveredHistogramIndex.value
-    ] || null
+    `M ${start.x.toFixed(3)} ${start.y.toFixed(3)} ` +
+    `A ${WHEEL_RADIUS} ${WHEEL_RADIUS} 0 ${largeArc} 1 ` +
+    `${end.x.toFixed(3)} ${end.y.toFixed(3)}`
   )
+}
+
+const colorWheelSegments = computed(() => {
+  const cells = histogramCells.value
+
+  if (!cells.length) {
+    return []
+  }
+
+  const totals = Array(12).fill(0)
+
+  for (const cell of cells) {
+    const hueIndex = HISTOGRAM_HUES.findIndex(
+      hue => hue.name === cell.hueName
+    )
+
+    if (hueIndex >= 0) {
+      totals[hueIndex] += cell.weight
+    }
+  }
+
+  const total = totals.reduce(
+    (sum, value) => sum + value,
+    0
+  )
+
+  if (total <= 0) {
+    return []
+  }
+
+  const segments = []
+
+  for (let hue = 0; hue < 12; hue += 1) {
+    const weight = totals[hue]
+
+    if (weight <= 0) {
+      continue
+    }
+
+    const percent = weight / total * 100
+
+    segments.push({
+      name: HISTOGRAM_HUES[hue].name,
+      percentage: percent.toFixed(1),
+      percent,
+      color: `hsl(${hue * 30 + 15} 58% 58%)`
+    })
+  }
+
+  /*
+   * 极小占比段给一个最小可视弧度，剩余角度按比例分给大段，
+   * 保证每个色相都能被鼠标稳定指向；中心与提示仍显示真实占比。
+   */
+  const MIN_ARC_DEG = 6
+  const rawAngles = segments.map(
+    segment => segment.percent / 100 * 360
+  )
+  const isSmall = rawAngles.map(
+    angle => angle < MIN_ARC_DEG
+  )
+  const smallCount = isSmall.filter(Boolean).length
+  const freeAngle = rawAngles.reduce(
+    (sum, angle, index) =>
+      isSmall[index] ? sum : sum + angle,
+    0
+  )
+  const freeScale =
+    freeAngle > 0
+      ? (360 - smallCount * MIN_ARC_DEG) /
+        freeAngle
+      : 1
+
+  let startAngle = 0
+
+  segments.forEach((segment, index) => {
+    const angle = isSmall[index]
+      ? MIN_ARC_DEG
+      : rawAngles[index] * freeScale
+
+    segment.path = describeWheelArc(
+      startAngle,
+      startAngle + angle
+    )
+
+    startAngle += angle
+  })
+
+  return segments
 })
+
+const activeWheelSegment = shallowRef(null)
 
 /*
  * =========================================================
@@ -4656,30 +4762,117 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
 
 
 /* =========================================================
- * 主色调
+ * 色彩概览：左侧主色调 + 右侧颜色占比圆环
  * ========================================================= */
 
-.viewer-colors {
+.viewer-palette {
+  position: relative;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1fr);
+
+  grid-template-rows:
+    auto
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  column-gap: 28px;
+  row-gap: 16px;
+
   width: 100%;
 
   margin-top: 18px;
+  margin-bottom: 28px;
+  padding: 18px 20px;
+
+  box-sizing: border-box;
+
+  border:
+    1px solid
+    rgba(255, 255, 255, 0.09);
+
+  border-radius: 14px;
+
+  background:
+    rgba(255, 255, 255, 0.045);
+
+  backdrop-filter:
+    blur(12px);
+
+  -webkit-backdrop-filter:
+    blur(12px);
 }
 
-.viewer-colors-title {
-  margin-bottom: 10px;
+/* 对半分隔线 */
+.viewer-palette::before {
+  content: '';
 
+  position: absolute;
+
+  top: 16px;
+  bottom: 16px;
+  left: 50%;
+
+  width: 1px;
+
+  background:
+    rgba(255, 255, 255, 0.08);
+}
+
+.viewer-section-title {
   color:
-    rgba(255, 255, 255, 0.65);
+    rgba(255, 255, 255, 0.78);
 
   font-size: 12px;
 
   font-weight: 600;
+
+  line-height: 1.2;
+
+  text-align: center;
+}
+
+.viewer-palette-colors-title {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.viewer-palette-wheel-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.viewer-palette-wheel-body {
+  position: relative;
+
+  grid-column: 2;
+  grid-row: 2;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  min-width: 0;
+
+  box-sizing: border-box;
 }
 
 .viewer-color-list {
-  display: flex;
+  grid-column: 1;
+  grid-row: 2;
 
-  flex-wrap: wrap;
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  align-self: center;
 
   gap: 8px;
 }
@@ -4694,12 +4887,18 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
 
   align-items: center;
 
-  gap: 8px;
+  gap: 6px;
 
-  min-height: 36px;
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 46px;
 
   padding:
-    7px 10px;
+    7px 11px;
+
+  box-sizing: border-box;
 
   border:
     1px solid
@@ -4751,9 +4950,9 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
  * ========================================================= */
 
 .color-preview {
-  width: 20px;
+  width: 22px;
 
-  height: 20px;
+  height: 22px;
 
   flex-shrink: 0;
 
@@ -4770,38 +4969,43 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
  * ========================================================= */
 
 .color-name {
+  min-width: 0;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+
   font-family: monospace;
 
-  font-size: 12px;
+  font-size: 11px;
 
   font-weight: 600;
 
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 
 /* =========================================================
- * 复制提示
+ * 复制提示：默认隐藏，复制成功后显示 ✓
  * ========================================================= */
 
 .color-copy {
+  display: none;
+
+  flex-shrink: 0;
+
+  margin-left: auto;
+
   color:
-    rgba(255, 255, 255, 0.5);
+    rgba(255, 255, 255, 0.9);
 
   font-size: 11px;
-
-  transition:
-    color 0.2s ease;
-}
-
-.viewer-color:hover .color-copy {
-  color:
-    rgba(255, 255, 255, 0.68);
 }
 
 .viewer-color.copied .color-copy {
-  color:
-    rgba(255, 255, 255, 0.9);
+  display: inline;
 }
 
 
@@ -5071,307 +5275,121 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
 
 
 /* =========================================================
- * 颜色分布
+ * 颜色占比圆环
  * ========================================================= */
 
-.viewer-histogram {
-  width: 100%;
-
-  margin-top: 22px;
-}
-
-.viewer-section-title {
-  display: flex;
-
-  align-items: baseline;
-
-  gap: 8px;
-
-  margin-bottom: 6px;
-
-  color:
-    rgba(255, 255, 255, 0.78);
-
-  font-size: 12px;
-
-  font-weight: 600;
-}
-
-.viewer-section-meta {
-  color:
-    rgba(255, 255, 255, 0.38);
-
-  font-size: 10px;
-
-  font-weight: 400;
-}
-
-.histogram-description {
-  margin-bottom: 12px;
-
-  color:
-    rgba(255, 255, 255, 0.42);
-
-  font-size: 11px;
-
-  line-height: 1.5;
-}
-
-
-/* =========================================================
- * Histogram wrapper
- * ========================================================= */
-
-.histogram-wrapper {
-  width: 100%;
-
-  padding: 12px;
-
-  box-sizing: border-box;
-
-  border:
-    1px solid
-    rgba(255, 255, 255, 0.08);
-
-  border-radius: 14px;
-
-  background:
-    rgba(255, 255, 255, 0.045);
-
-  backdrop-filter:
-    blur(12px);
-
-  -webkit-backdrop-filter:
-    blur(12px);
-}
-
-
-/* =========================================================
- * Hue 横轴
- * ========================================================= */
-
-.histogram-hue-axis {
-  display: grid;
-
-  grid-template-columns:
-    repeat(12, minmax(0, 1fr));
-
-  gap: 4px;
-
-  margin-left: 92px;
-
-  margin-bottom: 6px;
-}
-
-.histogram-hue-label {
-  min-width: 0;
-
-  color:
-    rgba(255, 255, 255, 0.38);
-
-  font-size: 9px;
-
-  text-align: center;
-
-  white-space: nowrap;
-  font-size: 11px;
-}
-
-
-/* =========================================================
- * Histogram 主体
- * ========================================================= */
-
-.histogram-main {
-  display: grid;
-
-  grid-template-columns:
-    84px minmax(0, 1fr);
-
-  gap: 8px;
-}
-
-
-/* =========================================================
- * 左侧标签
- * ========================================================= */
-
-.histogram-row-labels {
-  display: grid;
-
-  grid-template-rows:
-    repeat(9, minmax(0, 1fr));
-
-  gap: 4px;
-  justify-content: space-around;
-}
-
-.histogram-row-label {
-  display: flex;
-
-  align-items: center;
-
-  justify-content: flex-end;
-
-  padding-right: 4px;
-
-  color:
-    rgba(255, 255, 255, 0.38);
-
-  font-size: 11px;
-
-  line-height: 1.2;
-
-  text-align: right;
-
-  white-space: nowrap;
-}
-
-
-/* =========================================================
- * 108 个颜色格
- * ========================================================= */
-
-.histogram-grid {
-  display: grid;
-
-  grid-template-columns:
-    repeat(12, minmax(0, 1fr));
-
-  grid-template-rows:
-    repeat(9, minmax(24px, 1fr));
-
-  gap: 4px;
-}
-
-.histogram-cell {
-  width: 100%;
-  height: 100%;
-
-  min-width: 0;
-  min-height: 24px;
-
-  padding: 0;
-
-  border:
-    1px solid
-    rgba(255, 255, 255, 0.08);
-
-  border-radius: 5px;
-
-  cursor: crosshair;
-
-  box-sizing: border-box;
-
-  transition:
-    transform 0.16s ease,
-    opacity 0.16s ease,
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.histogram-cell:hover,
-.histogram-cell.active {
-  opacity: 1 !important;
-
-  transform:
-    scale(1.08);
-
-  border-color:
-    rgba(255, 255, 255, 0.8);
-
-  box-shadow:
-    0 0 0 2px
-      rgba(255, 255, 255, 0.12),
-    0 5px 16px
-      rgba(0, 0, 0, 0.28);
-
+.color-wheel {
   position: relative;
 
-  z-index: 2;
+  width: 188px;
+  height: 188px;
+
+  margin: 0 auto;
 }
 
-.histogram-cell:focus-visible {
-  outline:
-    2px solid
-    rgba(255, 255, 255, 0.9);
+.color-wheel-svg {
+  display: block;
 
-  outline-offset: 2px;
+  width: 100%;
+  height: 100%;
 }
 
+.color-wheel-inner {
+  fill:
+    rgba(255, 255, 255, 0.025);
 
-/* =========================================================
- * Histogram hover 信息
- * ========================================================= */
+  stroke:
+    rgba(255, 255, 255, 0.07);
 
-.histogram-hover-info {
+  stroke-width: 1;
+}
+
+.color-wheel-track {
+  stroke:
+    rgba(255, 255, 255, 0.08);
+}
+
+.color-wheel-arc {
+  cursor: pointer;
+
+  transition:
+    stroke-width 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.color-wheel:hover .color-wheel-arc:not(.active) {
+  opacity: 0.62;
+}
+
+.color-wheel-arc.active {
+  filter:
+    drop-shadow(
+      0 0 6px
+      rgba(255, 255, 255, 0.28)
+    );
+}
+
+.color-wheel-hit {
+  cursor: pointer;
+
+  pointer-events: stroke;
+}
+
+.color-wheel-hit:focus-visible {
+  outline: none;
+}
+
+.color-wheel-center {
+  position: absolute;
+
+  inset: 0;
+
   display: flex;
+
+  flex-direction: column;
 
   align-items: center;
 
-  flex-wrap: wrap;
+  justify-content: center;
 
-  gap: 8px;
+  gap: 2px;
 
-  min-height: 36px;
+  pointer-events: none;
 
-  margin-top: 9px;
+  opacity: 0;
 
-  padding:
-    8px 10px;
-
-  box-sizing: border-box;
-
-  border-radius: 9px;
-
-  background:
-    rgba(255, 255, 255, 0.055);
-
-  color:
-    rgba(255, 255, 255, 0.68);
-
-  font-size: 10px;
+  transition:
+    opacity 0.18s ease;
 }
 
-.histogram-hover-color {
-  width: 12px;
-
-  height: 12px;
-
-  flex-shrink: 0;
-
-  border-radius: 4px;
-
-  border:
-    1px solid
-    rgba(255, 255, 255, 0.35);
+.color-wheel-center:has(strong) {
+  opacity: 1;
 }
 
-.histogram-hover-main {
+.color-wheel-center-name {
   color:
-    rgba(255, 255, 255, 0.9);
-
-  font-weight: 600;
-}
-
-.histogram-hover-range {
-  color:
-    rgba(255, 255, 255, 0.45);
-}
-
-.histogram-hover-info strong {
-  margin-left: auto;
-
-  color:
-    rgba(255, 255, 255, 0.9);
+    rgba(255, 255, 255, 0.52);
 
   font-size: 11px;
+
+  letter-spacing: 0.04em;
 }
 
-.histogram-hover-placeholder {
+.color-wheel-center strong {
   color:
-    rgba(255, 255, 255, 0.35);
+    rgba(255, 255, 255, 0.94);
+
+  font-size: 22px;
+
+  font-weight: 600;
+
+  letter-spacing: -0.02em;
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: 1.1;
 }
+
 
 
 /* =========================================================
@@ -5379,6 +5397,24 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
  * ========================================================= */
 
 @media (max-width: 700px) {
+
+  /* 色彩概览改为上下排列，避免圆环挤压色值列表 */
+  .viewer-palette {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  /* 纵向排列时不需要对半分隔线 */
+  .viewer-palette::before {
+    display: none;
+  }
+
+  .viewer-palette-wheel-body {
+    align-self: center;
+    width: 100%;
+  }
 
   /* 滚动区域 */
   .viewer-scroll {
@@ -5576,56 +5612,15 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
     height: 16px;
   }
 
-  /* 直方图 */
-  .histogram-wrapper {
-    padding: 8px;
+  .viewer-color {
+    gap: 5px;
+    padding: 6px 7px;
   }
 
-  .histogram-hue-axis {
-    margin-left: 70px;
-
-    gap: 2px;
-  }
-
-  .histogram-main {
-    grid-template-columns:
-      64px minmax(0, 1fr);
-
-    gap: 6px;
-  }
-
-  .histogram-row-label {
-    font-size: 8px;
-  }
-
-  .histogram-grid {
-    gap: 3px;
-
-    grid-template-rows:
-      repeat(9, minmax(20px, 1fr));
-  }
-
-  .histogram-cell {
-    min-height: 20px;
-
-    border-radius: 4px;
-  }
-
-  .histogram-hover-info {
-    min-height: 34px;
-
-    padding:
-      7px 8px;
-
-    gap: 6px;
-  }
-
-  .histogram-hover-main {
-    font-size: 9px;
-  }
-
-  .histogram-hover-range {
-    font-size: 9px;
+  /* 颜色占比圆环 */
+  .color-wheel {
+    width: 148px;
+    height: 148px;
   }
 }
 

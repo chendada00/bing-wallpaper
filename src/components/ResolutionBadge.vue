@@ -2,6 +2,7 @@
   <span
     v-if="info"
     class="resolution-badge"
+    :class="`resolution-badge--${variant}`"
     :style="badgeStyle"
     :title="info.title"
     :aria-label="info.ariaLabel"
@@ -150,10 +151,41 @@ html.is-touch-device .resolution-badge {
   );
 }
 
+/* 查看器信息行内联变体：与日期同层级，不再是一块独立的深色标签 */
+.resolution-badge--meta {
+  min-height: auto;
+  padding: 0;
+
+  color: rgba(255, 255, 255, 0.55);
+
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+
+  text-shadow: none;
+
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.resolution-badge--meta::before {
+  display: none;
+}
+
 @media (max-width: 420px) {
   .resolution-badge {
     padding: 0 7px;
     font-size: 9.5px;
+  }
+
+  .resolution-badge--meta {
+    padding: 0;
+    font-size: 11px;
   }
 }
 </style>
