@@ -7,6 +7,7 @@ import {
 
 import path from 'node:path'
 import { loadEnv } from 'vite'
+import { getResolutionInfo } from '../src/utils/resolution.js'
 import {
   loadSourceDataset,
   normalizeSourceImageUrl,
@@ -178,6 +179,11 @@ function createWallpaperHtml(
   const escapedDate = escapeHtml(date)
   const escapedColor = escapeHtml(color)
   const escapedCopyright = escapeHtml(copyright)
+
+  const resolution = getResolutionInfo({ width, height })
+  const resolutionChip = resolution
+    ? `<span class="eyebrow-resolution" title="${escapeHtml(resolution.title)}">${escapeHtml(resolution.tier)}</span>`
+    : ''
 
   const previousLink = previousWallpaper
     ? `
@@ -835,6 +841,38 @@ function createWallpaperHtml(
       height: 3px;
       border-radius: 50%;
       background: rgba(255, 255, 255, .4);
+    }
+
+    .eyebrow-resolution {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      overflow: hidden;
+      border-radius: 8px;
+      color: #fff;
+      background: linear-gradient(145deg, rgba(24, 28, 36, .56), rgba(9, 11, 15, .44));
+      border: 1px solid rgba(255, 255, 255, .16);
+      box-shadow:
+        0 8px 24px rgba(0, 0, 0, .2),
+        inset 0 1px 0 rgba(255, 255, 255, .14);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .09em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eyebrow-resolution::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 18%;
+      right: 18%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: .72;
     }
 
     .wallpaper-title {
@@ -1694,6 +1732,7 @@ function createWallpaperHtml(
           <span class="eyebrow-date">${escapedDate}</span>
           <span class="eyebrow-separator"></span>
           <span>BING DAILY WALLPAPER</span>
+          ${resolutionChip}
         </div>
 
         <h1 class="wallpaper-title" id="wallpaperTitle">

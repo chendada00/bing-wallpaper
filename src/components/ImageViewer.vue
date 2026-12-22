@@ -371,6 +371,12 @@
                 >
                   {{ currentIndex + 1 }} / {{ items.length }}
                 </span>
+
+                <ResolutionBadge
+                  :item="item"
+                  :accent-color="primaryColor"
+                  variant="viewer"
+                />
               </div>
 
               <!-- 标题 -->
@@ -628,6 +634,7 @@ import {
 } from '../utils/wallpaper'
 
 import AiStoryPanel from './AiStoryPanel.vue'
+import ResolutionBadge from './ResolutionBadge.vue'
 import FloatingToolbar from './FloatingToolbar.vue'
 import WallpaperGuideModal from './WallpaperGuideModal.vue'
 import WallpaperTargetDialog from './WallpaperTargetDialog.vue'

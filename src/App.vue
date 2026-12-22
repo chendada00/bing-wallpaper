@@ -404,17 +404,19 @@
               </div>
             </div>
 
-            <!-- 右上角：今日最新（回归朴素 label）+ 节日徽标（主色调、重叠合并） -->
-            <div class="hero-top">
-              <span class="hero-label">今日最新</span>
+            <!-- 右上角：与卡片统一的深烟熏玻璃徽标，今日最新与节气/节日合并 -->
+            <div
+              class="hero-top"
+              :title="heroCalendar?.fullText || ''"
+            >
+              <span class="hero-top-primary">今日最新</span>
 
-              <span
-                v-if="heroCalendar?.festivalBadge"
-                class="hero-label hero-festival-badge"
-                :title="heroCalendar.fullText"
-              >
-                {{ heroCalendar.festivalBadge }}
-              </span>
+              <template v-if="heroCalendar?.festivalBadge">
+                <span class="hero-top-sep" aria-hidden="true" />
+                <span class="hero-top-festival">
+                  {{ heroCalendar.festivalBadge }}
+                </span>
+              </template>
             </div>
 
             <!-- 底部：三层结构 = 信息带 / 主视觉 / 动作行 -->
@@ -444,6 +446,12 @@
                   <strong>{{ heroCountdown.days }}</strong>
                   天
                 </span>
+
+                <ResolutionBadge
+                  v-if="heroItem"
+                  :item="heroItem"
+                  variant="hero"
+                />
               </div>
 
               <!-- 第二层：标题为主视觉，描述弱化 -->
@@ -763,6 +771,7 @@ import {
 } from 'vue'
 
 import WallpaperCard from './components/WallpaperCard.vue'
+import ResolutionBadge from './components/ResolutionBadge.vue'
 import ImageViewer from './components/ImageViewer.vue'
 import LoadingState from './components/LoadingState.vue'
 import EndState from './components/EndState.vue'

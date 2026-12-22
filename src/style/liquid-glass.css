@@ -199,8 +199,8 @@ html[data-theme="dark"] {
    3. 深色玻璃面板 / 悬浮控件
    ========================================================= */
 
-/* .hero-label 不在此列：它由 App.vue 用壁纸主色调着色，
-   这里的 !important 深色玻璃会覆盖掉主色描边与背景。 */
+/* .hero-top 不在此列：它由 App.vue 用壁纸主色调着色，
+   这里的 !important 深色玻璃会覆盖掉主色顶光。 */
 .hero-brand-card,
 .floating-trigger,
 .floating-panel,
@@ -326,10 +326,9 @@ html[data-theme="dark"] {
     background: rgba(20, 24, 32, 0.94) !important;
   }
 
-  /* 无毛玻璃时用实色保证可读性，但描边仍跟随壁纸主色调 */
-  .hero-label {
+  /* 无毛玻璃时用实色保证可读性，但顶光仍跟随壁纸主色调 */
+  .hero-top {
     background: rgba(20, 24, 32, 0.78) !important;
-    border-color: var(--hero-accent, rgba(255, 255, 255, 0.28)) !important;
   }
 
   /* 不支持 backdrop-filter 的浏览器里也要尊重深色主题 */
@@ -375,7 +374,7 @@ html[data-theme="dark"] {
   .month-dialog,
   .bulk-dialog,
   .hero-brand-card,
-  .hero-label,
+  .hero-top,
   .floating-trigger,
   .floating-panel,
   .chrome-toggle,

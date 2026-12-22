@@ -108,8 +108,7 @@ export function getCalendarInfo(date) {
     lunar.getMonthInChinese()
   )
   const lunarDay = lunar.getDayInChinese()
-  const ganzhi = lunar.getYearInGanZhi()
-  const zodiac = lunar.getYearShengXiao()
+  const weekday = `周${solar.getWeekInChinese()}`
 
   const isLunarNewYear =
     lunarMonth === '正' && lunarDay === '初一'
@@ -142,8 +141,7 @@ export function getCalendarInfo(date) {
     lunarMonth,
     lunarDay,
     lunarText: `${lunarMonth}月${lunarDay}`,
-    ganzhi,
-    zodiac,
+    weekday,
     isLunarNewYear,
     festival: festivalNames[0] || '',
     festivals: festivalNames,
@@ -153,7 +151,7 @@ export function getCalendarInfo(date) {
   }
 
   let fullText =
-    `${ganzhi}年 · 农历${info.lunarText} · 生肖${zodiac}`
+    `${weekday} · 农历${info.lunarText}`
 
   if (festivalNames.length) {
     fullText += ` · ${festivalNames.join(' / ')}`

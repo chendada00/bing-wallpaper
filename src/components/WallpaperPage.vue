@@ -50,6 +50,12 @@
 
         <figure class="wallpaper-detail-figure">
 
+          <ResolutionBadge
+            class="wallpaper-detail-resolution"
+            :item="item"
+            variant="detail"
+          />
+
           <img
             :src="activeImageUrl"
             :alt="item.title || `Bing Wallpaper ${item.date}`"
@@ -152,6 +158,7 @@
 
 
 import { computed, ref, watch } from 'vue'
+import ResolutionBadge from './ResolutionBadge.vue'
 
 
 import {
@@ -459,7 +466,19 @@ function formatDate(date) {
 
 .wallpaper-detail-figure {
 
+  position: relative;
+
   margin: 0;
+}
+
+.wallpaper-detail-resolution {
+
+  position: absolute;
+
+  top: 16px;
+  right: 16px;
+
+  z-index: 2;
 }
 
 

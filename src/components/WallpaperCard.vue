@@ -93,10 +93,11 @@
       <div
         v-if="isLatest"
         class="latest-badge"
-        :class="{ 'has-festival': Boolean(calendarInfo?.festivalBadge) }"
+        :class="{ 'has-top-badge': topBadgeVisible }"
         :style="todayBadgeStyle"
         aria-label="今日更新"
       >
+        <span class="latest-badge-dot" aria-hidden="true" />
         今日更新
       </div>
 
@@ -117,37 +118,101 @@
           >
             {{ calendarInfo.lunarText }}
             <span
-              class="date-badge-year"
+              class="date-badge-weekday"
               :class="{ 'is-new-year': calendarInfo.isLunarNewYear }"
             >
-              · {{ calendarInfo.ganzhi }}{{ calendarInfo.isLunarNewYear ? '年' : '' }}
+              · {{ calendarInfo.weekday }}
             </span>
           </span>
 
         </span>
- 
-
-        <span
-          v-if="accentColor && !calendarInfo?.festivalBadge"
-          class="color-dot"
-          :title="`主色调 ${accentColor}`"
-        />
       </div>
 
-      <!-- 右上角：节日徽标（融入主色调）；主色圆点收进徽标内，避免与原角落圆点重叠 -->
-      <span
-        v-if="calendarInfo?.festivalBadge"
-        class="card-festival-badge"
+      <!-- 右上角统一徽标：分辨率档位与节气/节日合并，深烟熏玻璃 + 主色顶光 -->
+      <div
+        v-if="topBadgeVisible"
+        class="card-top-badge"
         :style="todayBadgeStyle"
-        :title="calendarInfo.fullText"
+        :title="topBadgeTitle"
       >
         <span
-          v-if="accentColor"
-          class="card-festival-badge-dot"
-          :style="{ background: accentColor }"
-        />
-        {{ calendarInfo.festivalBadge }}
-      </span>
+          v-if="resolutionInfo"
+          class="card-top-badge-tier"
+        >
+          {{ resolutionInfo.tier }}
+        </span>
+
+        <template v-if="calendarInfo?.festivalBadge">
+          <span
+            v-if="resolutionInfo"
+            class="card-top-badge-sep"
+            aria-hidden="true"
+          />
+
+          <span class="card-top-badge-festival">
+            {{ calendarInfo.festivalBadge }}
+          </span>
+        </template>
+      </div>
+
+      <!-- 顶部居中：鼠标悬停时出现的设为壁纸入口 -->
+      <div
+        v-if="wallpaperSupported"
+        class="card-wallpaper-anchor"
+      >
+        <button
+          type="button"
+          class="card-wallpaper-button"
+          :class="{ 'is-applied': wallpaperApplied }"
+          :aria-label="`把这张壁纸设为桌面壁纸`"
+          :title="wallpaperTitle"
+          :disabled="wallpaperChecking"
+          @click.stop.prevent="applyWallpaper"
+        >
+          <svg
+            v-if="wallpaperChecking"
+            class="card-wallpaper-icon"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2.4" />
+          </svg>
+
+          <svg
+            v-else-if="wallpaperApplied"
+            class="card-wallpaper-icon"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M3.5 8.4 6.6 11.4 12.6 4.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+
+          <svg
+            v-else
+            class="card-wallpaper-icon"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect x="2.25" y="3" width="11.5" height="8" rx="1.5" stroke="currentColor" stroke-width="1.25" />
+            <path d="M4.4 9.2 6.7 6.9 8.4 8.5 10.2 6.5 11.8 9.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M6 13h4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+          </svg>
+
+          <span class="card-wallpaper-label">
+            {{ wallpaperButtonLabel }}
+          </span>
+        </button>
+
+        <span
+          v-if="wallpaperHintVisible"
+          class="card-wallpaper-hint"
+        >
+          没生效？点右下角插件下载重新安装即可
+        </span>
+      </div>
 
       <!-- 底部信息 -->
       <div class="card-content">
@@ -222,49 +287,6 @@
           {{ item.copyright || '' }}
         </div>
 
-        <div class="card-action">
-
-          <a
-            href="#"
-            @click.stop.prevent="handleClick"
-          >
-            <span>
-              查看高清
-            </span>
-
-            <span class="arrow">
-              ↗
-            </span>
-          </a>
-
-          <!-- 刚提交给本地助手后，在这两个按钮中间补一句兜底说明 -->
-          <span
-            v-if="wallpaperHintVisible"
-            class="card-wallpaper-hint"
-          >
-            没生效？点右下角插件下载重新安装即可
-          </span>
-
-          <button
-            v-if="wallpaperSupported"
-            type="button"
-            class="card-wallpaper-button"
-            :class="{ 'is-applied': wallpaperApplied }"
-            :aria-label="`把这张壁纸设为桌面壁纸`"
-            :title="wallpaperTitle"
-            :disabled="wallpaperChecking"
-            @click.stop.prevent="applyWallpaper"
-          >
-            <span aria-hidden="true">
-              {{ wallpaperButtonIcon }}
-            </span>
-
-            <span class="card-wallpaper-label">
-              {{ wallpaperButtonLabel }}
-            </span>
-          </button>
-
-        </div>
       </div>
 
       <!-- 屏幕阅读器状态 -->
@@ -305,6 +327,7 @@ import WallpaperTargetDialog from './WallpaperTargetDialog.vue'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
 
 import { getCalendarInfo } from '../utils/calendar'
+import { getResolutionInfo } from '../utils/resolution'
 
 import {
   applyWallpaperNow,
@@ -380,7 +403,7 @@ const guideOverlay = useOverlayHistory('card-guide', () => {
 
 const guideMode = ref('install')
 
-// 「已设置」之后在卡片底部留一行兜底提示，几秒后自己收起
+// 「已设置」之后在顶部按钮下方留一行兜底提示，几秒后自己收起
 const wallpaperHintVisible = ref(false)
 
 let wallpaperTimer = null
@@ -401,11 +424,6 @@ const wallpaperTitle = computed(() => {
   }
 
   return `设为桌面壁纸（需要安装 ${platformLabel.value} 版壁纸助手）`
-})
-
-const wallpaperButtonIcon = computed(() => {
-  if (wallpaperChecking.value) return '…'
-  return wallpaperApplied.value ? '✓' : '⛰'
 })
 
 const wallpaperButtonLabel = computed(() => {
@@ -859,22 +877,9 @@ const todayBadgeStyle = computed(() => {
   const g = parseInt(hex.slice(3, 5), 16)
   const b = parseInt(hex.slice(5, 7), 16)
 
-  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)))
-  const toHex = (v) => clamp(v).toString(16).padStart(2, '0')
-
-  // 文字：主色只占一小部分，其余交给中性深/浅色，保证对比
-  const deepText = [clamp(r * 0.18 + 22 * 0.82), clamp(g * 0.18 + 22 * 0.82), clamp(b * 0.18 + 22 * 0.82)]
-  const paleText = [clamp(r * 0.16 + 255 * 0.84), clamp(g * 0.16 + 255 * 0.84), clamp(b * 0.16 + 255 * 0.84)]
-
-  // 玻璃底 tint：浅色主题偏白、暗色主题偏黑，都带一点主色
-  const lightTint = [clamp(r * 0.32 + 255 * 0.68), clamp(g * 0.32 + 255 * 0.68), clamp(b * 0.32 + 255 * 0.68)]
-  const darkTint = [clamp(r * 0.3 + 18 * 0.7), clamp(g * 0.3 + 18 * 0.7), clamp(b * 0.3 + 18 * 0.7)]
-
   return {
-    '--badge-text': `#${toHex(deepText[0])}${toHex(deepText[1])}${toHex(deepText[2])}`,
-    '--badge-text-on-dark': `#${toHex(paleText[0])}${toHex(paleText[1])}${toHex(paleText[2])}`,
-    '--badge-tint': `rgba(${lightTint[0]}, ${lightTint[1]}, ${lightTint[2]}, 0.55)`,
-    '--badge-tint-dark': `rgba(${darkTint[0]}, ${darkTint[1]}, ${darkTint[2]}, 0.7)`,
+    '--badge-accent': hex,
+    '--badge-accent-soft': `rgba(${r}, ${g}, ${b}, 0.62)`
   }
 })
 
@@ -965,6 +970,30 @@ const calendarInfo = computed(() => {
   return getCalendarInfo(props.item?.date)
 })
 
+/* 右上角统一徽标：只显示分辨率档位（4K / 2K…），与节气、节日合并 */
+const resolutionInfo = computed(() => getResolutionInfo(props.item))
+
+const topBadgeVisible = computed(() => {
+  return Boolean(
+    resolutionInfo.value ||
+    calendarInfo.value?.festivalBadge
+  )
+})
+
+const topBadgeTitle = computed(() => {
+  const parts = []
+
+  if (resolutionInfo.value) {
+    parts.push(resolutionInfo.value.title)
+  }
+
+  if (calendarInfo.value?.fullText) {
+    parts.push(calendarInfo.value.fullText)
+  }
+
+  return parts.join(' · ')
+})
+
 // 重新加载时先恢复占位图状态
 watch(
   () => props.retryKey,
@@ -1001,6 +1030,24 @@ watch(
   scroll-margin-top: 110px;
 
   --accent-color: #ffffff;
+
+  /* 卡片上的所有浮层统一使用同一套「深烟熏玻璃」材质 */
+  --hud-radius: 8px;
+  --hud-surface: linear-gradient(
+    145deg,
+    rgba(24, 28, 36, 0.56) 0%,
+    rgba(9, 11, 15, 0.44) 100%
+  );
+  --hud-surface-solid: linear-gradient(
+    145deg,
+    rgba(18, 22, 29, 0.78) 0%,
+    rgba(8, 10, 14, 0.72) 100%
+  );
+  --hud-border: rgba(255, 255, 255, 0.16);
+  --hud-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
 
   position: relative;
 
@@ -1301,205 +1348,169 @@ html.is-touch-device .date-badge {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
+  gap: 2px;
 
   padding: 6px 10px;
 
-  border-radius: 9px;
+  border-radius: var(--hud-radius);
 
   color: #fff;
 
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--hud-surface);
 
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-shadow);
+
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 
   font-size: 11px;
   font-weight: 600;
 
-  letter-spacing: 0.25px;
-
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  letter-spacing: 0.02em;
 
   transition:
     background 0.3s ease,
-    border-color 0.3s ease,
-    transform 0.3s ease;
+    border-color 0.3s ease;
 }
 
 .date-badge-solar {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.06em;
 }
 
 .date-badge-lunar {
-  font-size: 10px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
+  font-size: 9.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.74);
   line-height: 1.35;
 }
 
-/* 年份重复度高：默认降为淡色小字，春节当天才强调 */
-.date-badge-year {
-  color: rgba(255, 255, 255, 0.55);
+/* 星期默认降为淡色小字，春节当天才强调 */
+.date-badge-weekday {
+  color: rgba(255, 255, 255, 0.46);
   font-weight: 400;
 }
 
-.date-badge-year.is-new-year {
+.date-badge-weekday.is-new-year {
   color: #fff;
   font-weight: 700;
 }
 
 /*
- * 节日徽标：右上角、融入主色调（复用「今日更新」的玻璃底变量）。
- * 与「今日更新」同处右侧时，靠 top 错开一行，避免重叠。
+ * 右上角统一徽标：分辨率档位（4K / 2K…）+ 节气/节日。
+ * 与左上角日期、顶部按钮共用深烟熏玻璃，主色只做顶缘一道 1px 高光；
+ * 用字重与明度区分主次信息，不再堆彩色圆点。
  */
-.card-festival-badge {
+.card-top-badge {
   position: absolute;
-  top: 13px;
-  right: 13px;
+  top: 14px;
+  right: 14px;
   z-index: 6;
 
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 8px;
 
+  min-height: 26px;
   max-width: calc(100% - 90px);
 
-  padding: 5px 10px;
+  padding: 0 11px;
   box-sizing: border-box;
 
-  color: var(--badge-text, #2b2b2b);
+  color: #fff;
 
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.72) 0%,
-      var(--badge-tint, rgba(245, 228, 221, 0.55)) 100%
-    );
+  background: var(--hud-surface);
 
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 999px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--hud-radius);
 
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 10px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--hud-shadow);
 
-  font-size: 11px;
-  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+
+  font-size: 10.5px;
   line-height: 1;
-  letter-spacing: 0.02em;
 
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 
   pointer-events: none;
 }
 
-/* 收进徽标内的主色圆点：接替原角落圆点，尺寸略小、带浅描边，深浅主题都清晰 */
-.card-festival-badge-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
+.card-top-badge::before {
+  content: '';
 
-  border-radius: 50%;
+  position: absolute;
 
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  top: 0;
+  left: 18%;
+  right: 18%;
 
-  box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.14),
-    0 0 8px color-mix(
-      in srgb,
-      var(--accent-color) 70%,
-      transparent
-    );
+  height: 1px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--badge-accent, rgba(255, 255, 255, 0.65)),
+    transparent
+  );
+
+  opacity: 0.72;
 }
 
-html[data-theme="dark"] .card-festival-badge-dot {
-  border-color: rgba(255, 255, 255, 0.55);
+.card-top-badge-tier {
+  flex: 0 0 auto;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  font-variant-numeric: tabular-nums;
 }
 
-html[data-theme="dark"] .card-festival-badge {
-  color: var(--badge-text-on-dark, #f3c4b6);
+.card-top-badge-sep {
+  width: 1px;
+  height: 10px;
+  flex: 0 0 1px;
 
-  border-color: rgba(255, 255, 255, 0.14);
-
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.1) 0%,
-      var(--badge-tint-dark, rgba(60, 30, 24, 0.7)) 100%
-    );
-
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 2px 10px rgba(0, 0, 0, 0.24);
-
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(255, 255, 255, 0.34),
+    transparent
+  );
 }
 
-/* 同一天既是节日又是「今日更新」：今日更新下移一行，两者不打架 */
-.latest-badge.has-festival {
-  top: 43px;
+.card-top-badge-festival {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.78);
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 右上角有统一徽标时，「今日更新」下移一行，两者不打架 */
+.latest-badge.has-top-badge {
+  top: 46px;
 }
 
 .wallpaper-card:hover .date-badge {
-  background: color-mix(
-    in srgb,
-    var(--accent-color) 28%,
-    rgba(0, 0, 0, 0.35)
-  );
+  background: var(--hud-surface-solid);
 
   border-color: color-mix(
     in srgb,
-    var(--accent-color) 50%,
-    rgba(255, 255, 255, 0.15)
+    var(--accent-color) 42%,
+    rgba(255, 255, 255, 0.16)
   );
-
-  transform: translateY(-2px);
-}
-
-
-/* 图片主色的小圆点 */
-
-.color-dot {
-  width: 9px;
-  height: 9px;
-
-  border-radius: 50%;
-
-  background: var(--accent-color);
-
-  border: 1px solid rgba(255, 255, 255, 0.7);
-
-  box-shadow:
-    0 0 0 4px rgba(255, 255, 255, 0.08),
-    0 0 14px color-mix(
-      in srgb,
-      var(--accent-color) 70%,
-      transparent
-    );
-
-  opacity: 0;
-
-  transform: scale(0.7);
-
-  transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
-}
-
-.wallpaper-card:hover .color-dot {
-  opacity: 1;
-
-  transform: scale(1);
 }
 
 
@@ -1557,89 +1568,61 @@ html[data-theme="dark"] .card-festival-badge {
 
 
 /* ================================
-   Action
+   顶部居中的「设为壁纸」入口
 ================================ */
 
 /*
- * 按钮行绝对定位在信息区下方：
- * 默认不占位，标题 / 色彩指纹 / 作者自然「置底」；
- * hover 时信息区上浮、这一行随之滑入卡片内并淡入。
+ * 与原先底部按钮行一样只在鼠标 hover 卡片时出现；
+ * 点击图片本身就是打开高清查看器，所以底部不再重复放「查看高清」。
  */
-.card-action {
+.card-wallpaper-anchor {
   position: absolute;
 
-  top: 100%;
-  left: 0;
-  right: 0;
+  top: 13px;
+  left: 50%;
+  z-index: 6;
 
   display: flex;
-
+  flex-direction: column;
   align-items: center;
-
   gap: 6px;
 
-  margin-top: 11px;
-
-  font-size: 11px;
-
-  font-weight: 600;
-
-  color: color-mix(
-    in srgb,
-    var(--accent-color) 75%,
-    #fff
-  );
+  transform: translate(-50%, -6px);
 
   opacity: 0;
 
-  transform: translateY(7px);
+  pointer-events: none;
 
   transition:
     opacity 0.3s ease,
     transform 0.38s cubic-bezier(.22, 1, .36, 1);
 }
 
-.wallpaper-card:hover .card-action {
+.wallpaper-card:hover .card-wallpaper-anchor {
   opacity: 1;
 
-  transform: translateY(0);
+  transform: translate(-50%, 0);
+
+  pointer-events: auto;
 }
 
-.arrow {
-  font-size: 15px;
-
-  line-height: 1;
-
-  transition:
-    transform 0.3s ease;
-}
-
-.wallpaper-card:hover .arrow {
-  transform:
-    translate(2px, -2px);
-}
-
-/* 「查看高清」和「设为壁纸」之间的兜底提示：
-   占住中间的空隙，不改变这一行的高度，按钮位置也不会动 */
+/* 设置后的兜底提示，挂在按钮下方，几秒后自动收起 */
 .card-wallpaper-hint {
-  flex: 1 1 auto;
-  min-width: 0;
+  padding: 4px 9px;
 
-  margin: 0 8px 0 6px;
-  text-align: right;
+  border-radius: 6px;
 
-  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.86);
+
+  background: rgba(10, 12, 16, 0.66);
+
+  font-size: 10px;
   font-weight: 500;
   line-height: 1.4;
 
-  color: rgba(255, 255, 255, 0.6);
-
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 
-  text-shadow:
-    0 1px 6px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 }
 
 
@@ -2127,64 +2110,125 @@ html[data-theme="dark"] .card-festival-badge {
       scaleX(1.08);
   }
 }
-.card-action a {
+/* 设为壁纸：与角标同一套烟熏玻璃，细线图标 + 克制的掠光反馈 */
+.card-wallpaper-button {
+  position: relative;
+
   display: inline-flex;
 
   align-items: center;
 
   gap: 6px;
 
-  color: inherit;
+  min-height: 26px;
+  padding: 0 11px;
 
-  text-decoration: none;
-}
+  overflow: hidden;
 
-/* 设为壁纸：与「查看高清」同一行，靠右对齐 */
-.card-wallpaper-button {
-  display: inline-flex;
+  border: 1px solid var(--hud-border);
 
-  align-items: center;
+  border-radius: var(--hud-radius);
 
-  gap: 4px;
+  color: rgba(255, 255, 255, 0.92);
 
-  margin-left: auto;
+  background: var(--hud-surface-solid);
 
-  padding: 3px 7px;
+  box-shadow: var(--hud-shadow);
 
-  border: 1px solid
-    color-mix(
-      in srgb,
-      var(--accent-color, #fff) 32%,
-      transparent
-    );
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 
-  border-radius: 7px;
-
-  color: inherit;
-
-  background: rgba(255, 255, 255, 0.08);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 
   font-family: inherit;
 
-  font-size: 10px;
+  font-size: 10.5px;
 
-  font-weight: 600;
+  font-weight: 500;
 
-  line-height: 1.2;
+  letter-spacing: 0.04em;
+
+  line-height: 1;
+
+  white-space: nowrap;
 
   cursor: pointer;
 
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease;
+    background 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.card-wallpaper-button::before {
+  content: '';
+
+  position: absolute;
+
+  top: 0;
+  left: 18%;
+  right: 18%;
+
+  height: 1px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--badge-accent, var(--accent-color)),
+    transparent
+  );
+
+  opacity: 0.65;
+}
+
+.card-wallpaper-button::after {
+  content: '';
+
+  position: absolute;
+
+  inset: 0;
+
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.14) 48%,
+    transparent 64%
+  );
+
+  transform: translateX(-130%);
+  transition: transform 0.85s cubic-bezier(0.22, 0.9, 0.24, 1);
 }
 
 .card-wallpaper-button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  border-color: color-mix(
+    in srgb,
+    var(--accent-color, #fff) 46%,
+    rgba(255, 255, 255, 0.22)
+  );
+
+  color: #fff;
+
+  background: linear-gradient(
+    145deg,
+    rgba(30, 36, 46, 0.84) 0%,
+    rgba(12, 15, 20, 0.76) 100%
+  );
+}
+
+.card-wallpaper-button:hover::after {
+  transform: translateX(130%);
+}
+
+.card-wallpaper-icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+
+  opacity: 0.86;
 }
 
 .card-wallpaper-button.is-applied {
-  border-color: rgba(140, 235, 180, 0.55);
+  border-color: rgba(140, 235, 180, 0.5);
 
   color: #a6f2c5;
 }
@@ -2195,71 +2239,87 @@ html[data-theme="dark"] .card-festival-badge {
   cursor: progress;
 }
 
-/* 窄屏只留图标，避免挤压标题 */
-@media (max-width: 480px) {
-  .card-wallpaper-label {
-    display: none;
+/* 窄屏放到左/右角标下方，避免与日期、4K 胶囊挤在同一行 */
+@media (max-width: 520px) {
+  .card-wallpaper-anchor {
+    top: 46px;
   }
+}
+
+html.is-touch-device .card-wallpaper-button {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 
 
 .latest-badge {
   position: absolute;
-  top: 13px;
-  right: 13px;
+  top: 14px;
+  right: 14px;
   z-index: 6;
 
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
 
-  padding: 5px 10px;
+  min-height: 24px;
+  padding: 0 10px;
 
-  color: var(--badge-text, #2b2b2b);
+  color: #fff;
 
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.72) 0%,
-      var(--badge-tint, rgba(245, 228, 221, 0.55)) 100%
-    );
+  background: var(--hud-surface);
 
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 999px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--hud-radius);
 
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 10px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--hud-shadow);
 
-  font-size: 11px;
-  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+
+  font-size: 10px;
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 
   pointer-events: none;
 }
 
-html[data-theme="dark"] .latest-badge {
-  color: var(--badge-text-on-dark, #f3c4b6);
+.latest-badge::before {
+  content: '';
 
-  border-color: rgba(255, 255, 255, 0.14);
+  position: absolute;
 
-  background:
-    linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.1) 0%,
-      var(--badge-tint-dark, rgba(60, 30, 24, 0.7)) 100%
-    );
+  top: 0;
+  left: 18%;
+  right: 18%;
 
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 2px 10px rgba(0, 0, 0, 0.24);
+  height: 1px;
 
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--badge-accent, rgba(255, 255, 255, 0.65)),
+    transparent
+  );
+
+  opacity: 0.72;
+}
+
+/* 仅「今日更新」保留一枚细小的主色光点，用来区分语义 */
+.latest-badge-dot {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+
+  border-radius: 50%;
+
+  background: var(--badge-accent, #fff);
+
+  box-shadow: 0 0 6px var(--badge-accent-soft, rgba(255, 255, 255, 0.6));
 }
 
 /* 标题与 AI 解读入口并排，按钮点击由组件内部 stop 阻止卡片跳转 */
@@ -2293,21 +2353,17 @@ html[data-theme="dark"] .latest-badge {
 }
 
 /*
- * 卡片信息随整体入场。
- * 默认置底（标题 / 色彩指纹 / 作者贴着卡片底边、完整可见），
- * 桌面 hover 时整块上浮，给下方的按钮行腾出位置。
+ * 卡片信息随整体入场并始终置底：
+ * 标题 / 色彩指纹 / 作者贴着卡片底边，hover 不再上浮（底部已无按钮行）。
  */
 .card-content {
   opacity: 0;
 
   translate: 0 8px;
 
-  transform: translateY(0);
-
   transition:
     opacity 0.65s ease,
-    translate 0.65s cubic-bezier(.22, 1, .36, 1),
-    transform 0.38s cubic-bezier(.22, 1, .36, 1);
+    translate 0.65s cubic-bezier(.22, 1, .36, 1);
 }
 
 .wallpaper-card.is-visible .card-content {
@@ -2319,35 +2375,16 @@ html[data-theme="dark"] .latest-badge {
 }
 
 /*
- * 上浮只按「输入设备」判断，不按屏幕宽度区分：
- * 宽屏 / 窄屏桌面同一套逻辑。
- * 上浮量≈按钮行高度 + 间距，hover 后按钮行正好落在原本信息区底部。
- */
-@media (hover: hover) and (pointer: fine) {
-  .wallpaper-card:hover .card-content {
-    transform: translateY(-30px);
-  }
-}
-
-/*
- * 只在「没有 hover 能力」的设备上关闭上浮：
- * 只置底、不上浮，标题 / 色彩指纹 / 作者始终完整可见；
- * 隐藏仅靠 hover 出现的按钮行（查看高清 / 设为壁纸）——
+ * 只在「没有 hover 能力」的设备上隐藏顶部居中的「设为壁纸」：
  * 触屏直接点卡片进大图查看器，那里有完整操作。
  *
  * 注意这里不能用 html.is-touch-device 判断有无鼠标：
  * main.js 把 navigator.maxTouchPoints > 0 的设备都标为触屏，
  * 带触摸屏的桌面笔记本（实测 256）也会带上这个 class，
- * 但它有精确指针，必须继续享受 hover 上浮与按钮行。
- * 入场动画与图片滤镜的性能降级仍以那个 class 为准，互不影响。
+ * 但它有精确指针，必须继续享受 hover 出现的按钮。
  */
 @media (hover: none), (pointer: coarse) {
-  .card-content,
-  .wallpaper-card:hover .card-content {
-    transform: none;
-  }
-
-  .card-action {
+  .card-wallpaper-anchor {
     display: none;
   }
 }
@@ -2387,7 +2424,6 @@ html[data-theme="dark"] .latest-badge {
     transition: none !important;
   }
 
-  /* 入场动画关掉，但 hover 上浮要保留（否则按钮行永远在卡片外），只是瞬间生效 */
   .card-content {
     opacity: 1 !important;
 
@@ -2396,7 +2432,7 @@ html[data-theme="dark"] .latest-badge {
     transition: none !important;
   }
 
-  .card-action {
+  .card-wallpaper-anchor {
     transition: none !important;
   }
 }
@@ -2436,20 +2472,8 @@ html[data-theme="dark"] .date-badge {
   border-color: rgba(255, 255, 255, 0.14);
 }
 
-html[data-theme="dark"] .color-dot {
-  border-color: rgba(255, 255, 255, 0.5);
-}
-
-html[data-theme="dark"] .card-action {
-  color: color-mix(
-    in srgb,
-    var(--accent-color) 62%,
-    #e8e8e8
-  );
-}
-
 html[data-theme="dark"] .card-wallpaper-hint {
-  color: rgba(255, 255, 255, 0.52);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 html[data-theme="dark"] .retry-button {

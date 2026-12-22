@@ -638,73 +638,91 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 }
 
 
-/* 右上角操作 */
+/* 右上角统一徽标：与卡片同一套深烟熏玻璃 + 主色顶光 */
 .hero-top {
   position: absolute;
   top: 22px;
   right: 22px;
   z-index: 2;
 
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 9px;
-}
-
-
-/* 保持朴素胶囊形制，但用壁纸主色调着色，与节日徽标同一套语言 */
-.hero-label {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 9px;
 
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 30px;
+  padding: 0 13px;
+
+  overflow: hidden;
 
   color: #fff;
-  /* 深色半透明垫底 + 主色调叠加：浅色壁纸（天空/雪地）下白字也能看清，
-     不再融进高亮背景。用 gradient 承载主色半透明（颜色不能做多背景的前层），
-     最后一层纯色垫底；主色调着色与描边照旧保留。 */
-  background:
-    linear-gradient(var(--hero-accent-soft, rgba(20, 20, 20, 0.24)), var(--hero-accent-soft, rgba(20, 20, 20, 0.24))),
-    rgba(10, 12, 16, 0.38);
 
-  border: 1px solid var(--hero-accent, rgba(255, 255, 255, 0.28));
-  border-radius: 999px;
+  background: linear-gradient(
+    145deg,
+    rgba(24, 28, 36, 0.56) 0%,
+    rgba(9, 11, 15, 0.44) 100%
+  );
 
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
 
-  /* 文字阴影兜底：任何壁纸明暗下白字都有清晰描边 */
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 
   font-size: 11px;
   white-space: nowrap;
 }
 
-/* 「今日最新」左侧的主色小点：与卡片节日徽标里的色点呼应 */
-.hero-label:not(.hero-festival-badge)::before {
+.hero-top::before {
   content: '';
 
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
+  position: absolute;
 
-  border-radius: 50%;
+  top: 0;
+  left: 18%;
+  right: 18%;
 
-  background: var(--hero-accent, #fff);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+  height: 1px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--hero-accent, rgba(255, 255, 255, 0.65)),
+    transparent
+  );
+
+  opacity: 0.72;
 }
 
+.hero-top-primary {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
 
-/* 节日徽标沿用朴素胶囊形制，保留主色调描边与叠加着色。
-   字色与底色不再随壁纸主色自适应：主色偏暗时 --hero-accent-strong 会被算成
-   近白色，叠在白色半透明底 + 浅色天空上会完全看不见（「有时候看不清」的根源）。
-   统一继承 .hero-label 的深色垫底 + 白字 + 黑色文字阴影，任何壁纸下对比度稳定。 */
-.hero-festival-badge {
-  border-color: var(--hero-accent, rgba(255, 255, 255, 0.4));
-  font-weight: 700;
+.hero-top-sep {
+  width: 1px;
+  height: 11px;
+  flex: 0 0 1px;
+
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(255, 255, 255, 0.34),
+    transparent
+  );
+}
+
+.hero-top-festival {
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 
@@ -716,12 +734,6 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 html[data-theme="dark"] .hero-brand-card {
   background: rgba(16, 18, 22, 0.42);
   border-color: rgba(255, 255, 255, 0.2);
-}
-
-/* 深色下背景更暗，但主色描边保留，避免「今日最新」丢掉主色调 */
-html[data-theme="dark"] .hero-label {
-  background: rgba(16, 18, 22, 0.46);
-  border-color: var(--hero-accent, rgba(255, 255, 255, 0.2));
 }
 
 html[data-theme="dark"] .hero-shade {
@@ -836,7 +848,7 @@ html[data-theme="dark"] .hero-image {
   padding: 3px 9px;
 
   color: rgba(255, 255, 255, 0.96);
-  /* 同 hero-label：深色垫底 + 主色调叠加，浅色壁纸下白字也看得清 */
+  /* 同 hero-top：深色垫底 + 主色调叠加，浅色壁纸下白字也看得清 */
   background:
     linear-gradient(var(--hero-accent-soft, rgba(255, 255, 255, 0.16)), var(--hero-accent-soft, rgba(255, 255, 255, 0.16))),
     rgba(10, 12, 16, 0.38);
@@ -1022,18 +1034,15 @@ html[data-theme="dark"] .hero-image {
   .hero-top {
     top: 15px;
     right: 12px;
-    gap: 5px;
-  }
-
-  .hero-label {
-    min-height: 29px;
-    padding: 0 8px;
+    gap: 7px;
+    min-height: 28px;
+    padding: 0 10px;
     font-size: 10px;
   }
 
-  /* 窄屏空间有限：节日名过长时收窄，避免把「今日最新」挤出屏幕 */
-  .hero-festival-badge {
+  .hero-top-festival {
     max-width: 110px;
+    font-size: 9.5px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1839,13 +1848,14 @@ html[data-theme="dark"] .history-result-more span {
     padding-top: 10px;
   }
 
-  /* 左右两组控件平行后，极窄屏再收紧右侧胶囊，避免互相挤压 */
+  /* 左右两组控件平行后，极窄屏再收紧右侧徽标，避免互相挤压 */
   .hero-top {
-    gap: 4px;
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 9px;
   }
 
-  .hero-label {
-    padding: 0 6px;
+  .hero-top-festival {
     font-size: 9px;
   }
 }
