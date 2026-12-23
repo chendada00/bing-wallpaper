@@ -15,6 +15,7 @@ const NO_PULL_SELECTOR = [
   '.floating-panel',
   '.viewer-scroll',
   '.mood-map-scroll',
+  '.mood-primary-scroll',
   '.filter-tags-scroll',
   '.month-select-scroll',
   '[data-no-pull]'

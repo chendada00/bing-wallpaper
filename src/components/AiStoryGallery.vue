@@ -39,7 +39,7 @@
         </div>
         <div class="gallery-stat">
           <strong>{{ moodEntries.length }}</strong>
-          <span>种情绪</span>
+          <span>种心境</span>
         </div>
         <div class="gallery-stat">
           <strong>{{ monthOptions.length }}</strong>
@@ -168,28 +168,59 @@
         </div>
 
         <!-- 可折叠分类内容：展开后每类占三行，滚轮转成横向滑动且不带动页面 -->
-        <div v-if="filtersOpen" class="filter-categories" @wheel="onFilterWheel">
-          <div v-if="moodEntries.length" class="gallery-section">
+        <div v-if="filtersOpen" ref="categoriesRef" class="filter-categories" @wheel="onFilterWheel">
+          <div v-if="moodEntries.length" class="gallery-section mood-map">
             <div class="gallery-section-head">
               <h3>情绪地图</h3>
-              <span>滚轮 / 横向滑动，点选情绪筛选</span>
             </div>
-            <div class="filter-tags-scroll">
-              <div class="filter-tags">
-                <div v-for="(row, rowIndex) in moodRows" :key="rowIndex" class="filter-tags-row">
-                  <button
-                    v-for="entry in row"
-                    :key="entry.name"
-                    type="button"
-                    class="filter-chip mood-chip"
-                    :class="{ active: selectedMoods.includes(entry.name) }"
-                    :style="chipStyle(entry, moodEntries)"
-                    :aria-pressed="selectedMoods.includes(entry.name)"
-                    :title="`${entry.name} · ${entry.count} 篇`"
-                    @click="toggleMood(entry.name)"
-                  >
-                    {{ entry.name }}<span class="chip-count">{{ entry.count }}</span>
-                  </button>
+
+            <!-- 一级分类：8 种固定心境，按提示词的情绪坐标顺序排列 -->
+            <div class="mood-primary-scroll">
+              <div class="mood-primary-track">
+                <button
+                  v-for="cat in primaryMoodEntries"
+                  :key="cat.name"
+                  type="button"
+                  class="mood-primary-card"
+                  :class="{ active: selectedPrimaryMoods.includes(cat.name), empty: !cat.count }"
+                  :style="primaryCardStyle(cat)"
+                  :aria-pressed="selectedPrimaryMoods.includes(cat.name)"
+                  :aria-label="`${cat.name} · ${cat.kernel} · ${cat.count} 篇`"
+                  @click="togglePrimaryMood(cat.name)"
+                >
+                  <span class="mood-primary-dot" aria-hidden="true" />
+                  <span class="mood-primary-copy">
+                    <strong>{{ cat.name }}</strong>
+                    <small>{{ cat.kernel }}</small>
+                  </span>
+                  <span class="mood-primary-count">{{ cat.count }}</span>
+                  <span class="mood-primary-tooltip" role="tooltip">{{ cat.kernel }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 二级细化：AI 自由生成的情绪词，跟随所选一级心境；未选时展示全部 -->
+            <div v-if="secondaryRows.length" class="mood-secondary">
+              <div class="mood-secondary-head">
+                <span class="mood-secondary-title">{{ secondaryHeading }}</span>
+              </div>
+              <div class="filter-tags-scroll">
+                <div class="filter-tags">
+                  <div v-for="(row, rowIndex) in secondaryRows" :key="rowIndex" class="filter-tags-row">
+                    <button
+                      v-for="entry in row"
+                      :key="entry.name"
+                      type="button"
+                      class="filter-chip mood-chip"
+                      :class="{ active: selectedSecondaryMoods.includes(entry.name) }"
+                      :style="chipStyle(entry, secondaryEntries)"
+                      :aria-pressed="selectedSecondaryMoods.includes(entry.name)"
+                      :aria-label="`${entry.name} · ${entry.count} 篇`"
+                      @click="toggleSecondaryMood(entry.name)"
+                    >
+                      {{ entry.name }}<span class="chip-count">{{ entry.count }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -198,7 +229,6 @@
           <div v-if="visualEntries.length" class="gallery-section visual-block">
             <div class="gallery-section-head">
               <h3>画面意象</h3>
-              <span>滚轮 / 横向滑动，点选意象筛选</span>
             </div>
             <div class="filter-tags-scroll">
               <div class="filter-tags">
@@ -211,7 +241,7 @@
                     :class="{ active: selectedVisuals.includes(entry.name) }"
                     :style="chipStyle(entry, visualEntries)"
                     :aria-pressed="selectedVisuals.includes(entry.name)"
-                    :title="`${entry.name} · ${entry.count} 篇`"
+                    :aria-label="`${entry.name} · ${entry.count} 篇`"
                     @click="toggleVisual(entry.name)"
                   >
                     {{ entry.name }}<span class="chip-count">{{ entry.count }}</span>
@@ -233,7 +263,7 @@
         <article
           v-for="story in pagedStories"
           :key="story.date"
-          class="story-card"
+          class="story-card edge-glow-host"
           :style="cardStyle(story)"
           tabindex="0"
           role="button"
@@ -261,9 +291,15 @@
             <p class="story-card-excerpt">{{ story.excerpt }}</p>
             <div class="story-card-tags">
               <span
-                v-for="tag in story.mood.slice(0, 3)"
+                v-if="story.primaryMood"
+                class="story-tag story-tag-primary"
+                :style="primaryTagStyle(story.primaryMood)"
+              >{{ story.primaryMood }}</span>
+              <span
+                v-for="tag in story.secondaryMoods.slice(0, 2)"
                 :key="tag"
                 class="story-tag story-tag-mood"
+                :style="primaryTagStyle(story.primaryMood)"
               >{{ tag }}</span>
             </div>
           </div>
@@ -318,6 +354,20 @@
                 class="story-detail-paragraph"
               >{{ paragraph }}</p>
 
+              <div v-if="activeStory.mood.length" class="story-detail-moods">
+                <span
+                  v-if="activeStory.primaryMood"
+                  class="story-tag story-tag-primary"
+                  :style="primaryTagStyle(activeStory.primaryMood)"
+                >{{ activeStory.primaryMood }}</span>
+                <span
+                  v-for="tag in activeStory.secondaryMoods"
+                  :key="tag"
+                  class="story-tag story-tag-mood"
+                  :style="primaryTagStyle(activeStory.primaryMood)"
+                >{{ tag }}</span>
+              </div>
+
               <div v-if="activeStory.visualElements.length" class="story-detail-visuals">
                 <span
                   v-for="tag in activeStory.visualElements"
@@ -339,9 +389,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { useAiStoryGallery } from '../composables/useAiStoryGallery'
+import {
+  PRIMARY_MOODS,
+  PRIMARY_MOOD_MAP,
+  useAiStoryGallery
+} from '../composables/useAiStoryGallery'
+import { mountCustomScrollbar } from '../utils/customScrollbar'
 import { useOverlayHistory } from '../composables/useOverlayHistory'
 import LoadingProgressBar from './LoadingProgressBar.vue'
 
@@ -388,7 +443,8 @@ const monthOverlay = useOverlayHistory('story-month', () => {
 })
 
 const keyword = ref('')
-const selectedMoods = ref([])
+const selectedPrimaryMoods = ref([])
+const selectedSecondaryMoods = ref([])
 const selectedVisuals = ref([])
 const selectedMonths = ref([])
 
@@ -411,6 +467,21 @@ const isTouch =
   (window.matchMedia?.('(hover: none)').matches ||
     document.documentElement?.classList?.contains('is-touch-device'))
 const filtersOpen = ref(!isTouch)
+const categoriesRef = ref(null)
+let scrollbarCleanups = []
+
+// 分类面板展开或内容变化后，为横向标签容器挂载自定义粗滚动条
+function syncScrollbars() {
+  scrollbarCleanups.forEach(cleanup => cleanup())
+  scrollbarCleanups = []
+  const root = categoriesRef.value
+  if (!root) return
+  root.querySelectorAll('.filter-tags-scroll').forEach(el => {
+    scrollbarCleanups.push(mountCustomScrollbar(el))
+  })
+}
+
+watch([filtersOpen, loaded], () => nextTick(syncScrollbars))
 
 /*
  * 展开的筛选面板独占滚轮：竖向滚轮映射到横向滚动，方便浏览三行标签；
@@ -418,12 +489,10 @@ const filtersOpen = ref(!isTouch)
  * overscroll-behavior: contain 再兜一层，避免滚动链传到页面。
  */
 function onFilterWheel(event) {
-  event.preventDefault()
-  const panel = event.currentTarget
-  const scope =
-    event.target?.closest?.('.filter-tags-scroll') ||
-    panel.querySelector('.filter-tags-scroll')
+  // 仅当指针落在横向滚动的标签容器内才接管滚轮，其余区域保持页面正常滚动
+  const scope = event.target?.closest?.('.filter-tags-scroll')
   if (!scope || scope.scrollWidth <= scope.clientWidth) return
+  event.preventDefault()
 
   const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
   const delta = horizontal ? event.deltaX : event.deltaY
@@ -435,16 +504,21 @@ function onFilterWheel(event) {
 
 // 已选的情绪 / 意象数量，折叠时也在开关上提示
 const categoryFilterCount = computed(() =>
-  selectedMoods.value.length + selectedVisuals.value.length
+  selectedPrimaryMoods.value.length +
+  selectedSecondaryMoods.value.length +
+  selectedVisuals.value.length
 )
 
 onMounted(() => {
   load()
+  nextTick(syncScrollbars)
   document.addEventListener('click', handleMonthOutsideClick)
   document.addEventListener('keydown', handleKeydown)
 })
 onBeforeUnmount(() => {
   cancel()
+  scrollbarCleanups.forEach(cleanup => cleanup())
+  scrollbarCleanups = []
   document.removeEventListener('click', handleMonthOutsideClick)
   document.removeEventListener('keydown', handleKeydown)
 })
@@ -513,17 +587,73 @@ function countEntries(getter, pool = stories.value) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
 }
 
-// 选了月份后，情绪地图与画面意象的标签、数量都按该月份范围重新统计
-const moodEntries = computed(() =>
-  countEntries(story => story.mood, monthScopedStories.value)
+/*
+ * 一级情绪地图：固定 8 种心境，按提示词的坐标顺序常驻展示，
+ * 数量为 0 时也保留卡片，保证「一级分类」体系完整稳定，不随数据跳动。
+ */
+const primaryMoodEntries = computed(() => {
+  const counter = new Map()
+  for (const story of monthScopedStories.value) {
+    const key = story.primaryMood
+    if (!PRIMARY_MOOD_MAP.has(key)) continue
+    counter.set(key, (counter.get(key) || 0) + 1)
+  }
+  return PRIMARY_MOODS.map(mood => ({
+    name: mood.name,
+    color: mood.color,
+    kernel: mood.kernel,
+    accent: mood.color,
+    count: counter.get(mood.name) || 0
+  }))
+})
+
+// 统计区的「心境」固定为 8 类
+const moodEntries = primaryMoodEntries
+
+/*
+ * 二级细腻情绪：AI 自由生成的关键词，按所属一级心境着色。
+ * 选中一级心境时只统计这些心境下的细分词；未选时统计全部 8 类。
+ * 关键词自身的热度决定 chip 的浓度与字号，颜色继承其一级心境。
+ */
+const secondaryEntries = computed(() => {
+  const selected = selectedPrimaryMoods.value
+  const pool = monthScopedStories.value.filter(story =>
+    PRIMARY_MOOD_MAP.has(story.primaryMood) &&
+    (!selected.length || selected.includes(story.primaryMood))
+  )
+
+  const counter = new Map()
+  const primaryByKey = new Map()
+  for (const story of pool) {
+    for (const value of new Set(story.secondaryMoods)) {
+      counter.set(value, (counter.get(value) || 0) + 1)
+      if (!primaryByKey.has(value)) primaryByKey.set(value, story.primaryMood)
+    }
+  }
+
+  return Array.from(counter.entries())
+    .map(([name, count]) => {
+      const primary = primaryByKey.get(name) || ''
+      return {
+        name,
+        count,
+        primary,
+        accent: PRIMARY_MOOD_MAP.get(primary)?.color || '#9588df'
+      }
+    })
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
+})
+
+const secondaryHeading = computed(() =>
+  selectedPrimaryMoods.value.length
+    ? `${selectedPrimaryMoods.value.join('、')} · 细腻情绪`
+    : '全部细腻情绪'
 )
+
+// 选了月份后，画面意象的标签、数量也按该月份范围重新统计
 const visualEntries = computed(() =>
   countEntries(story => story.visualElements, monthScopedStories.value)
 )
-
-// 全部情绪 / 意象都渲染，由容器内部滚动承载，不再撑长整个页面。
-const visibleMoods = computed(() => moodEntries.value)
-const visibleVisuals = computed(() => visualEntries.value)
 
 /*
  * 三行横向排布用独立 flex 行实现，而不是 grid 列：
@@ -535,8 +665,8 @@ function splitRows(list) {
   list.forEach((entry, index) => rows[index % 3].push(entry))
   return rows
 }
-const moodRows = computed(() => splitRows(visibleMoods.value))
-const visualRows = computed(() => splitRows(visibleVisuals.value))
+const secondaryRows = computed(() => splitRows(secondaryEntries.value))
+const visualRows = computed(() => splitRows(visualEntries.value))
 
 const monthOptions = computed(() =>
   Array.from(new Set(stories.value.map(story => story.date.slice(0, 7))))
@@ -546,7 +676,8 @@ const monthOptions = computed(() =>
 
 const hasFilter = computed(() =>
   Boolean(keyword.value.trim()) ||
-  selectedMoods.value.length > 0 ||
+  selectedPrimaryMoods.value.length > 0 ||
+  selectedSecondaryMoods.value.length > 0 ||
   selectedVisuals.value.length > 0 ||
   selectedMonths.value.length > 0
 )
@@ -558,8 +689,11 @@ const filteredStories = computed(() => {
     if (selectedMonths.value.length &&
         !selectedMonths.value.some(month => story.date.startsWith(month))) return false
 
-    if (selectedMoods.value.length &&
-        !selectedMoods.value.some(tag => story.mood.includes(tag))) return false
+    if (selectedPrimaryMoods.value.length &&
+        !selectedPrimaryMoods.value.includes(story.primaryMood)) return false
+
+    if (selectedSecondaryMoods.value.length &&
+        !selectedSecondaryMoods.value.some(tag => story.secondaryMoods.includes(tag))) return false
 
     if (selectedVisuals.value.length &&
         !selectedVisuals.value.some(tag => story.visualElements.includes(tag))) return false
@@ -610,6 +744,16 @@ function chipStyle(entry, entries) {
   }
 }
 
+// 一级心境卡片：用该心境的固定强调色，选中态在 CSS 中加深
+function primaryCardStyle(cat) {
+  return { '--mood-color': cat.color }
+}
+
+// 故事卡片 / 详情的情绪标签：统一跟随所属一级心境着色
+function primaryTagStyle(name) {
+  return { '--tag-color': PRIMARY_MOOD_MAP.get(name)?.color || '#9588df' }
+}
+
 function cardStyle(story) {
   return { '--card-accent': story.accent }
 }
@@ -629,8 +773,15 @@ function toggleTag(list, name) {
     : [...list, name]
 }
 
-function toggleMood(name) {
-  selectedMoods.value = toggleTag(selectedMoods.value, name)
+function togglePrimaryMood(name) {
+  selectedPrimaryMoods.value = toggleTag(selectedPrimaryMoods.value, name)
+  // 一级心境变化后，已选的二级情绪可能不再属于新的心境范围，清空避免筛空
+  selectedSecondaryMoods.value = []
+  pageSize.value = 24
+}
+
+function toggleSecondaryMood(name) {
+  selectedSecondaryMoods.value = toggleTag(selectedSecondaryMoods.value, name)
   pageSize.value = 24
 }
 
@@ -642,8 +793,11 @@ function toggleVisual(name) {
 // 切到单选时，每个维度只保留第一个已选项。
 watch(multiSelect, enabled => {
   if (enabled) return
-  if (selectedMoods.value.length > 1) {
-    selectedMoods.value = selectedMoods.value.slice(0, 1)
+  if (selectedPrimaryMoods.value.length > 1) {
+    selectedPrimaryMoods.value = selectedPrimaryMoods.value.slice(0, 1)
+  }
+  if (selectedSecondaryMoods.value.length > 1) {
+    selectedSecondaryMoods.value = selectedSecondaryMoods.value.slice(0, 1)
   }
   if (selectedVisuals.value.length > 1) {
     selectedVisuals.value = selectedVisuals.value.slice(0, 1)
@@ -659,13 +813,15 @@ watch(multiSelect, enabled => {
  * 搜索关键词与月份选择同一行，不属于「下面的筛选」，予以保留。
  */
 watch(selectedMonths, () => {
-  selectedMoods.value = []
+  selectedPrimaryMoods.value = []
+  selectedSecondaryMoods.value = []
   selectedVisuals.value = []
 })
 
 function clearFilters() {
   keyword.value = ''
-  selectedMoods.value = []
+  selectedPrimaryMoods.value = []
+  selectedSecondaryMoods.value = []
   selectedVisuals.value = []
   selectedMonths.value = []
   pageSize.value = 24
@@ -906,6 +1062,173 @@ onBeforeUnmount(() => {
 }
 .gallery-section-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .gallery-section-head span { font-size: 11px; color: var(--gallery-muted); }
+
+/* 一级心境卡片：8 种固定分类，横向滚动承载 */
+.mood-map .gallery-section-head { margin-bottom: 8px; }
+/*
+ * 一级心境卡片：自适应网格，宽屏自动排满 8 列一行、窄屏自动减少列数换行，
+ * 描述过长用省略号，悬停显示完整句子，始终不出现横向滚动条。
+ */
+.mood-primary-scroll {
+  margin-top: 10px;
+}
+.mood-primary-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+}
+.mood-primary-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--mood-color) 26%, var(--gallery-border));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--mood-color) 9%, var(--gallery-surface));
+  color: var(--gallery-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+/* 悬停气泡：替代原生 title，完整呈现一句话内核 */
+.mood-primary-tooltip {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  z-index: 5;
+
+  padding: 6px 10px;
+  border-radius: 8px;
+
+  color: #fff;
+  background: rgba(20, 23, 30, 0.92);
+  border: 1px solid color-mix(in srgb, var(--mood-color) 45%, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+}
+.mood-primary-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  background: rgba(20, 23, 30, 0.92);
+  border-right: 1px solid color-mix(in srgb, var(--mood-color) 45%, rgba(255, 255, 255, 0.14));
+  border-bottom: 1px solid color-mix(in srgb, var(--mood-color) 45%, rgba(255, 255, 255, 0.14));
+  transform: translate(-50%, -4px) rotate(45deg);
+}
+@media (hover: hover) {
+  .mood-primary-card:hover .mood-primary-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+}
+.mood-primary-card:focus-visible .mood-primary-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+/* 首尾卡片气泡改为向内侧对齐，避免贴容器边缘被裁切 */
+.mood-primary-card:first-child .mood-primary-tooltip {
+  left: 0;
+  transform: translate(0, 4px);
+}
+.mood-primary-card:first-child .mood-primary-tooltip::after {
+  left: 24px;
+}
+.mood-primary-card:last-child .mood-primary-tooltip {
+  left: auto;
+  right: 0;
+  transform: translate(0, 4px);
+}
+.mood-primary-card:last-child .mood-primary-tooltip::after {
+  left: auto;
+  right: 24px;
+  transform: translate(50%, -4px) rotate(45deg);
+}
+@media (hover: hover) {
+  .mood-primary-card:first-child:hover .mood-primary-tooltip,
+  .mood-primary-card:last-child:hover .mood-primary-tooltip {
+    transform: translate(0, 0);
+  }
+}
+.mood-primary-card:first-child:focus-visible .mood-primary-tooltip,
+.mood-primary-card:last-child:focus-visible .mood-primary-tooltip {
+  transform: translate(0, 0);
+}
+.mood-primary-card:hover {
+  border-color: color-mix(in srgb, var(--mood-color) 55%, transparent);
+  background: color-mix(in srgb, var(--mood-color) 15%, var(--gallery-surface));
+}
+.mood-primary-card.active {
+  border-color: var(--mood-color);
+  background: color-mix(in srgb, var(--mood-color) 24%, var(--gallery-surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mood-color) 20%, transparent);
+}
+.mood-primary-card.empty { opacity: 0.48; }
+.mood-primary-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--mood-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mood-color) 20%, transparent);
+}
+.mood-primary-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.mood-primary-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mood-primary-copy small {
+  color: var(--gallery-muted);
+  font-size: 10px;
+  line-height: 1.3;
+  /* 一行展示不下用省略号，完整句子由 title 悬停呈现 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mood-primary-count {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--mood-color) 65%, var(--gallery-text));
+}
+
+/* 二级细腻情绪 */
+.mood-secondary { margin-top: 10px; }
+.mood-secondary-head {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 2px;
+}
+.mood-secondary-title { font-size: 12px; font-weight: 600; color: var(--gallery-text); }
 
 /* 情绪 / 画面意象 chip：沿用各自 entry 的强调色，浓度由数量归一化 */
 .mood-chip,
@@ -1164,14 +1487,75 @@ onBeforeUnmount(() => {
 .filter-categories .gallery-section + .gallery-section { margin-top: 18px; }
 
 /* 分类内容固定三行，按列向右排布，横向滚动查看 */
+.filter-tags-wrap {
+  position: relative;
+  margin-top: 10px;
+}
 .filter-tags-scroll {
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior: contain;
-  margin-top: 10px;
   padding: 2px 2px 8px;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  /* 隐藏原生细滚动条，改用下方自定义粗滚动条 */
+  scrollbar-width: none;
+}
+.filter-tags-scroll::-webkit-scrollbar { display: none; }
+
+/* 两侧渐隐遮罩：提示还有更多标签可横向滑动 */
+.filter-tags-wrap::before,
+.filter-tags-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  width: 22px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.filter-tags-wrap::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--gallery-surface), transparent);
+}
+.filter-tags-wrap::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--gallery-surface), transparent);
+}
+.filter-tags-wrap.can-scroll-left::before,
+.filter-tags-wrap.can-scroll-right::after { opacity: 1; }
+
+/* 自定义粗滚动条：主色滑块，最小 40px，可拖动。
+   元素由 JS 动态插入，不带 scoped 属性，故用 :global 声明。 */
+:global(.h-scrollbar) {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gallery-text) 12%, transparent);
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+:global(.h-scrollbar.visible) { opacity: 1; pointer-events: auto; }
+:global(.h-scrollbar-thumb) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  min-width: 40px;
+  border-radius: 999px;
+  background: var(--scroll-accent, #9588df);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 0.06s linear, width 0.12s ease;
+}
+:global(.h-scrollbar.dragging .h-scrollbar-thumb) {
+  filter: brightness(1.08);
 }
 /* 三行独立 flex 行：chip 按自身内容宽度排布，间距固定，不会互相撑出空白 */
 .filter-tags {
@@ -1234,12 +1618,27 @@ onBeforeUnmount(() => {
   background: var(--gallery-surface);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
 .story-card:hover {
   transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--card-accent) 45%, var(--gallery-border));
-  box-shadow: 0 14px 34px color-mix(in srgb, var(--card-accent) 18%, transparent);
+}
+/* 卡片边缘发光：柔和的主色调辉光 + 呼吸动画，深浅色模式通用。
+   与 hero / 主页卡片一致，用 (hover: hover) and (pointer: fine) 判定。 */
+@media (hover: hover) and (pointer: fine) {
+  .story-card:hover {
+    --glow-color: var(--card-accent);
+    /* 静态辉光 = 呼吸动画 0% 帧，配合 transition 平滑淡入 */
+    box-shadow:
+      0 0 8px 1px color-mix(in srgb, var(--card-accent) 30%, transparent),
+      0 0 20px 3px color-mix(in srgb, var(--card-accent) 16%, transparent),
+      0 0 36px 5px color-mix(in srgb, var(--card-accent) 8%, transparent);
+    animation: edge-glow-breathe 2.8s ease-in-out 0.22s infinite;
+  }
+}
+/* 触屏 :hover 会粘滞，禁用位移；发光由上面的媒体查询自动排除纯触屏 */
+html.is-touch-device .story-card:hover {
+  transform: none;
 }
 .story-card:focus-visible { outline: 2px solid var(--card-accent); outline-offset: 2px; }
 .story-card-media {
@@ -1301,10 +1700,16 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   font-size: 10px;
 }
-.story-tag-mood {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 30%, transparent);
+.story-tag-primary {
+  border: 1px solid color-mix(in srgb, var(--tag-color) 46%, transparent);
   color: var(--gallery-text);
-  background: color-mix(in srgb, var(--card-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--tag-color) 22%, transparent);
+  font-weight: 600;
+}
+.story-tag-mood {
+  border: 1px solid color-mix(in srgb, var(--tag-color, var(--card-accent)) 24%, transparent);
+  color: var(--gallery-muted);
+  background: color-mix(in srgb, var(--tag-color, var(--card-accent)) 8%, transparent);
 }
 .story-tag-visual {
   border: 1px solid var(--gallery-border);
@@ -1433,7 +1838,17 @@ onBeforeUnmount(() => {
   line-height: 2;
   text-indent: 2em;
 }
-.story-detail-visuals { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+.story-detail-moods { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+.story-detail-moods .story-tag-primary {
+  border-color: color-mix(in srgb, var(--tag-color) 60%, transparent);
+  background: color-mix(in srgb, var(--tag-color) 26%, transparent);
+}
+.story-detail-moods .story-tag-mood {
+  border-color: rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.68);
+  background: color-mix(in srgb, var(--tag-color) 12%, rgba(255,255,255,0.05));
+}
+.story-detail-visuals { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .story-detail-visuals .story-tag-visual {
   border-color: rgba(255,255,255,0.1);
   color: rgba(255,255,255,0.65);
@@ -1505,7 +1920,7 @@ html:not(.is-touch-device) .story-detail-leave-to .story-detail { opacity: 0; tr
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .filter-chip, .story-card, .story-card-media img, .story-detail-open,
+  .filter-chip, .mood-primary-card, .story-card, .story-card-media img, .story-detail-open,
   .story-card-enter-active, .story-card-leave-active,
   .story-detail-enter-active, .story-detail-leave-active,
   .story-detail-enter-active .story-detail, .story-detail-leave-active .story-detail {

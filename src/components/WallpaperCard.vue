@@ -2,7 +2,7 @@
   <article
     ref="cardElement"
     :id="`wallpaper-${item.date}`"
-    class="wallpaper-card"
+    class="wallpaper-card edge-glow-host"
     :class="{ 'is-visible': cardVisible }"
     :style="cardStyle"
     tabindex="0"
@@ -1115,7 +1115,22 @@ watch(
 
 .wallpaper-card:hover {
   transform: translateY(-4px);
-  box-shadow: none;
+}
+
+/* 卡片边缘发光：柔和的主色调辉光 + 呼吸动画，深浅色模式通用。
+   用 (hover: hover) and (pointer: fine) 判定，与 hero 一致：
+   有鼠标的触屏笔记本也能看到，纯触屏则不触发、不粘滞。 */
+@media (hover: hover) and (pointer: fine) {
+  .wallpaper-card:hover {
+    --glow-color: var(--accent-color);
+    /* 静态辉光 = 呼吸动画 0% 帧，配合 transition 平滑淡入；
+       延迟一个过渡周期后再启动呼吸，进出都不生硬 */
+    box-shadow:
+      0 0 8px 1px color-mix(in srgb, var(--accent-color) 30%, transparent),
+      0 0 20px 3px color-mix(in srgb, var(--accent-color) 16%, transparent),
+      0 0 36px 5px color-mix(in srgb, var(--accent-color) 8%, transparent);
+    animation: edge-glow-breathe 2.8s ease-in-out 0.45s infinite;
+  }
 }
 
 .wallpaper-card:hover::after {
@@ -1254,11 +1269,10 @@ html.is-touch-device .wallpaper-image.loaded {
   filter: none;
 }
 
-/* 触屏 :hover 会粘滞：手指离开后效果仍留在卡片上，既占合成层又影响观感 */
+/* 触屏 :hover 会粘滞：手指离开后效果仍留在卡片上，既占合成层又影响观感。
+   发光已由 @media (hover: hover) and (pointer: fine) 判定，此处只需禁用位移/缩放。 */
 html.is-touch-device .wallpaper-card:hover {
   transform: none;
-
-  box-shadow: none;
 }
 
 html.is-touch-device .wallpaper-card:hover .wallpaper-image {

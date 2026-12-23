@@ -277,48 +277,34 @@ body {
 }
 
 /* ==========================================
-   AI 视界筛选区：局部滚动条（覆盖上面的全局隐藏）
-   情绪地图 / 画面意象 / 月份下拉需要可见可拖动的滚动条
+   AI 视界筛选区：月份下拉细滚动条（覆盖上面的全局隐藏）
+   二级情绪 / 画面意象使用自定义粗滚动条，不用原生滚动条，
+   避免两套滚动条重合。
    ========================================== */
-.mood-map-scroll,
-.filter-tags-scroll {
-  scrollbar-width: auto !important;
+.month-select-scroll {
+  scrollbar-width: thin !important;
   scrollbar-color: var(--story-accent, #9588df) transparent !important;
-  -ms-overflow-style: auto !important;
 }
-.mood-map-scroll::-webkit-scrollbar,
-.filter-tags-scroll::-webkit-scrollbar,
 .month-select-scroll::-webkit-scrollbar {
   display: block !important;
   width: 11px !important;
   height: 11px !important;
   background: transparent !important;
 }
-.mood-map-scroll::-webkit-scrollbar-track,
-.filter-tags-scroll::-webkit-scrollbar-track,
 .month-select-scroll::-webkit-scrollbar-track {
   background: color-mix(in srgb, var(--story-accent, #9588df) 10%, transparent) !important;
   border-radius: 999px !important;
   margin: 4px 0 !important;
 }
-.mood-map-scroll::-webkit-scrollbar-thumb,
-.filter-tags-scroll::-webkit-scrollbar-thumb,
 .month-select-scroll::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--story-accent, #9588df) 55%, #888) !important;
   border: 2px solid transparent !important;
   border-radius: 999px !important;
   background-clip: padding-box !important;
 }
-.mood-map-scroll::-webkit-scrollbar-thumb:hover,
-.filter-tags-scroll::-webkit-scrollbar-thumb:hover,
 .month-select-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--story-accent, #9588df) !important;
   background-clip: padding-box !important;
-}
-
-/* 月份下拉保持细条 */
-.month-select-scroll {
-  scrollbar-width: thin !important;
 }
 
 
@@ -345,6 +331,29 @@ body {
 ::view-transition-new(root) {
   animation-duration: 0.32s;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ==========================================
+   卡片主色调边缘辉光：柔和呼吸动画
+   由 --glow-color 提供主色调，贴边柔光向外渐淡，无硬描边
+   ========================================== */
+@keyframes edge-glow-breathe {
+  0%, 100% {
+    box-shadow:
+      0 0 8px 1px color-mix(in srgb, var(--glow-color, #9588df) 30%, transparent),
+      0 0 20px 3px color-mix(in srgb, var(--glow-color, #9588df) 16%, transparent),
+      0 0 36px 5px color-mix(in srgb, var(--glow-color, #9588df) 8%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 11px 2px color-mix(in srgb, var(--glow-color, #9588df) 44%, transparent),
+      0 0 25px 4px color-mix(in srgb, var(--glow-color, #9588df) 24%, transparent),
+      0 0 44px 7px color-mix(in srgb, var(--glow-color, #9588df) 12%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-glow-host:hover { animation: none !important; }
 }
 
 /* 减少动态效果：让快照直接替换，不做淡入淡出 */

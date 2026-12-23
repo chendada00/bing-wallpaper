@@ -377,7 +377,7 @@
           class="hero-section"
         >
           <div
-            class="hero-image"
+            class="hero-image edge-glow-host"
             :style="heroAccentStyle"
           >
 
@@ -404,12 +404,17 @@
               </div>
             </div>
 
-            <!-- 右上角：与卡片统一的深烟熏玻璃徽标，今日最新与节气/节日合并 -->
+            <!-- 右上角：与卡片统一的深烟熏玻璃徽标，今日最新、分辨率档位与节气/节日合并 -->
             <div
               class="hero-top"
-              :title="heroCalendar?.fullText || ''"
+              :title="heroTopTitle"
             >
               <span class="hero-top-primary">今日最新</span>
+
+              <template v-if="heroResolution">
+                <span class="hero-top-sep" aria-hidden="true" />
+                <span class="hero-top-tier">{{ heroResolution.tier }}</span>
+              </template>
 
               <template v-if="heroCalendar?.festivalBadge">
                 <span class="hero-top-sep" aria-hidden="true" />
@@ -447,11 +452,6 @@
                   天
                 </span>
 
-                <ResolutionBadge
-                  v-if="heroItem"
-                  :item="heroItem"
-                  variant="hero"
-                />
               </div>
 
               <!-- 第二层：标题为主视觉，描述弱化 -->
@@ -771,7 +771,6 @@ import {
 } from 'vue'
 
 import WallpaperCard from './components/WallpaperCard.vue'
-import ResolutionBadge from './components/ResolutionBadge.vue'
 import ImageViewer from './components/ImageViewer.vue'
 import LoadingState from './components/LoadingState.vue'
 import EndState from './components/EndState.vue'
@@ -790,6 +789,7 @@ import WallpaperGuideModal from './components/WallpaperGuideModal.vue'
 import { isAppEnvironment } from './utils/platform'
 import { setHomeSeo } from './utils/seo'
 import { hexToRgb, mixHex } from './utils/color'
+import { getResolutionInfo } from './utils/resolution'
 import { useAmbientBackground } from './composables/useAmbientBackground'
 import { useImageLoadQueue } from './composables/useImageLoadQueue'
 
@@ -1837,6 +1837,18 @@ const heroItem = computed(() => {
 const heroCalendar = computed(() => {
   return getCalendarInfo(heroItem.value?.date)
 })
+
+/* 当前主图的分辨率档位（4K / 4K+ / 2K …），用于右上角融合徽标 */
+const heroResolution = computed(() => {
+  return getResolutionInfo(heroItem.value)
+})
+
+/* 右上角融合徽标的悬停说明：农历/节日 + 原图分辨率详情 */
+const heroTopTitle = computed(() =>
+  [heroCalendar.value?.fullText, heroResolution.value?.title]
+    .filter(Boolean)
+    .join(' · ')
+)
 
 /* 距离下一个节日/节气的天数 */
 const heroCountdown = computed(() => {

@@ -2,6 +2,24 @@ import { ref } from 'vue'
 
 const MONTH_CONCURRENCY = 4
 
+/*
+ * 一级情绪分类（固定 8 种），与 bing-data/scripts/ai-story.js 的提示词保持一致。
+ * 由「情绪温度（清冷 ←→ 温暖）× 情绪尺度（内敛 ←→ 开阔）」两根轴定位，
+ * color 用于情绪地图的卡片与二级情绪归属着色，kernel 为一句话内核。
+ */
+export const PRIMARY_MOODS = [
+  { name: '辽阔', color: '#5c8ec9', temp: 'cool', scale: 'open', kernel: '天地铺展到视线尽头，人在宏大尺度前屏息，自觉渺小' },
+  { name: '生机', color: '#5fb37e', temp: 'warm', scale: 'open', kernel: '新绿抽芽、万物向阳，一派明媚鲜活的蓬勃生气' },
+  { name: '希望', color: '#d99a4e', temp: 'warm', scale: 'open', kernel: '光从地平线慢慢升起，朝着破晓与未至之物静静期待' },
+  { name: '温柔', color: '#d984a0', temp: 'warm', scale: 'inner', kernel: '暮色里的灯火与依偎，一份柔和暖意妥帖地安放着人间' },
+  { name: '幽秘', color: '#8c7fd0', temp: 'cool', scale: 'inner', kernel: '雾气遮住轮廓，看不透的幽深与未知引人久久探究' },
+  { name: '怅惘', color: '#a287b5', temp: 'cool', scale: 'inner', kernel: '旧时光在光影里缓缓退去，回望时浮起淡淡的失落' },
+  { name: '孤寂', color: '#7a92ad', temp: 'cool', scale: 'inner', kernel: '空旷天地间只剩一个身影，清冷静默，与疏离相伴' },
+  { name: '宁静', color: '#66aba8', temp: 'neutral', scale: 'inner', kernel: '水面无波、万物安详，情绪悄然退场，只余澄澈留白' }
+]
+
+export const PRIMARY_MOOD_MAP = new Map(PRIMARY_MOODS.map(m => [m.name, m]))
+
 // 模块级缓存：进入 / 离开聚合页时复用已聚合的数据，避免重复拉取全部月度 JSON。
 const cache = {
   stories: [],
@@ -45,6 +63,10 @@ function toStory(item) {
     .replace(/\s+/g, ' ')
     .slice(0, 68)
 
+  const mood = cleanArray(s.mood, 8, 16)
+  const primaryMood = mood[0] || ''
+  const secondaryMoods = mood.slice(1)
+
   return {
     date: item.date,
     wallpaperTitle: item.title || 'Bing Wallpaper',
@@ -52,7 +74,9 @@ function toStory(item) {
     subtitle: s.subtitle || '',
     story: s.story,
     excerpt: excerpt + (excerpt.length >= 68 ? '…' : ''),
-    mood: cleanArray(s.mood, 8, 16),
+    mood,
+    primaryMood,
+    secondaryMoods,
     visualElements: cleanArray(s.visualElements, 8, 28),
     preview: item.preview || item.base64 || '',
     accent,
