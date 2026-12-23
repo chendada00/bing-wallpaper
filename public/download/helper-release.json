@@ -1,11 +1,11 @@
 {
-  "version": "1.2.15",
-  "tag": "v1.2.15",
-  "publishedAt": "2026-12-21T16:23:21Z",
-  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 主图胶囊文字可读性改为不随壁纸主色自适应\n- 触屏弹窗遮罩加回适度透明\n- 修复移动端弹窗与图片查看器入场动画透底闪屏\n",
+  "version": "1.2.16",
+  "tag": "v1.2.16",
+  "publishedAt": "2026-12-23T16:58:48Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 情绪地图两级分类与卡片主色调边缘辉光优化\n- add resolution badges and unify card HUD styling\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.15.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.15.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.15.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.16.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.16.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.16.apk"
   }
 }
