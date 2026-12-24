@@ -1,4 +1,8 @@
-@import url('https://fastly.jsdelivr.net/npm/cn-fontsource-ding-talk-jin-bu-ti-regular/font.css');
+/* 钉钉进步体：40 条按 unicode-range 切分的 @font-face 与 woff2 分片均同源打包
+   （src/assets/fonts/，Vite 输出带 hash 并命中 vercel.json 的 1 年 immutable 缓存），
+   且每条都带 font-display: swap：弱网下字体未就绪时先用系统字体立即显示正文，
+   既不再因 FOIT 空白等待数秒，也避免跨境 CDN 的带宽与延迟波动。 */
+@import './style/dingtalk-font.css';
 
 * {
   box-sizing: border-box;

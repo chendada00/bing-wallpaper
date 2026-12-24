@@ -16,53 +16,7 @@
             <h2 id="wallpaper-target-title">
               设置壁纸
             </h2>
-            <button
-              v-if="isDesktop"
-              type="button"
-              class="wallpaper-target-update-btn"
-              :disabled="busy || updateChecking"
-              @click="runUpdateCheck({ silent: false })"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-                :class="{ 'is-spinning': updateChecking }"
-              >
-                <path d="M20 11a8 8 0 1 0-2.3 5.7" />
-                <path d="M20 4v7h-7" />
-              </svg>
-              <span>{{ updateChecking ? '检测中' : '检测更新' }}</span>
-            </button>
           </header>
-
-          <!-- 更新结果：有新版时显示下载条，其余轻量提示 -->
-          <a
-            v-if="isDesktop && updateState === 'available' && updateDownloadUrl"
-            class="wallpaper-target-update"
-            :href="updateDownloadUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span>助手有新版 v{{ updateVersion }}，点击下载更新</span>
-            <span aria-hidden="true">↗</span>
-          </a>
-          <p
-            v-else-if="isDesktop && updateState === 'ok'"
-            class="wallpaper-target-update-ok"
-          >
-            助手已是最新版本 v{{ updateVersion }}
-          </p>
-          <p
-            v-else-if="isDesktop && updateState === 'error'"
-            class="wallpaper-target-update-err"
-          >
-            暂时无法获取版本信息，请稍后重试
-          </p>
 
           <!-- 桌面端：先选位置（单选态） -->
           <div
@@ -288,11 +242,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { detectMonitors, getCachedMonitors } from '../utils/monitors'
-import {
-  compareVersions,
-  fetchHelperLatestRelease
-} from '../utils/helperUpdate'
-import { getDesktopPlatform } from '../utils/wallpaper'
 
 const props = defineProps({
   visible: {
@@ -385,40 +334,7 @@ const monitors = ref([])
 const detecting = ref(false)
 const detectError = ref('')
 
-// 更新检测态：与下载页一致，只读 helper-release.json，不触发协议
-const updateChecking = ref(false)
-const updateState = ref('idle')
-const updateVersion = ref('')
-const updateDownloadUrl = ref('')
-
-/** 检测助手更新（纯读站内 json，不触发 bingwp:// 协议） */
-async function runUpdateCheck({ silent = false } = {}) {
-  if (updateChecking.value) return
-  updateChecking.value = true
-
-  try {
-    const platform = getDesktopPlatform()
-    const release = await fetchHelperLatestRelease()
-    const cached = getCachedMonitors()
-    const installed = cached?.version || ''
-
-    updateVersion.value = release.version
-    updateDownloadUrl.value =
-      release.downloads[platform === 'macos' ? 'macos' : 'windows'] || ''
-
-    if (installed && compareVersions(release.version, installed) > 0) {
-      updateState.value = 'available'
-    } else {
-      updateState.value = silent ? 'idle' : 'ok'
-    }
-  } catch {
-    updateState.value = silent ? 'idle' : 'error'
-  } finally {
-    updateChecking.value = false
-  }
-}
-
-/** 打开弹窗时读取缓存，不发请求；有缓存版本时静默查一次更新 */
+/** 打开弹窗时读取缓存，不发请求 */
 watch(
   () => props.visible,
   (visible) => {
@@ -426,14 +342,8 @@ watch(
     const cached = getCachedMonitors()
     monitors.value = cached ? cached.monitors : []
     detectError.value = ''
-    updateState.value = 'idle'
-    updateChecking.value = false
     selectedTarget.value = 'home'
     selectedMonitor.value = null
-
-    if (cached?.version) {
-      runUpdateCheck({ silent: true })
-    }
   },
   { immediate: true }
 )
@@ -454,10 +364,6 @@ async function runDetect() {
         !monitors.value.some((m) => m.index === selectedMonitor.value)
       ) {
         selectedMonitor.value = null
-      }
-      // 检测结果顺带带本机版本，静默查一次更新，不弹打扰
-      if (result.version) {
-        runUpdateCheck({ silent: true })
       }
     } else {
       detectError.value = result.error || '检测失败，请确认已安装壁纸助手'
@@ -537,78 +443,6 @@ function close() {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-}
-
-.wallpaper-target-update-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 11px;
-  border: 0;
-  border-radius: 999px;
-  background: #eef1f6;
-  color: #1a56db;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background .2s ease;
-}
-
-.wallpaper-target-update-btn svg {
-  width: 13px;
-  height: 13px;
-}
-
-.wallpaper-target-update-btn svg.is-spinning {
-  animation: wallpaper-target-spin .9s linear infinite;
-}
-
-@keyframes wallpaper-target-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.wallpaper-target-update-btn:active {
-  background: #dde4f2;
-}
-
-.wallpaper-target-update-btn:disabled {
-  opacity: .55;
-  cursor: not-allowed;
-}
-
-.wallpaper-target-update {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 14px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: #eef4ff;
-  color: #1a56db;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.wallpaper-target-update:active {
-  background: #e2ecff;
-}
-
-.wallpaper-target-update-ok,
-.wallpaper-target-update-err {
-  margin: -6px 2px 14px;
-  font-size: 11px;
-}
-
-.wallpaper-target-update-ok {
-  color: #3a8a6b;
-}
-
-.wallpaper-target-update-err {
-  color: #d14343;
 }
 
 .wallpaper-target-section {
@@ -943,24 +777,6 @@ html[data-theme="dark"] .wallpaper-target-section-label em {
   color: #777;
 }
 
-html[data-theme="dark"] .wallpaper-target-update-btn {
-  color: #8ab4ff;
-  background: #2a3342;
-}
-
-html[data-theme="dark"] .wallpaper-target-update {
-  color: #8ab4ff;
-  background: #25334d;
-}
-
-html[data-theme="dark"] .wallpaper-target-update-ok {
-  color: #7fd1ad;
-}
-
-html[data-theme="dark"] .wallpaper-target-update-err {
-  color: #e08b8b;
-}
-
 html[data-theme="dark"] .wallpaper-target-segment {
   background: #24282e;
 }
@@ -1082,10 +898,6 @@ html[data-theme="dark"] .wallpaper-target-cancel {
   .wallpaper-target-dialog-leave-active
   .wallpaper-target-dialog {
     transition: none !important;
-  }
-
-  .wallpaper-target-update-btn svg.is-spinning {
-    animation: none;
   }
 }
 </style>

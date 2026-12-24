@@ -60,14 +60,13 @@
             * ================================ -->
             <div class="guide-actions">
               <button
-                v-if="mode === 'install' && downloadUrl"
+                v-if="mode === 'install' && downloadUrl && !isUpToDate"
                 type="button"
                 class="guide-cta"
-                :disabled="isUpToDate"
                 @click="download"
               >
                 <span class="guide-cta-icon" aria-hidden="true">
-                  {{ isUpToDate ? '✓' : '↓' }}
+                  ↓
                 </span>
 
                 <span class="guide-cta-text">
@@ -75,6 +74,19 @@
                   <small>{{ ctaMeta }}</small>
                 </span>
               </button>
+
+              <!-- 已是最新版：不展示下载按钮，仅显示状态（与 App 一致） -->
+              <div
+                v-else-if="mode === 'install' && isUpToDate"
+                class="guide-uptodate"
+              >
+                <span class="guide-uptodate-icon" aria-hidden="true">✓</span>
+
+                <span class="guide-uptodate-text">
+                  <strong>已是最新版</strong>
+                  <small>{{ upToDateMeta }}</small>
+                </span>
+              </div>
 
               <p
                 v-if="downloadError"
@@ -179,10 +191,39 @@
                   <strong>v{{ releaseInfo.version }}</strong>
                 </div>
 
-                <span class="guide-release-official">
-                  <span class="guide-release-dot"></span>
-                  {{ isUpToDate ? '已是最新版' : '正式版' }}
-                </span>
+                <div class="guide-release-right">
+                  <span class="guide-release-official">
+                    <span class="guide-release-dot"></span>
+                    {{ isUpToDate ? '已是最新版' : '正式版' }}
+                  </span>
+
+                  <button
+                    v-if="platform === 'windows'"
+                    type="button"
+                    class="guide-release-check"
+                    :disabled="releaseLoading"
+                    @click="runUpdateCheck"
+                  >
+                    <svg
+                      class="guide-release-check-icon"
+                      :class="{ 'is-spinning': releaseLoading }"
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+                      <path d="M20 4v7h-7" />
+                    </svg>
+                    <span>{{ releaseLoading ? '检测中' : '检测更新' }}</span>
+                  </button>
+                </div>
               </div>
 
               <p
@@ -218,6 +259,15 @@
                   {{ formattedReleaseTime }}
                 </time>
               </div>
+
+              <p
+                v-if="updateCheckText"
+                class="guide-release-check-status"
+                :class="updateCheckTone"
+                role="status"
+              >
+                {{ updateCheckText }}
+              </p>
             </div>
 
             <!-- 正在读取发布信息 -->
@@ -352,6 +402,8 @@ import {
 import { isAndroidBrowser } from '../utils/platform'
 import { isAndroidApp } from '../utils/androidWallpaper'
 import { checkAndroidAppUpdate } from '../utils/appUpdate'
+import { compareVersions, fetchHelperLatestRelease } from '../utils/helperUpdate'
+import { getCachedMonitors } from '../utils/monitors'
 
 const nativeAndroid = isAndroidApp()
 
@@ -422,14 +474,77 @@ const releaseLoading = ref(false)
 const releaseLoadFailed = ref(false)
 const downloadError = ref('')
 const downloadNotice = ref('')
+const updateCheckText = ref('')
+const updateCheckTone = ref('')
+const localHelperVersion = ref('')
 
-/* App 内已装的版本与最新版本一致时，只展示状态，不再提供重复下载 */
+/**
+ * 点击「检测更新」：重新读取站内 helper-release.json（与 App 检测同源），
+ * 并用本机已缓存的助手版本比对，给出明确反馈。
+ * 不触发 bingwp:// 协议，用户可能还没装助手。
+ */
+async function runUpdateCheck() {
+  updateCheckText.value = ''
+  updateCheckTone.value = ''
+
+  await loadReleaseInfo()
+
+  const latest = releaseInfo.value?.version
+  if (!latest) {
+    updateCheckText.value = '暂时无法获取版本信息，请稍后重试'
+    updateCheckTone.value = 'muted'
+    return
+  }
+
+  const installed = getCachedMonitors()?.version || ''
+  if (installed) {
+    if (compareVersions(latest, installed) > 0) {
+      updateCheckText.value = `发现新版本 v${latest}，本机为 v${installed}`
+      updateCheckTone.value = 'warn'
+    } else {
+      updateCheckText.value = `已是最新版本 v${installed}`
+      updateCheckTone.value = 'ok'
+    }
+  } else {
+    updateCheckText.value = `最新版本 v${latest}，可直接下载安装`
+    updateCheckTone.value = 'muted'
+  }
+}
+
+/* 已装版本与最新版本一致时，只展示「已是最新版」状态，不再提供下载按钮
+ * - App 内：由 checkAndroidAppUpdate 的 hasUpdate 判断
+ * - Windows 桌面：本机助手版本（检测显示器时顺带缓存）不低于最新版即视为最新
+ */
 const isUpToDate = computed(() => {
-  return nativeAndroid && releaseInfo.value?.hasUpdate === false
+  if (nativeAndroid) {
+    return releaseInfo.value?.hasUpdate === false
+  }
+
+  if (
+    platform === 'windows' &&
+    localHelperVersion.value &&
+    releaseInfo.value?.version
+  ) {
+    return (
+      compareVersions(
+        releaseInfo.value.version,
+        localHelperVersion.value
+      ) <= 0
+    )
+  }
+
+  return false
+})
+
+const upToDateMeta = computed(() => {
+  if (nativeAndroid) {
+    return `v${releaseInfo.value?.currentVersion} · 无需更新`
+  }
+  return `本机 v${localHelperVersion.value} · 无需重复下载`
 })
 
 const releasePageUrl =
-  'https://github.com/chendada00/bing-wallpaper/releases/latest'
+  'https://github.com/chendada00/bing-wallpaper/releases/'
 
 const releasePublishedAt = computed(() => {
   return releaseInfo.value?.publishedAt || ''
@@ -498,6 +613,7 @@ async function loadReleaseInfo() {
   releaseInfo.value = null
   downloadError.value = ''
   downloadNotice.value = ''
+  localHelperVersion.value = getCachedMonitors()?.version || ''
 
   try {
     /*
@@ -661,6 +777,12 @@ const steps = computed(() => {
   }
 
   if (platform === 'windows') {
+    if (isUpToDate.value) {
+      return [
+        { icon: '✅', text: '本机助手已是最新版本，可以直接浏览并设置壁纸。' }
+      ]
+    }
+
     return [
       { icon: '📥', text: '双击安装包，装到当前用户目录，不需要管理员权限。' },
       { icon: '🔄', text: '回来点「设为壁纸」，浏览器问「是否打开」时选「始终允许」。' },
@@ -801,6 +923,8 @@ watch(
   (open) => {
     if (open) {
       window.addEventListener('keydown', handleKeydown)
+      updateCheckText.value = ''
+      updateCheckTone.value = ''
       loadReleaseInfo()
     } else {
       window.removeEventListener('keydown', handleKeydown)
@@ -1108,6 +1232,68 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 
   color: rgba(11, 16, 32, 0.62);
+
+  overflow-wrap: anywhere;
+}
+
+/* 已是最新版：非下载按钮，仅作状态展示 */
+.guide-uptodate {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  width: 100%;
+
+  padding: 11px 14px;
+
+  border: 1px solid rgba(74, 222, 128, 0.22);
+  border-radius: 13px;
+
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.guide-uptodate-icon {
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+
+  border-radius: 9px;
+
+  background: rgba(34, 197, 94, 0.16);
+
+  color: #86efac;
+
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.guide-uptodate-text {
+  flex: 1;
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guide-uptodate-text strong {
+  color: #bbf7d0;
+
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.guide-uptodate-text small {
+  color: rgba(187, 247, 208, 0.62);
+
+  font-size: 10.5px;
+  line-height: 1.5;
 
   overflow-wrap: anywhere;
 }
@@ -1420,6 +1606,77 @@ onBeforeUnmount(() => {
 
   background: #4ade80;
   box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+
+.guide-release-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guide-release-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 5px 10px;
+
+  border: 1px solid rgba(147, 197, 253, 0.24);
+  border-radius: 999px;
+
+  background: rgba(96, 165, 250, 0.1);
+
+  color: #bfdbfe;
+
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.guide-release-check:hover:not(:disabled) {
+  background: rgba(96, 165, 250, 0.2);
+  border-color: rgba(147, 197, 253, 0.42);
+}
+
+.guide-release-check:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.guide-release-check-icon.is-spinning {
+  animation: guide-release-spin 0.9s linear infinite;
+}
+
+@keyframes guide-release-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.guide-release-check-status {
+  margin: 9px 0 0;
+  padding-top: 9px;
+
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.guide-release-check-status.ok {
+  color: #86efac;
+}
+
+.guide-release-check-status.warn {
+  color: #fcd34d;
+}
+
+.guide-release-check-status.muted {
+  color: rgba(255, 255, 255, 0.56);
 }
 
 .guide-release-date {

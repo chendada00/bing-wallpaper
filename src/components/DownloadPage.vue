@@ -64,7 +64,7 @@
       </button>
     </div>
 
-    <!-- 壁纸助手版本与更新检测 -->
+    <!-- 壁纸助手版本与更新检测（仅 Windows 桌面端支持） -->
     <section
       v-if="helperUpdateSupported"
       class="dl-helper"
@@ -165,7 +165,7 @@ import { getDesktopPlatform } from '../utils/wallpaper'
 const emit = defineEmits(['open-bulk', 'open-guide', 'navigate'])
 
 const platform = getDesktopPlatform()
-const helperUpdateSupported = platform === 'windows' || platform === 'macos'
+const helperUpdateSupported = platform === 'windows'
 
 const latestVersion = ref('')
 const latestDownloadUrl = ref('')

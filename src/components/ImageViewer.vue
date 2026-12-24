@@ -171,10 +171,15 @@
           <!--
             双页跟手轨道：当前页 + 相邻页预览同时随手指平移。
             peek 页只展示 base64 占位图与标题，不加载高清图。
+
+            .viewer-track 满宽，.viewer-content 限宽居中且 min-height:100%，
+            因此只有显示器左右两侧露出 track 本体；点它返回首页，
+            显示器下方 / 上方空白都属于 content，不会误关。
           -->
           <div
             ref="viewerTrackRef"
             class="viewer-track"
+            @click.self="close"
           >
           <div ref="viewerContentRef" class="viewer-content">
 
@@ -521,18 +526,17 @@
                           stroke="transparent"
                           stroke-width="28"
                           class="color-wheel-hit"
-                          tabindex="0"
+                          :tabindex="isCoarsePointer ? -1 : 0"
                           @mouseenter="
-                            activeWheelSegment = segment
+                            onWheelSegmentEnter(segment)
                           "
-                          @mouseleave="
-                            activeWheelSegment = null
-                          "
+                          @mouseleave="onWheelSegmentLeave"
                           @focus="
-                            activeWheelSegment = segment
+                            onWheelSegmentEnter(segment)
                           "
-                          @blur="
-                            activeWheelSegment = null
+                          @blur="onWheelSegmentLeave"
+                          @click="
+                            onWheelSegmentClick(segment)
                           "
                         />
                       </g>
@@ -1743,6 +1747,35 @@ const colorWheelSegments = computed(() => {
 })
 
 const activeWheelSegment = shallowRef(null)
+
+/*
+ * 触屏设备（微信 X5 / Android WebView 等）上，给 SVG <path> 加 tabindex="0"
+ * 会让点击后的原生焦点高亮渲染成一根带白边的橙色竖条，同时 @focus 会让
+ * 中心占比文案一直粘住。触屏端去掉可聚焦能力，改用点击切换高亮；
+ * 桌面端保留 hover / 键盘焦点交互。
+ */
+const isCoarsePointer =
+  typeof window !== 'undefined' &&
+  window.matchMedia?.(
+    '(hover: none), (pointer: coarse)'
+  ).matches === true
+
+function onWheelSegmentEnter(segment) {
+  if (isCoarsePointer) return
+  activeWheelSegment.value = segment
+}
+
+function onWheelSegmentLeave() {
+  if (isCoarsePointer) return
+  activeWheelSegment.value = null
+}
+
+function onWheelSegmentClick(segment) {
+  activeWheelSegment.value =
+    activeWheelSegment.value === segment
+      ? null
+      : segment
+}
 
 /*
  * =========================================================
@@ -5337,8 +5370,13 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
   cursor: pointer;
 
   pointer-events: stroke;
+
+  -webkit-tap-highlight-color:
+    transparent;
+  outline: none;
 }
 
+.color-wheel-hit:focus,
 .color-wheel-hit:focus-visible {
   outline: none;
 }
