@@ -1,11 +1,11 @@
 {
-  "version": "1.2.17",
-  "tag": "v1.2.17",
-  "publishedAt": "2026-12-24T12:17:19Z",
-  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 多显示器检测与按屏设壁纸、助手版本更新检测\n",
+  "version": "1.2.18",
+  "tag": "v1.2.18",
+  "publishedAt": "2026-12-24T14:45:27Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 优化查看器色彩交互与信息区排版\n\n### 修复\n\n- 设置壁纸弹窗加检测更新按钮并压缩高度\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.17.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.17.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.17.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.18.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.18.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.18.apk"
   }
 }
