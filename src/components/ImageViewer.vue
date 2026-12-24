@@ -389,12 +389,21 @@
                 {{ item?.title || 'Bing Wallpaper' }}
               </h2>
 
-              <!-- 版权 -->
+              <!-- 版权 / 作者 -->
               <p
                 v-if="item?.copyright"
                 class="viewer-copyright"
               >
-                {{ item.copyright }}
+                <span
+                  v-if="copyrightParts.place"
+                  class="viewer-copyright-place"
+                >
+                  {{ copyrightParts.place }}
+                </span>
+
+                <span class="viewer-copyright-credit">
+                  {{ copyrightParts.credit }}
+                </span>
               </p>
 
               <!-- 图片描述 -->
@@ -402,22 +411,9 @@
                 v-if="item?.description"
                 class="viewer-description"
               >
-                <p
-                  class="viewer-description-text"
-                  :class="{ expanded: descriptionExpanded }"
-                >
+                <p class="viewer-description-text">
                   {{ item.description }}
                 </p>
-
-                <button
-                  v-if="item.description.length > 80"
-                  type="button"
-                  class="viewer-description-toggle"
-                  @click="descriptionExpanded = !descriptionExpanded"
-                >
-                  {{ descriptionExpanded ? '收起' : '展开描述' }}
-                  <span>{{ descriptionExpanded ? '⌃' : '⌄' }}</span>
-                </button>
               </div>
 
               <!-- =================================================
@@ -432,36 +428,42 @@
                     主色调
                   </div>
 
-                  <div class="viewer-color-list">
-                    <button
-                      v-for="color in colorPalette"
-                      :key="color"
-                      class="viewer-color"
-                      :class="{
-                        copied: copiedColor === color
-                      }"
-                      :title="`复制 ${color}`"
-                      @click="copyColor(color)"
-                    >
-                      <span
-                        class="color-preview"
-                        :style="{
-                          backgroundColor: color
+                  <div class="viewer-palette-colors-body">
+                    <div class="viewer-palette-hint">
+                      点击色块复制色值
+                    </div>
+
+                    <div class="viewer-color-list">
+                      <button
+                        v-for="color in colorPalette"
+                        :key="color"
+                        class="viewer-color"
+                        :class="{
+                          copied: copiedColor === color
                         }"
-                      />
+                        :title="`复制 ${color}`"
+                        @click="copyColor(color)"
+                      >
+                        <span
+                          class="color-preview"
+                          :style="{
+                            backgroundColor: color
+                          }"
+                        />
 
-                      <span class="color-name">
-                        {{ color.toUpperCase() }}
-                      </span>
+                        <span class="color-name">
+                          {{ color.toUpperCase() }}
+                        </span>
 
-                      <span class="color-copy">
-                        {{
-                          copiedColor === color
-                            ? '✓'
-                            : '复制'
-                        }}
-                      </span>
-                    </button>
+                        <span class="color-copy">
+                          {{
+                            copiedColor === color
+                              ? '✓'
+                              : '复制'
+                          }}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </template>
 
@@ -471,6 +473,14 @@
                   </div>
 
                   <div class="viewer-palette-wheel-body">
+                    <div class="viewer-palette-hint">
+                      {{
+                        isCoarsePointer
+                          ? '轻点查看占比 · 再次点击复制色值'
+                          : '悬停查看占比 · 点击复制色值'
+                      }}
+                    </div>
+
                     <div class="color-wheel">
                       <svg
                         class="color-wheel-svg"
@@ -527,6 +537,8 @@
                           stroke-width="28"
                           class="color-wheel-hit"
                           :tabindex="isCoarsePointer ? -1 : 0"
+                          :title="`${segment.name} ${segment.percentage}% · 复制 ${segment.hex}`"
+                          :aria-label="`${segment.name} ${segment.percentage}% · 复制 ${segment.hex}`"
                           @mouseenter="
                             onWheelSegmentEnter(segment)
                           "
@@ -550,6 +562,15 @@
                         <strong>
                           {{ activeWheelSegment.percentage }}%
                         </strong>
+                        <span
+                          v-if="
+                            copiedWheelSegment ===
+                            activeWheelSegment
+                          "
+                          class="color-wheel-center-copied"
+                        >
+                          ✓ {{ activeWheelSegment.hex }}
+                        </span>
                       </template>
                     </div>
                   </div>
@@ -1405,8 +1426,6 @@ function openWallpaperGuide() {
   openGuide()
 }
 
-const descriptionExpanded = ref(false)
-
 /*
  * =========================================================
  * 直方图 Hue
@@ -1613,6 +1632,39 @@ const histogramCells = computed(() => {
 const WHEEL_CENTER = 60
 const WHEEL_RADIUS = 45
 
+/* HSL 代表色转 HEX，供圆环点击复制色值 */
+function hslToHex(h, s, l) {
+  s /= 100
+  l /= 100
+
+  const k = n => (n + h / 30) % 12
+  const a = s * Math.min(l, 1 - l)
+  const channel = n =>
+    Math.round(
+      255 *
+      (
+        l -
+        a *
+        Math.max(
+          -1,
+          Math.min(k(n) - 3, 9 - k(n), 1)
+        )
+      )
+    )
+
+  return (
+    '#' +
+    [channel(0), channel(8), channel(4)]
+      .map(value =>
+        value
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+      .toUpperCase()
+  )
+}
+
 function wheelPoint(angleDeg) {
   const rad =
     (angleDeg - 90) *
@@ -1701,7 +1753,8 @@ const colorWheelSegments = computed(() => {
       name: HISTOGRAM_HUES[hue].name,
       percentage: percent.toFixed(1),
       percent,
-      color: `hsl(${hue * 30 + 15} 58% 58%)`
+      color: `hsl(${hue * 30 + 15} 58% 58%)`,
+      hex: hslToHex(hue * 30 + 15, 58, 58)
     })
   }
 
@@ -1770,11 +1823,42 @@ function onWheelSegmentLeave() {
   activeWheelSegment.value = null
 }
 
+/*
+ * 桌面端：悬停预览占比，单击直接复制色值；
+ * 移动端：首次点击高亮并显示占比，再次点击同一段才复制色值。
+ */
+const copiedWheelSegment = shallowRef(null)
+
 function onWheelSegmentClick(segment) {
-  activeWheelSegment.value =
-    activeWheelSegment.value === segment
-      ? null
-      : segment
+  if (isCoarsePointer) {
+    if (activeWheelSegment.value === segment) {
+      copyWheelColor(segment)
+    } else {
+      activeWheelSegment.value = segment
+      copiedWheelSegment.value = null
+    }
+
+    return
+  }
+
+  activeWheelSegment.value = segment
+  copyWheelColor(segment)
+}
+
+async function copyWheelColor(segment) {
+  const success = await copyColor(segment.hex)
+
+  if (!success) {
+    return
+  }
+
+  copiedWheelSegment.value = segment
+
+  setTimeout(() => {
+    if (copiedWheelSegment.value === segment) {
+      copiedWheelSegment.value = null
+    }
+  }, 1800)
 }
 
 /*
@@ -1876,6 +1960,25 @@ const colorPalette = computed(() => {
  */
 const primaryColor = computed(() => {
   return colorPalette.value[0] || ''
+})
+
+/* 版权行拆分为「地点 / 说明」与「作者署名」，便于分别排版 */
+const copyrightParts = computed(() => {
+  const text = props.item?.copyright || ''
+  const match =
+    text.match(/^(.*?)\s*[（(]([^()]*)[）)]\s*$/)
+
+  if (!match) {
+    return {
+      place: '',
+      credit: text
+    }
+  }
+
+  return {
+    place: match[1].trim(),
+    credit: match[2].trim()
+  }
 })
 
 const hasAiStory = computed(() => {
@@ -2333,6 +2436,8 @@ function loadCurrentImage() {
   revokeActiveHighResObjectUrl()
 
   copiedColor.value = ''
+  activeWheelSegment.value = null
+  copiedWheelSegment.value = null
 
   highResLoaded.value = false
 
@@ -2535,7 +2640,7 @@ function handleKeydown(event) {
  */
 async function copyColor(color) {
   if (!color) {
-    return
+    return false
   }
 
   const value = color.toUpperCase()
@@ -2554,7 +2659,7 @@ async function copyColor(color) {
       }
     }, 1800)
 
-    return
+    return true
   } catch (error) {
     console.warn(
       'Clipboard API 复制失败，尝试兼容方案:',
@@ -2599,11 +2704,15 @@ async function copyColor(color) {
         copiedColor.value = ''
       }
     }, 1800)
+
+    return true
   } catch (error) {
     console.error(
       '复制颜色失败:',
       error
     )
+
+    return false
   }
 }
 
@@ -2918,7 +3027,6 @@ watch(
   () => props.item,
   () => {
     loadCurrentImage()
-    descriptionExpanded.value = false
   },
   {
     immediate: true
@@ -4739,6 +4847,21 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
   gap: 10px;
 }
 
+.viewer-meta::before {
+  content: '';
+
+  width: 6px;
+  height: 6px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(--viewer-color);
+
+  box-shadow: 0 0 10px var(--viewer-color);
+}
+
 .viewer-date {
   color:
     rgba(255, 255, 255, 0.55);
@@ -4768,33 +4891,36 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
 
 .viewer-info h2 {
   margin:
-    5px 0;
+    8px 0 0;
 
-  font-size: 20px;
+  font-size:
+    clamp(22px, 2.6vw, 30px);
 
-  font-weight: 650;
+  font-weight: 700;
 
-  line-height: 1.4;
+  line-height: 1.3;
 
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
 }
 
+.viewer-info h2::after {
+  content: '';
 
-/* =========================================================
- * 描述
- * ========================================================= */
+  display: block;
 
-.viewer-info p {
-  margin: 0;
+  width: 40px;
+  height: 3px;
 
-  max-width: 850px;
+  margin-top: 10px;
 
-  color:
-    rgba(255, 255, 255, 0.68);
+  border-radius: 99px;
 
-  font-size: 13px;
-
-  line-height: 1.6;
+  background:
+    linear-gradient(
+      90deg,
+      var(--viewer-color),
+      transparent
+    );
 }
 
 
@@ -4883,6 +5009,23 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
   grid-row: 1;
 }
 
+.viewer-palette-colors-body {
+  position: relative;
+
+  grid-column: 1;
+  grid-row: 2;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  min-width: 0;
+
+  box-sizing: border-box;
+}
+
 .viewer-palette-wheel-body {
   position: relative;
 
@@ -4900,16 +5043,28 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
   box-sizing: border-box;
 }
 
-.viewer-color-list {
-  grid-column: 1;
-  grid-row: 2;
+.viewer-palette-hint {
+  margin-bottom: 6px;
 
+  color:
+    rgba(255, 255, 255, 0.42);
+
+  font-size: 10px;
+
+  letter-spacing: 0.02em;
+
+  text-align: center;
+
+  white-space: nowrap;
+}
+
+.viewer-color-list {
   display: grid;
 
   grid-template-columns:
     repeat(3, minmax(0, 1fr));
 
-  align-self: center;
+  width: 100%;
 
   gap: 8px;
 }
@@ -5432,6 +5587,21 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
   line-height: 1.1;
 }
 
+.color-wheel-center-copied {
+  margin-top: 2px;
+
+  color:
+    rgba(140, 230, 165, 0.92);
+
+  font-family: monospace;
+
+  font-size: 10px;
+
+  font-weight: 600;
+
+  letter-spacing: 0.02em;
+}
+
 
 
 /* =========================================================
@@ -5453,6 +5623,7 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
     display: none;
   }
 
+  .viewer-palette-colors-body,
   .viewer-palette-wheel-body {
     align-self: center;
     width: 100%;
@@ -5598,16 +5769,13 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
     font-size: 18px;
   }
 
-  .viewer-info p {
+  .viewer-copyright,
+  .viewer-description-text {
     font-size: 12px;
+  }
 
-    display: -webkit-box;
-
-    -webkit-line-clamp: 2;
-
-    -webkit-box-orient: vertical;
-
-    overflow: hidden;
+  .viewer-description {
+    padding: 10px 12px;
   }
 
   /* 主色调 */
@@ -5666,53 +5834,84 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
   }
 }
 
+/* 版权 / 作者署名 */
 .viewer-copyright {
-  margin: 8px 0 0;
-  color: rgba(255, 255, 255, 0.55);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+
+  margin: 12px 0 0;
+
   font-size: 12px;
   line-height: 1.6;
 }
 
+.viewer-copyright-place {
+  color: rgba(255, 255, 255, 0.58);
+  letter-spacing: 0.01em;
+}
+
+.viewer-copyright-credit {
+  padding: 2px 9px;
+
+  border:
+    1px solid
+    color-mix(
+      in srgb,
+      var(--viewer-color) 42%,
+      transparent
+    );
+
+  border-radius: 99px;
+
+  color: rgba(255, 255, 255, 0.86);
+
+  background:
+    color-mix(
+      in srgb,
+      var(--viewer-color) 14%,
+      transparent
+    );
+
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+
+/* 图片描述：通栏编辑式引文块，与下方色彩卡片左右对齐 */
 .viewer-description {
-  margin-top: 10px;
-  max-width: 760px;
+  margin-top: 14px;
+  padding: 12px 16px;
+
+  border-left: 2px solid var(--viewer-color);
+  border-radius: 0 10px 10px 0;
+
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(
+        in srgb,
+        var(--viewer-color) 12%,
+        transparent
+      ),
+      rgba(255, 255, 255, 0.035) 55%,
+      transparent
+    );
 }
 
 .viewer-description-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   margin: 0;
-  color: rgba(255, 255, 255, 0.78);
+
+  color: rgba(255, 255, 255, 0.8);
+
   font-size: 13px;
-  line-height: 1.8;
+
+  letter-spacing: 0.01em;
+
+  line-height: 1.85;
+
   overflow-wrap: anywhere;
-}
-
-.viewer-description-text.expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-  overflow: visible;
-}
-
-.viewer-description-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 5px;
-  padding: 3px 0;
-  border: 0;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.72);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-
-.viewer-description-toggle:hover {
-  color: #fff;
 }
 
 /* =========================================================
