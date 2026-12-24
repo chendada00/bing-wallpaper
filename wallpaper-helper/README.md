@@ -17,11 +17,46 @@ bingwp://set?src=<官方UHD链接>,<自建镜像链接>&name=2026-11-29&target=h
 
 1. 按顺序尝试下载图片：先试 Bing 官方加速链接，失败就退回自建镜像
 2. 存到 `~/Pictures/BingWallpaper/<日期>.jpg`
-3. 按 `target` 设置壁纸：
-   - `home`（默认）：桌面壁纸，所有显示器一起生效
+3. 按 `target` 和 `monitor` 设置壁纸：
+   - `home`（默认）：桌面壁纸
    - `lock`：锁屏壁纸（仅 Windows）
    - `both`：桌面和锁屏（仅 Windows）
+   - `monitor`：可选的 0 起始显示器序号，省略则应用到所有显示器
 4. 静默退出
+
+### 检测显示器
+
+网页点「检测显示器」时会调起：
+
+```
+bingwp://detect?port=<随机端口>&token=<一次性令牌>
+```
+
+助手枚举本机显示器后，在 `127.0.0.1:<port>` 临时开一个 HTTP 服务返回：
+
+```json
+{
+  "ok": true,
+  "version": "1.2.15",
+  "count": 2,
+  "monitors": [
+    { "index": 0, "name": "显示器 1", "width": 1920, "height": 1080, "primary": false },
+    { "index": 1, "name": "显示器 2", "width": 2560, "height": 1440, "primary": true }
+  ]
+}
+```
+
+- 只响应带正确 `token` 的请求（错误 token 返回 403），只绑定 `127.0.0.1`，外部访问不到。
+- 浏览器取走结果后服务立即关闭、助手进程退出，**不保活、不常驻、不留后台端口**；15 秒内无人取走也会自动退出。
+- `version` 字段是本机助手版本，网页用它和站内发布信息比对即可提示更新，不必再起第二个服务。
+
+网页拿到显示器列表后，可给某一块屏幕单独设壁纸：
+
+```
+bingwp://set?src=<图片地址>&name=<文件名>&target=home&monitor=1
+```
+
+Windows 通过 `IDesktopWallpaper` 按显示器设备路径设置，macOS 通过 AppleScript 按 `desktop` 序号设置；不带 `monitor` 时维持旧行为（应用到所有显示器）。
 
 macOS 没有公开修改锁屏壁纸的接口（需要管理员权限），因此
 `lock` / `both` 都会退化为设置桌面壁纸；锁屏是否显示该图由系统设置里的
@@ -98,6 +133,11 @@ electron-builder，脚本会自动复用 `~/AppData/Local/electron-builder/Cache
 | 文件 | 职责 |
 | --- | --- |
 | `main.go` | 入口、链接解析、文件名处理、错误提示 |
+| `detect.go` | 显示器检测的一次性本地 HTTP 服务（取走结果即退出） |
+| `monitors.go` | 显示器信息结构 |
+| `monitors_windows.go` | Windows：`IDesktopWallpaper` COM 枚举显示器、按屏设置壁纸 |
+| `monitors_darwin.go` | macOS：`system_profiler` 枚举显示器、AppleScript 按 `desktop` 序号设置 |
+| `version.go` | 助手版本号（构建时由 `build.sh` 注入） |
 | `download.go` | 图片下载，多源回退，原子写入 |
 | `wallpaper_windows.go` | Windows：桌面用 `SystemParametersInfo`，锁屏用 WinRT `LockScreen.SetImageFileAsync`（失败时回退缓存/注册表） |
 | `wallpaper_darwin.go` | macOS：AppleScript 遍历 `every desktop` |
@@ -106,8 +146,9 @@ electron-builder，脚本会自动复用 `~/AppData/Local/electron-builder/Cache
 
 ## 已知限制
 
-- **多显示器**：Windows 和 macOS 都会把壁纸应用到所有显示器，目前不支持给不同
-  显示器设不同的图。
+- **多显示器**：支持检测显示器数量并按 `monitor` 序号给单块屏幕单独设壁纸；
+  不指定 `monitor` 时仍应用到所有显示器。macOS 的 `desktop` 与「显示器 ×
+  空间」一一对应，若开启了多个 Spaces，序号可能与物理显示器不完全一致。
 - **macOS 权限**：从 macOS 14 开始，程序控制「系统事件」需要用户在系统设置里手动
   授权一次，这个没法绕过。
 - **macOS 签名**：没有 Apple 开发者账号的话，app 未签名。首次打开可能需要右键

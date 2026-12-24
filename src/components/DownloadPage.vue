@@ -64,6 +64,86 @@
       </button>
     </div>
 
+    <!-- 壁纸助手版本与更新检测 -->
+    <section
+      v-if="helperUpdateSupported"
+      class="dl-helper"
+      aria-label="壁纸助手版本与更新"
+    >
+      <div class="dl-helper-main">
+        <span class="dl-helper-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2.8" y="4" width="18.4" height="12.5" rx="2.4" />
+            <path d="M8 20h8M12 16.5V20" />
+            <path d="m9.6 8.4 2.4 2.4 2.4-2.4" />
+          </svg>
+        </span>
+
+        <div class="dl-helper-copy">
+          <div class="dl-helper-title">
+            <strong>壁纸助手</strong>
+            <span class="dl-helper-pill">桌面版</span>
+            <span
+              v-if="latestVersion"
+              class="dl-helper-version"
+            >v{{ latestVersion }}</span>
+          </div>
+          <p class="dl-helper-sub">
+            <template v-if="publishedLabel">发布于 {{ publishedLabel }}</template>
+            <template v-else>装一次即可在网页一键换桌面</template>
+            <span
+              v-if="installedVersion"
+              class="dl-helper-installed"
+            > · 本机 v{{ installedVersion }}</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="dl-helper-actions">
+        <button
+          type="button"
+          class="dl-helper-btn dl-helper-btn-ghost"
+          :disabled="checking"
+          @click="runCheck"
+        >
+          <svg
+            class="dl-helper-refresh"
+            :class="{ 'is-spinning': checking }"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+            <path d="M20 4v7h-7" />
+          </svg>
+          <span>{{ checking ? '检测中' : '检测更新' }}</span>
+        </button>
+
+        <button
+          v-if="latestDownloadUrl"
+          type="button"
+          class="dl-helper-btn dl-helper-btn-primary"
+          @click="downloadLatest"
+        >
+          <span>{{ hasUpdate ? '下载新版' : '下载安装' }}</span>
+          <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+
+      <p
+        v-if="statusText"
+        class="dl-helper-status"
+        :class="statusTone"
+        role="status"
+      >
+        {{ statusText }}
+      </p>
+    </section>
+
     <aside class="dl-note">
       <span class="dl-note-mark" aria-hidden="true">i</span>
       <p>
@@ -74,7 +154,94 @@
 </template>
 
 <script setup>
+import { computed, onMounted, ref } from 'vue'
+import {
+  compareVersions,
+  fetchHelperLatestRelease
+} from '../utils/helperUpdate'
+import { getCachedMonitors } from '../utils/monitors'
+import { getDesktopPlatform } from '../utils/wallpaper'
+
 const emit = defineEmits(['open-bulk', 'open-guide', 'navigate'])
+
+const platform = getDesktopPlatform()
+const helperUpdateSupported = platform === 'windows' || platform === 'macos'
+
+const latestVersion = ref('')
+const latestDownloadUrl = ref('')
+const publishedAt = ref('')
+const installedVersion = ref('')
+const hasUpdate = ref(false)
+const checking = ref(false)
+const statusText = ref('')
+const statusTone = ref('')
+
+const publishedLabel = computed(() => {
+  if (!publishedAt.value) return ''
+  const d = new Date(publishedAt.value)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+})
+
+/**
+ * 只读取站内 helper-release.json（与 App 更新检测同源），
+ * 不触发 bingwp:// 协议，下载页用户可能还没装助手。
+ * 本机版本仅从已有缓存读取，有则顺便比对是否有新版本。
+ */
+async function refreshRelease(showFeedback) {
+  checking.value = true
+  statusText.value = ''
+  statusTone.value = ''
+
+  try {
+    const release = await fetchHelperLatestRelease()
+    latestVersion.value = release.version
+    publishedAt.value = release.publishedAt
+    latestDownloadUrl.value =
+      release.downloads[platform === 'macos' ? 'macos' : 'windows'] || ''
+
+    // 本机版本只在之前检测过显示器时缓存过，纯本地读取，零副作用
+    const cached = getCachedMonitors()
+    installedVersion.value = cached?.version || ''
+
+    if (cached?.version) {
+      hasUpdate.value = compareVersions(release.version, cached.version) > 0
+      if (hasUpdate.value) {
+        statusText.value = `发现新版本 v${release.version}，本机为 v${cached.version}`
+        statusTone.value = 'warn'
+      } else if (showFeedback) {
+        statusText.value = '已是最新版本'
+        statusTone.value = 'ok'
+      }
+    } else if (showFeedback) {
+      statusText.value = `最新版本 v${release.version}，可直接下载安装`
+      statusTone.value = 'muted'
+    }
+  } catch {
+    if (showFeedback) {
+      statusText.value = '暂时无法获取版本信息，请稍后重试'
+      statusTone.value = 'muted'
+    }
+  } finally {
+    checking.value = false
+  }
+}
+
+function runCheck() {
+  refreshRelease(true)
+}
+
+function downloadLatest() {
+  if (!latestDownloadUrl.value) return
+  window.open(latestDownloadUrl.value, '_blank', 'noopener,noreferrer')
+}
+
+onMounted(() => {
+  if (helperUpdateSupported) {
+    refreshRelease(false)
+  }
+})
 </script>
 
 <style scoped>
@@ -224,6 +391,178 @@ const emit = defineEmits(['open-bulk', 'open-guide', 'navigate'])
   font-weight: 700;
 }
 
+.dl-helper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 18px 20px;
+  border: 1px solid rgba(0, 0, 0, 0.075);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(123, 184, 232, 0.07), rgba(167, 139, 250, 0.07)),
+    rgba(255, 255, 255, 0.72);
+}
+
+.dl-helper-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dl-helper-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 13px;
+  background: rgba(149, 136, 223, 0.14);
+  color: #7565b0;
+}
+
+.dl-helper-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.dl-helper-copy {
+  min-width: 0;
+}
+
+.dl-helper-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dl-helper-title strong {
+  font-size: 16px;
+  font-weight: 750;
+  color: #2d2f33;
+}
+
+.dl-helper-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(149, 136, 223, 0.13);
+  color: #6d5da9;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dl-helper-version {
+  font-size: 12px;
+  font-weight: 750;
+  color: #4d7fb0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dl-helper-sub {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6e7177;
+}
+
+.dl-helper-installed {
+  color: #4d7fb0;
+  font-weight: 650;
+}
+
+.dl-helper-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.dl-helper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.dl-helper-btn:active {
+  transform: translateY(1px);
+}
+
+.dl-helper-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dl-helper-btn-ghost {
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.9);
+  color: #2d2f33;
+}
+
+.dl-helper-btn-ghost:hover:not(:disabled) {
+  border-color: rgba(120, 155, 205, 0.5);
+  background: #fff;
+}
+
+.dl-helper-btn-primary {
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, #5b8ec4, #6f74c4);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(91, 142, 196, 0.25);
+}
+
+.dl-helper-btn-primary:hover {
+  background: linear-gradient(135deg, #4f80b6, #6368b8);
+}
+
+.dl-helper-refresh {
+  width: 14px;
+  height: 14px;
+}
+
+.dl-helper-refresh.is-spinning {
+  animation: dl-helper-spin 0.9s linear infinite;
+}
+
+@keyframes dl-helper-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dl-helper-status {
+  flex: 1 0 100%;
+  margin: -4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dl-helper-status.warn {
+  color: #b4771f;
+}
+
+.dl-helper-status.ok {
+  color: #3a8a6b;
+}
+
+.dl-helper-status.muted {
+  color: #6e7177;
+}
+
 .dl-note {
   display: flex;
   align-items: flex-start;
@@ -309,6 +648,69 @@ html[data-theme="dark"] .dl-card-action {
   color: #a9cbf0;
 }
 
+html[data-theme="dark"] .dl-helper {
+  border-color: rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(135deg, rgba(123, 184, 232, 0.06), rgba(167, 139, 250, 0.06)),
+    rgba(32, 32, 35, 0.76);
+}
+
+html[data-theme="dark"] .dl-helper-title strong {
+  color: #f2f2f2;
+}
+
+html[data-theme="dark"] .dl-helper-sub,
+html[data-theme="dark"] .dl-helper-status.muted {
+  color: #a6a8ae;
+}
+
+html[data-theme="dark"] .dl-helper-pill {
+  background: rgba(178, 158, 245, 0.16);
+  color: #c7b5ff;
+}
+
+html[data-theme="dark"] .dl-helper-version,
+html[data-theme="dark"] .dl-helper-installed {
+  color: #9dcbf0;
+}
+
+html[data-theme="dark"] .dl-helper-icon {
+  background: rgba(178, 158, 245, 0.14);
+  color: #c7b5ff;
+}
+
+html[data-theme="dark"] .dl-helper-btn-ghost {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(45, 45, 50, 0.9);
+  color: #ededed;
+}
+
+html[data-theme="dark"] .dl-helper-btn-ghost:hover:not(:disabled) {
+  border-color: rgba(147, 182, 230, 0.4);
+  background: rgba(55, 55, 60, 0.95);
+}
+
+html[data-theme="dark"] .dl-helper-btn-primary {
+  background: linear-gradient(135deg, #4b7bb5, #6a6fc4);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="dark"] .dl-helper-btn-primary:hover {
+  background: linear-gradient(135deg, #3f6da6, #5d62b6);
+}
+
+html[data-theme="dark"] .dl-helper-status {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .dl-helper-status.warn {
+  color: #e0aa5a;
+}
+
+html[data-theme="dark"] .dl-helper-status.ok {
+  color: #7fd1ad;
+}
+
 html[data-theme="dark"] .dl-note {
   border-color: rgba(147, 182, 230, 0.24);
   background: rgba(120, 155, 215, 0.1);
@@ -379,6 +781,19 @@ html[data-theme="dark"] .dl-note-mark {
     padding-top: 10px;
     font-size: 10px;
   }
+
+  .dl-helper {
+    padding: 14px 15px;
+    gap: 14px;
+  }
+
+  .dl-helper-actions {
+    width: 100%;
+  }
+
+  .dl-helper-btn {
+    flex: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -388,6 +803,14 @@ html[data-theme="dark"] .dl-note-mark {
 
   .dl-card:hover {
     transform: none;
+  }
+
+  .dl-helper-btn {
+    transition: none;
+  }
+
+  .dl-helper-refresh.is-spinning {
+    animation: none;
   }
 }
 </style>

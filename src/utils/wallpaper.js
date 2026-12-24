@@ -69,13 +69,15 @@ export function canSetDesktopWallpaper() {
  * @param {string} options.name 保存的文件名（不含扩展名）
  * @param {string} options.date 备用文件名，通常是壁纸日期
  * @param {'home'|'lock'|'both'} [options.target] 设置位置，缺省为桌面
+ * @param {number} [options.monitor] 0 起始显示器序号；省略则应用到所有显示器
  * @returns {string}
  */
 export function buildWallpaperProtocolUrl({
   sources,
   name,
   date,
-  target
+  target,
+  monitor
 }) {
   const valid = (sources || [])
     .filter(Boolean)
@@ -102,6 +104,15 @@ export function buildWallpaperProtocolUrl({
   // 只有明确指定的位置才写入链接，旧版助手会忽略这个参数并保持桌面行为。
   if (target && ['home', 'lock', 'both'].includes(target)) {
     params.set('target', target)
+  }
+
+  // 指定显示器序号；旧版助手会忽略这个参数并保持「所有显示器」行为。
+  if (
+    typeof monitor === 'number' &&
+    Number.isInteger(monitor) &&
+    monitor >= 0
+  ) {
+    params.set('monitor', String(monitor))
   }
 
   return `${PROTOCOL}://set?${params.toString()}`
@@ -150,9 +161,10 @@ export function invokeWallpaperProtocol(url) {
  * @param {string} item.preview
  * @param {string} item.image
  * @param {'home'|'lock'|'both'} [target] 设置位置，缺省为桌面
+ * @param {number} [monitor] 0 起始显示器序号；省略则应用到所有显示器
  * @returns {string}
  */
-export function buildWallpaperUrlForItem(item, target) {
+export function buildWallpaperUrlForItem(item, target, monitor) {
   if (!item) {
     return ''
   }
@@ -169,7 +181,8 @@ export function buildWallpaperUrlForItem(item, target) {
     sources,
     name: item.date || '',
     date: item.date || '',
-    target
+    target,
+    monitor
   })
 }
 
@@ -339,10 +352,11 @@ export function resetHelperState({ forget = false } = {}) {
  *
  * @param {object} item 壁纸数据
  * @param {'home'|'lock'|'both'} [target] 设置位置，缺省为桌面
+ * @param {number} [monitor] 0 起始显示器序号；省略则应用到所有显示器
  * @returns {'applied'|'error'}
  */
-export function applyWallpaperNow(item, target) {
-  const url = buildWallpaperUrlForItem(item, target)
+export function applyWallpaperNow(item, target, monitor) {
+  const url = buildWallpaperUrlForItem(item, target, monitor)
 
   if (!url) {
     return 'error'
@@ -366,14 +380,15 @@ export function applyWallpaperNow(item, target) {
  *
  * @param {object} item 壁纸数据
  * @param {'home'|'lock'|'both'} [target] 设置位置，缺省为桌面
+ * @param {number} [monitor] 0 起始显示器序号；省略则应用到所有显示器
  * @returns {Promise<'applied'|'confirm'|'missing'|'error'>}
  *   applied 已调起协议
  *   confirm 本浏览器从没记录过安装，没有调用任何协议
  *   missing 确认没装，直接给安装引导
  *   error   壁纸数据里没有可用图片地址
  */
-export async function applyWallpaperWithDetection(item, target) {
-  const url = buildWallpaperUrlForItem(item, target)
+export async function applyWallpaperWithDetection(item, target, monitor) {
+  const url = buildWallpaperUrlForItem(item, target, monitor)
 
   if (!url) {
     return 'error'
@@ -383,7 +398,7 @@ export async function applyWallpaperWithDetection(item, target) {
 
   // 装过（本次会话或历史记录）：直接调起，一次点击就生效
   if (state === 'installed') {
-    return applyWallpaperNow(item, target)
+    return applyWallpaperNow(item, target, monitor)
   }
 
   // 确认没装：不碰协议，免得弹商店

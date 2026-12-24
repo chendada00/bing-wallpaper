@@ -39,7 +39,7 @@ build_windows() {
 
   GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
     go build -trimpath \
-    -ldflags "-H windowsgui -s -w" \
+    -ldflags "-H windowsgui -s -w -X main.releaseVersion=${APP_VERSION}" \
     -o "$OUT_DIR/bingwp-windows-amd64.exe" .
 
   echo "Windows 主程序构建完成"
@@ -51,12 +51,12 @@ build_macos() {
 
   GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 \
     go build -trimpath \
-    -ldflags "-s -w" \
+    -ldflags "-s -w -X main.releaseVersion=${APP_VERSION}" \
     -o "$OUT_DIR/bingwp-darwin-amd64" .
 
   GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 \
     go build -trimpath \
-    -ldflags "-s -w" \
+    -ldflags "-s -w -X main.releaseVersion=${APP_VERSION}" \
     -o "$OUT_DIR/bingwp-darwin-arm64" .
 
   APP="$OUT_DIR/BingWallpaperHelper.app"

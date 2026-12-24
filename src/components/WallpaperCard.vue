@@ -392,8 +392,9 @@ const wallpaperChecking = ref(false)
 // 设置位置选择弹窗
 const wallpaperTargetDialogVisible = ref(false)
 
-// 引导安装后沿用用户选择的位置
+// 引导安装后沿用用户选择的位置与显示器
 const pendingWallpaperTarget = ref('home')
+const pendingWallpaperMonitor = ref(undefined)
 
 // 未安装助手时的引导弹窗
 const guideVisible = ref(false)
@@ -437,15 +438,17 @@ function applyWallpaper() {
   }
 
   pendingWallpaperTarget.value = 'home'
+  pendingWallpaperMonitor.value = undefined
   wallpaperTargetDialogVisible.value = true
 }
 
-async function applyWallpaperTarget(target) {
+async function applyWallpaperTarget(target, monitor) {
   if (wallpaperChecking.value) {
     return
   }
 
   pendingWallpaperTarget.value = target
+  pendingWallpaperMonitor.value = monitor
   wallpaperTargetDialogVisible.value = false
   wallpaperChecking.value = true
 
@@ -454,7 +457,8 @@ async function applyWallpaperTarget(target) {
   try {
     result = await applyWallpaperWithDetection(
       props.item,
-      target
+      target,
+      monitor
     )
   } finally {
     wallpaperChecking.value = false
@@ -492,7 +496,8 @@ function applyWallpaperFromGuide() {
 
   const result = applyWallpaperNow(
     props.item,
-    pendingWallpaperTarget.value
+    pendingWallpaperTarget.value,
+    pendingWallpaperMonitor.value
   )
 
   if (result === 'applied') {

@@ -1088,8 +1088,9 @@ const targetOverlay = useOverlayHistory(
 
 const wallpaperTargetPlatform = ref('android')
 
-// 引导安装后需要沿用用户刚刚选择的位置
+// 引导安装后需要沿用用户刚刚选择的位置与显示器
 const pendingWallpaperTarget = ref('home')
+const pendingWallpaperMonitor = ref(undefined)
 
 /**
  * 操作结果 Toast
@@ -1273,28 +1274,30 @@ async function applyDesktopWallpaper() {
 /**
  * 位置选择框点击后，按平台走对应的设置流程。
  */
-function handleWallpaperTarget(target) {
+function handleWallpaperTarget(target, monitor) {
   if (isAndroidApp()) {
     applyAndroidWallpaper(target)
     return
   }
 
-  applyDesktopWallpaperTarget(target)
+  applyDesktopWallpaperTarget(target, monitor)
 }
 
-async function applyDesktopWallpaperTarget(target) {
+async function applyDesktopWallpaperTarget(target, monitor) {
   if (wallpaperChecking.value) {
     return
   }
 
   pendingWallpaperTarget.value = target
+  pendingWallpaperMonitor.value = monitor
   closeTargetDialog(false)
   wallpaperChecking.value = true
 
   try {
     const result = await applyWallpaperWithDetection(
       props.item,
-      target
+      target,
+      monitor
     )
 
     if (result === 'applied') {
@@ -1348,7 +1351,8 @@ function applyWallpaperFromGuide() {
 
   const result = applyWallpaperNow(
     props.item,
-    pendingWallpaperTarget.value
+    pendingWallpaperTarget.value,
+    pendingWallpaperMonitor.value
   )
 
   if (result === 'applied') {

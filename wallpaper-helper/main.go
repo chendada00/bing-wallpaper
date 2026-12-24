@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -46,6 +47,8 @@ type request struct {
 	// Target selects where the image is applied: home, lock or both.
 	// Links without this field behave like home for backwards compatibility.
 	Target string
+	// Monitor selects a 0-based display index; -1 means every display.
+	Monitor int
 }
 
 func main() {
@@ -87,6 +90,22 @@ func main() {
 }
 
 func run(raw string) error {
+	raw = strings.TrimSpace(raw)
+	if !strings.Contains(raw, "://") {
+		return fmt.Errorf("不是有效的 %s:// 链接", protocolName)
+	}
+
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("链接解析失败: %w", err)
+	}
+
+	// bingwp://detect?port=<port>&token=<token> asks the helper to enumerate
+	// displays and answer on a short-lived 127.0.0.1 HTTP server.
+	if u.Host == "detect" {
+		return serveDetect(u.Query().Get("port"), u.Query().Get("token"))
+	}
+
 	req, err := parseRequest(raw)
 	if err != nil {
 		return err
@@ -102,6 +121,11 @@ func run(raw string) error {
 	if dryRun {
 		fmt.Println(target)
 		return nil
+	}
+
+	// A specific monitor index is only meaningful for the desktop wallpaper.
+	if req.Monitor >= 0 && req.Target == "home" {
+		return setWallpaperOnMonitor(target, req.Monitor)
 	}
 
 	return setWallpaper(target, req.Target)
@@ -151,11 +175,22 @@ func parseRequest(raw string) (request, error) {
 		return request{}, errors.New("链接里没有图片地址")
 	}
 
+	// monitor 是可选的 0 起始显示器序号；缺省为 -1（所有显示器）。
+	monitor := -1
+	if m := strings.TrimSpace(q.Get("monitor")); m != "" {
+		parsed, err := strconv.Atoi(m)
+		if err != nil || parsed < 0 {
+			return request{}, fmt.Errorf("无效的显示器序号: %s", m)
+		}
+		monitor = parsed
+	}
+
 	return request{
 		Sources: sources,
 		Name:    sanitizeName(q.Get("name")),
 		Date:    sanitizeName(q.Get("date")),
 		Target:  target,
+		Monitor: monitor,
 	}, nil
 }
 
@@ -268,9 +303,13 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `bingwp — 把 Bing 壁纸设为桌面或锁屏壁纸
 
 用法:
-  bingwp "bingwp://set?src=<图片地址>&name=<文件名>&target=<位置>"
+  bingwp "bingwp://set?src=<图片地址>&name=<文件名>&target=<位置>&monitor=<序号>"
+  bingwp "bingwp://detect?port=<端口>&token=<令牌>"
 
-  target: home（默认，桌面）、lock（锁屏）、both（桌面和锁屏）
+  target:  home（默认，桌面）、lock（锁屏）、both（桌面和锁屏）
+  monitor: 可选的 0 起始显示器序号，省略则应用到所有显示器
+
+  detect 会在 127.0.0.1:<端口> 临时提供显示器列表，浏览器取走后自动退出。
 
 macOS 只支持桌面壁纸，lock / both 会退化为桌面壁纸。
 
