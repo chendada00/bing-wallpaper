@@ -12,12 +12,56 @@
           aria-modal="true"
           aria-labelledby="wallpaper-target-title"
         >
-          <h2 id="wallpaper-target-title">
-            设置壁纸
-          </h2>
+          <header class="wallpaper-target-head">
+            <h2 id="wallpaper-target-title">
+              设置壁纸
+            </h2>
+            <button
+              v-if="isDesktop"
+              type="button"
+              class="wallpaper-target-update-btn"
+              :disabled="busy || updateChecking"
+              @click="runUpdateCheck({ silent: false })"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                :class="{ 'is-spinning': updateChecking }"
+              >
+                <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+                <path d="M20 4v7h-7" />
+              </svg>
+              <span>{{ updateChecking ? '检测中' : '检测更新' }}</span>
+            </button>
+          </header>
 
-          <p class="wallpaper-target-subtitle">
-            {{ isDesktop ? '选择应用位置与显示器' : '请选择壁纸应用的位置' }}
+          <!-- 更新结果：有新版时显示下载条，其余轻量提示 -->
+          <a
+            v-if="isDesktop && updateState === 'available' && updateDownloadUrl"
+            class="wallpaper-target-update"
+            :href="updateDownloadUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>助手有新版 v{{ updateVersion }}，点击下载更新</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <p
+            v-else-if="isDesktop && updateState === 'ok'"
+            class="wallpaper-target-update-ok"
+          >
+            助手已是最新版本 v{{ updateVersion }}
+          </p>
+          <p
+            v-else-if="isDesktop && updateState === 'error'"
+            class="wallpaper-target-update-err"
+          >
+            暂时无法获取版本信息，请稍后重试
           </p>
 
           <!-- 桌面端：先选位置（单选态） -->
@@ -28,88 +72,19 @@
             <div class="wallpaper-target-section-label">
               应用位置
             </div>
-            <button
-              v-for="option in options"
-              :key="option.value"
-              type="button"
-              class="wallpaper-target-option"
-              :class="{ 'is-selected': selectedTarget === option.value }"
-              :disabled="busy"
-              @click="selectedTarget = option.value"
-            >
-              <span class="wallpaper-target-option-icon">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <template v-if="option.value === 'lock'">
-                    <rect
-                      x="5"
-                      y="10"
-                      width="14"
-                      height="11"
-                      rx="2"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    />
-                    <path
-                      d="M8 10V7a4 4 0 0 1 8 0v3"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                    />
-                  </template>
-
-                  <template v-else-if="option.value === 'home'">
-                    <rect
-                      x="4"
-                      y="3"
-                      width="16"
-                      height="18"
-                      rx="3"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    />
-                    <path
-                      d="M9 17h6"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                    />
-                  </template>
-
-                  <template v-else>
-                    <rect
-                      x="3"
-                      y="3"
-                      width="8"
-                      height="18"
-                      rx="2"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    />
-                    <rect
-                      x="13"
-                      y="3"
-                      width="8"
-                      height="18"
-                      rx="2"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    />
-                  </template>
-                </svg>
-              </span>
-
-              <span class="wallpaper-target-option-content">
-                <strong>{{ option.title }}</strong>
-                <small>{{ option.desc }}</small>
-              </span>
-
-              <span class="wallpaper-target-radio">
-                <span
-                  v-if="selectedTarget === option.value"
-                  class="wallpaper-target-radio-dot"
-                />
-              </span>
-            </button>
+            <div class="wallpaper-target-segment">
+              <button
+                v-for="option in options"
+                :key="option.value"
+                type="button"
+                class="wallpaper-target-seg"
+                :class="{ 'is-selected': selectedTarget === option.value }"
+                :disabled="busy"
+                @click="selectedTarget = option.value"
+              >
+                {{ option.title }}
+              </button>
+            </div>
           </div>
 
           <!-- 桌面端：显示器检测与选择 -->
@@ -120,6 +95,7 @@
             <div class="wallpaper-target-section-head">
               <span class="wallpaper-target-section-label">
                 应用显示器
+                <em v-if="monitors.length">· {{ monitors.length }} 个</em>
               </span>
               <button
                 type="button"
@@ -133,27 +109,9 @@
 
             <p
               v-if="detectError"
-              class="wallpaper-target-detect-error"
+              class="wallpaper-target-monitor-empty is-error"
             >
               {{ detectError }}
-            </p>
-
-            <p
-              v-else-if="monitors.length"
-              class="wallpaper-target-monitor-summary"
-            >
-              检测到 <strong>{{ monitors.length }}</strong> 个显示器
-              <span
-                v-if="cachedAtLabel"
-                class="wallpaper-target-monitor-time"
-              >（{{ cachedAtLabel }}）</span>
-            </p>
-
-            <p
-              v-else
-              class="wallpaper-target-monitor-empty"
-            >
-              可先检测显示器，再指定某一块屏幕；不检测则应用到所有显示器。
             </p>
 
             <div
@@ -170,7 +128,7 @@
                 <span class="wallpaper-target-monitor-icon">⊞</span>
                 <span class="wallpaper-target-monitor-info">
                   <strong>所有显示器</strong>
-                  <small>和旧版一样，同步应用到全部屏幕</small>
+                  <small>同步应用到全部屏幕</small>
                 </span>
                 <span class="wallpaper-target-radio">
                   <span
@@ -210,19 +168,14 @@
                 </span>
               </button>
             </div>
-          </div>
 
-          <!-- 桌面端：助手更新提示 -->
-          <a
-            v-if="isDesktop && updateInfo && updateInfo.hasUpdate"
-            class="wallpaper-target-update"
-            :href="updateInfo.downloadUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span>助手有新版 v{{ updateInfo.latestVersion }}，点击下载更新</span>
-            <span aria-hidden="true">↗</span>
-          </a>
+            <p
+              v-else-if="!detectError"
+              class="wallpaper-target-monitor-empty"
+            >
+              不检测则应用到所有显示器
+            </p>
+          </div>
 
           <!-- 桌面端：确认按钮 -->
           <button
@@ -334,11 +287,12 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { detectMonitors, getCachedMonitors } from '../utils/monitors'
 import {
-  detectMonitors,
-  getCachedMonitors
-} from '../utils/monitors'
-import { checkHelperUpdate } from '../utils/helperUpdate'
+  compareVersions,
+  fetchHelperLatestRelease
+} from '../utils/helperUpdate'
+import { getDesktopPlatform } from '../utils/wallpaper'
 
 const props = defineProps({
   visible: {
@@ -380,12 +334,12 @@ const options = computed(() => {
     return [
       {
         value: 'home',
-        title: '桌面壁纸',
+        title: '桌面',
         desc: '仅设置桌面背景'
       },
       {
         value: 'lock',
-        title: '锁屏壁纸',
+        title: '锁屏',
         desc: '仅设置锁屏背景'
       },
       {
@@ -428,17 +382,41 @@ const selectedTarget = ref('home')
 // null 表示「所有显示器」，数字表示某个显示器序号
 const selectedMonitor = ref(null)
 const monitors = ref([])
-const detectedAt = ref(0)
 const detecting = ref(false)
 const detectError = ref('')
-const updateInfo = ref(null)
 
-const cachedAtLabel = computed(() => {
-  if (!detectedAt.value) return ''
-  const d = new Date(detectedAt.value)
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${pad(d.getHours())}:${pad(d.getMinutes())} 检测`
-})
+// 更新检测态：与下载页一致，只读 helper-release.json，不触发协议
+const updateChecking = ref(false)
+const updateState = ref('idle')
+const updateVersion = ref('')
+const updateDownloadUrl = ref('')
+
+/** 检测助手更新（纯读站内 json，不触发 bingwp:// 协议） */
+async function runUpdateCheck({ silent = false } = {}) {
+  if (updateChecking.value) return
+  updateChecking.value = true
+
+  try {
+    const platform = getDesktopPlatform()
+    const release = await fetchHelperLatestRelease()
+    const cached = getCachedMonitors()
+    const installed = cached?.version || ''
+
+    updateVersion.value = release.version
+    updateDownloadUrl.value =
+      release.downloads[platform === 'macos' ? 'macos' : 'windows'] || ''
+
+    if (installed && compareVersions(release.version, installed) > 0) {
+      updateState.value = 'available'
+    } else {
+      updateState.value = silent ? 'idle' : 'ok'
+    }
+  } catch {
+    updateState.value = silent ? 'idle' : 'error'
+  } finally {
+    updateChecking.value = false
+  }
+}
 
 /** 打开弹窗时读取缓存，不发请求；有缓存版本时静默查一次更新 */
 watch(
@@ -447,19 +425,14 @@ watch(
     if (!visible || !isDesktop.value) return
     const cached = getCachedMonitors()
     monitors.value = cached ? cached.monitors : []
-    detectedAt.value = cached ? cached.detectedAt || 0 : 0
     detectError.value = ''
-    updateInfo.value = null
+    updateState.value = 'idle'
+    updateChecking.value = false
     selectedTarget.value = 'home'
     selectedMonitor.value = null
 
-    // 用缓存里的本机版本查更新，不会触发协议 / 起服务
     if (cached?.version) {
-      checkHelperUpdate({ currentVersion: cached.version })
-        .then((info) => {
-          updateInfo.value = info
-        })
-        .catch(() => {})
+      runUpdateCheck({ silent: true })
     }
   },
   { immediate: true }
@@ -476,20 +449,15 @@ async function runDetect() {
     const result = await detectMonitors({ force: hasCache })
     if (result.ok) {
       monitors.value = result.monitors || []
-      detectedAt.value = result.detectedAt || Date.now()
       if (
         selectedMonitor.value !== null &&
         !monitors.value.some((m) => m.index === selectedMonitor.value)
       ) {
         selectedMonitor.value = null
       }
-      // 同一份检测结果里带本机版本，顺带查更新，不重复调起协议
+      // 检测结果顺带带本机版本，静默查一次更新，不弹打扰
       if (result.version) {
-        checkHelperUpdate({ force: true, currentVersion: result.version })
-          .then((info) => {
-            updateInfo.value = info
-          })
-          .catch(() => {})
+        runUpdateCheck({ silent: true })
       }
     } else {
       detectError.value = result.error || '检测失败，请确认已安装壁纸助手'
@@ -532,8 +500,8 @@ function close() {
   align-items: center;
   justify-content: center;
 
-  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px
-    calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 24px
+    calc(20px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 
   background: rgba(0, 0, 0, .48);
@@ -542,14 +510,14 @@ function close() {
 }
 
 .wallpaper-target-dialog {
-  width: min(100%, 390px);
-  max-height: calc(100vh - 48px);
+  width: min(100%, 380px);
+  max-height: calc(100vh - 40px);
   overflow-y: auto;
-  padding: 24px 22px 16px;
+  padding: 20px 20px 14px;
 
   box-sizing: border-box;
 
-  border-radius: 28px;
+  border-radius: 24px;
 
   background: #fff;
   color: #171717;
@@ -557,20 +525,94 @@ function close() {
   box-shadow: 0 20px 80px rgba(0, 0, 0, .3);
 }
 
-.wallpaper-target-dialog h2 {
+.wallpaper-target-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.wallpaper-target-head h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
 }
 
-.wallpaper-target-subtitle {
-  margin: 9px 0 17px;
-  color: #777;
-  font-size: 13px;
+.wallpaper-target-update-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: #1a56db;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.wallpaper-target-update-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.wallpaper-target-update-btn svg.is-spinning {
+  animation: wallpaper-target-spin .9s linear infinite;
+}
+
+@keyframes wallpaper-target-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wallpaper-target-update-btn:active {
+  background: #dde4f2;
+}
+
+.wallpaper-target-update-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.wallpaper-target-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #1a56db;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.wallpaper-target-update:active {
+  background: #e2ecff;
+}
+
+.wallpaper-target-update-ok,
+.wallpaper-target-update-err {
+  margin: -6px 2px 14px;
+  font-size: 11px;
+}
+
+.wallpaper-target-update-ok {
+  color: #3a8a6b;
+}
+
+.wallpaper-target-update-err {
+  color: #d14343;
 }
 
 .wallpaper-target-section {
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .wallpaper-target-section-head {
@@ -582,14 +624,53 @@ function close() {
 
 .wallpaper-target-section-label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   color: #888;
   font-size: 12px;
   font-weight: 600;
 }
 
+.wallpaper-target-section-label em {
+  margin-left: 3px;
+  color: #aaa;
+  font-style: normal;
+  font-weight: 500;
+}
+
 .wallpaper-target-section-head .wallpaper-target-section-label {
   margin-bottom: 0;
+}
+
+.wallpaper-target-segment {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f2f3f5;
+}
+
+.wallpaper-target-seg {
+  flex: 1;
+  height: 38px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #666;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+}
+
+.wallpaper-target-seg.is-selected {
+  background: #fff;
+  color: #1a56db;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
+}
+
+.wallpaper-target-seg:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .wallpaper-target-detect {
@@ -613,28 +694,15 @@ function close() {
   cursor: not-allowed;
 }
 
-.wallpaper-target-monitor-summary,
-.wallpaper-target-monitor-empty,
-.wallpaper-target-detect-error {
-  margin: 8px 4px 0;
-  font-size: 12px;
+.wallpaper-target-monitor-empty {
+  margin: 8px 2px 0;
+  color: #999;
+  font-size: 11px;
   line-height: 1.5;
 }
 
-.wallpaper-target-monitor-summary {
-  color: #444;
-}
-
-.wallpaper-target-monitor-empty {
-  color: #999;
-}
-
-.wallpaper-target-detect-error {
+.wallpaper-target-monitor-empty.is-error {
   color: #d14343;
-}
-
-.wallpaper-target-monitor-time {
-  color: #999;
 }
 
 .wallpaper-target-monitor-list {
@@ -644,19 +712,23 @@ function close() {
 .wallpaper-target-monitor-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   width: 100%;
-  min-height: 54px;
-  padding: 8px 10px;
+  min-height: 46px;
+  padding: 7px 10px;
   box-sizing: border-box;
   border: 1px solid #eceef2;
-  border-radius: 12px;
+  border-radius: 11px;
   margin-bottom: 6px;
   background: #fafbfc;
   color: #222;
   text-align: left;
   cursor: pointer;
   transition: border-color .2s ease, background .2s ease;
+}
+
+.wallpaper-target-monitor-item:last-child {
+  margin-bottom: 0;
 }
 
 .wallpaper-target-monitor-item.is-selected {
@@ -670,26 +742,26 @@ function close() {
 }
 
 .wallpaper-target-monitor-icon {
-  flex: 0 0 32px;
-  height: 32px;
+  flex: 0 0 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 7px;
   background: #eceff4;
   color: #555;
-  font-size: 17px;
+  font-size: 15px;
 }
 
 .wallpaper-target-monitor-info {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .wallpaper-target-monitor-info strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
 }
 
@@ -699,7 +771,7 @@ function close() {
 }
 
 .wallpaper-target-primary {
-  margin-left: 6px;
+  margin-left: 5px;
   padding: 1px 6px;
   border-radius: 6px;
   background: #e8f0ff;
@@ -720,7 +792,6 @@ function close() {
   border-radius: 50%;
 }
 
-.wallpaper-target-option.is-selected .wallpaper-target-radio,
 .wallpaper-target-monitor-item.is-selected .wallpaper-target-radio {
   border-color: #1a56db;
 }
@@ -732,28 +803,9 @@ function close() {
   background: #1a56db;
 }
 
-.wallpaper-target-update {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #eef4ff;
-  color: #1a56db;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.wallpaper-target-update:active {
-  background: #e2ecff;
-}
-
 .wallpaper-target-confirm {
   width: 100%;
-  height: 46px;
+  height: 44px;
   margin-bottom: 8px;
   border: 0;
   border-radius: 12px;
@@ -798,10 +850,6 @@ function close() {
 
 .wallpaper-target-option:active {
   background: #f2f2f2;
-}
-
-.wallpaper-target-option.is-selected {
-  background: #f0f5ff;
 }
 
 .wallpaper-target-option:disabled {
@@ -863,7 +911,7 @@ function close() {
 
 .wallpaper-target-cancel {
   width: 100%;
-  height: 46px;
+  height: 44px;
   margin-top: 8px;
 
   border: 0;
@@ -880,16 +928,51 @@ function close() {
   opacity: .5;
 }
 
-/* 深色模式：这是 App 端选壁纸目标的弹窗，浅色下原本是整块纯白，夜里会刺眼 */
+/* 深色模式 */
 html[data-theme="dark"] .wallpaper-target-dialog {
   color: #ededed;
   background: rgba(28, 30, 34, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-html[data-theme="dark"] .wallpaper-target-subtitle,
 html[data-theme="dark"] .wallpaper-target-section-label {
   color: #a2a2a2;
+}
+
+html[data-theme="dark"] .wallpaper-target-section-label em {
+  color: #777;
+}
+
+html[data-theme="dark"] .wallpaper-target-update-btn {
+  color: #8ab4ff;
+  background: #2a3342;
+}
+
+html[data-theme="dark"] .wallpaper-target-update {
+  color: #8ab4ff;
+  background: #25334d;
+}
+
+html[data-theme="dark"] .wallpaper-target-update-ok {
+  color: #7fd1ad;
+}
+
+html[data-theme="dark"] .wallpaper-target-update-err {
+  color: #e08b8b;
+}
+
+html[data-theme="dark"] .wallpaper-target-segment {
+  background: #24282e;
+}
+
+html[data-theme="dark"] .wallpaper-target-seg {
+  color: #a2a2a2;
+}
+
+html[data-theme="dark"] .wallpaper-target-seg.is-selected {
+  color: #8ab4ff;
+  background: #333a47;
+  box-shadow: none;
 }
 
 html[data-theme="dark"] .wallpaper-target-option,
@@ -901,7 +984,6 @@ html[data-theme="dark"] .wallpaper-target-option:active {
   background: #34383f;
 }
 
-html[data-theme="dark"] .wallpaper-target-option.is-selected,
 html[data-theme="dark"] .wallpaper-target-monitor-item.is-selected {
   background: #263040;
 }
@@ -913,13 +995,12 @@ html[data-theme="dark"] .wallpaper-target-option-icon {
 
 html[data-theme="dark"] .wallpaper-target-option-content small,
 html[data-theme="dark"] .wallpaper-target-monitor-info small,
-html[data-theme="dark"] .wallpaper-target-monitor-empty,
-html[data-theme="dark"] .wallpaper-target-monitor-time {
+html[data-theme="dark"] .wallpaper-target-monitor-empty {
   color: #9a9a9a;
 }
 
-html[data-theme="dark"] .wallpaper-target-monitor-summary {
-  color: #d0d0d0;
+html[data-theme="dark"] .wallpaper-target-monitor-empty.is-error {
+  color: #e08b8b;
 }
 
 html[data-theme="dark"] .wallpaper-target-monitor-item {
@@ -957,11 +1038,6 @@ html[data-theme="dark"] .wallpaper-target-arrow {
 html[data-theme="dark"] .wallpaper-target-note {
   color: #b7bac0;
   background: #2b2e34;
-}
-
-html[data-theme="dark"] .wallpaper-target-update {
-  color: #8ab4ff;
-  background: #25334d;
 }
 
 html[data-theme="dark"] .wallpaper-target-confirm {
@@ -1006,6 +1082,10 @@ html[data-theme="dark"] .wallpaper-target-cancel {
   .wallpaper-target-dialog-leave-active
   .wallpaper-target-dialog {
     transition: none !important;
+  }
+
+  .wallpaper-target-update-btn svg.is-spinning {
+    animation: none;
   }
 }
 </style>
