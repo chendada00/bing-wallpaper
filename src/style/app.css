@@ -416,6 +416,77 @@ html[data-theme="dark"] .ambient-background-overlay::after {
 }
 
 
+/* 左上区：品牌 + 显式返回主页按钮 */
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+/*
+ * 显式「返回主页」按钮：只在非首页视图出现。
+ * 左上角品牌虽然点击也能回首页，但缺少可点击的视觉暗示；
+ * 这颗胶囊带左箭头 + 文字，让子页面的出口一眼可见。
+ */
+.home-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 12px 0 9px;
+
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.62);
+  color: #3f3a63;
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.home-back-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  transition: transform 0.2s ease;
+}
+.home-back-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(149, 136, 223, 0.5);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 18px rgba(22, 28, 34, 0.08);
+}
+.home-back-btn:hover svg { transform: translateX(-2px); }
+.home-back-btn:active { transform: scale(0.97); }
+.home-back-btn:focus-visible {
+  outline: 2px solid #9588df;
+  outline-offset: 3px;
+}
+
+html[data-theme="dark"] .home-back-btn {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #d8ceff;
+}
+html[data-theme="dark"] .home-back-btn:hover {
+  border-color: rgba(167, 145, 240, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+
 .header-info {
   color: #999;
 
@@ -1946,6 +2017,23 @@ html[data-theme="dark"] .history-result-more span {
   .brand-title,
   .brand-subtitle {
     display: none;
+  }
+
+  .header-left {
+    gap: 8px;
+  }
+
+  /* 手机端压缩返回按钮，仍保留「返回主页」文字以便一眼认出 */
+  .home-back-btn {
+    min-height: 32px;
+    padding: 0 8px 0 6px;
+    gap: 3px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  .home-back-btn svg {
+    width: 14px;
+    height: 14px;
   }
 
   .header-right {

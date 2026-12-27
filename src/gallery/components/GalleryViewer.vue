@@ -637,17 +637,16 @@ html[data-theme='dark'] .gal-warn-panel {
     padding-left: 12px;
     padding-right: 12px;
   }
-  /* 窄屏改为底部固定，同样与图片高度解耦 */
+  /* 窄屏同样固定在舞台两侧垂直居中，与桌面浏览器保持一致，不随图片宽高变化 */
   .gal-nav-btn {
-    top: auto;
-    bottom: 96px;
-    transform: none;
+    top: 50%;
+    transform: translateY(-50%);
     width: 38px;
     height: 38px;
     font-size: 22px;
   }
   .gal-nav-btn:hover {
-    transform: scale(1.06);
+    transform: translateY(-50%) scale(1.06);
   }
   .gal-prev {
     left: 14px;

@@ -69,6 +69,7 @@
 
         <div class="header-inner">
 
+          <div class="header-left">
 
           <button
             type="button"
@@ -107,8 +108,28 @@
 
           </button>
 
+          <!--
+            显式返回主页入口：只在非首页视图出现。
+            左上角品牌虽也能返回，但没有可点击的视觉暗示，在子页面里不容易被注意到；
+            这里用带箭头 + 文字的胶囊按钮，让返回路径一眼可见。
+          -->
+          <button
+            v-if="transitionView !== 'home'"
+            type="button"
+            class="home-back-btn"
+            aria-label="返回主页"
+            @click="handleBrandClick"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>返回主页</span>
+          </button>
 
           <AppUpdateNotice />
+
+          </div>
+
             <div class="header-right">
 
               <div class="header-info">
