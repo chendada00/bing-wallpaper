@@ -1,11 +1,11 @@
 {
-  "version": "1.2.18",
-  "tag": "v1.2.18",
-  "publishedAt": "2026-12-24T14:45:27Z",
-  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 优化查看器色彩交互与信息区排版\n\n### 修复\n\n- 设置壁纸弹窗加检测更新按钮并压缩高度\n",
+  "version": "1.2.19",
+  "tag": "v1.2.19",
+  "publishedAt": "2026-12-27T15:43:19Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 顶栏显式返回主页按钮，统一画廊查看器切换按钮居中固定\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.18.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.18.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.18.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.19.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.19.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.19.apk"
   }
 }
