@@ -87,6 +87,15 @@ const tabs = [
       'M18.6 15.2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z'
     ]
   },
+    {
+    key: 'gallery',
+    label: '画廊',
+    paths: [
+      'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+      'M8 9.5h.01',
+      'm3 16 5-4.5 3.5 3 3-2.5L21 16'
+    ]
+  },
   {
     key: 'months',
     label: '月份查看',
@@ -144,7 +153,7 @@ watch(activeIndex, (next, previous) => {
   bottom: 0;
 
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 
   box-sizing: border-box;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
@@ -174,7 +183,7 @@ watch(activeIndex, (next, previous) => {
   top: 6px;
   bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   left: 6px;
-  width: calc((100% - 12px) / 5);
+  width: calc((100% - 12px) / 6);
 
   transform: translateX(calc(var(--tab-index, 0) * 100%));
   transition: transform 0.42s cubic-bezier(0.22, 1.2, 0.36, 1);

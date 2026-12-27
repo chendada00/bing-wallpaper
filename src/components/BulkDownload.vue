@@ -1160,10 +1160,10 @@ defineExpose({ openDialog })
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 13px;
   border: 1px solid rgba(255, 255, 255, 0.62);
-  border-radius: 11px;
+  border-radius: 10px;
   color: #333;
   background: rgba(255, 255, 255, 0.74);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.72);

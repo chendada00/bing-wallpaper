@@ -109,10 +109,9 @@
 
 
           <AppUpdateNotice />
-          <div class="header-right">
+            <div class="header-right">
 
-
-            <div class="header-info">
+              <div class="header-info">
               {{ selectedMonth ? monthViewItems.length : items.length }}
               wallpapers
             </div>
@@ -177,6 +176,21 @@
                 <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
               </svg>
               <span>AI 视界</span>
+            </button>
+
+            <!-- 画廊入口：桌面端紧跟 AI 视界，窄屏随其它入口收进「更多」面板 -->
+            <button
+              type="button"
+              class="gallery-entry"
+              aria-label="打开壁纸画廊"
+              @click="openGallery"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="14" rx="3" />
+                <circle cx="8.5" cy="9" r="1.5" />
+                <path d="m4 16 5-4.5 3.5 3 3-2.5L20 16" />
+              </svg>
+              <span>壁纸画廊</span>
             </button>
 
             <div
@@ -264,6 +278,20 @@
                       </span>
                       <span class="github-menu-arrow" aria-hidden="true">↗</span>
                     </a>
+
+                    <a
+                      href="#gallery"
+                      class="github-menu-item"
+                      role="menuitem"
+                      @click="sourceMenuOpen = false"
+                    >
+                      <span class="github-menu-item-mark">G</span>
+                      <span class="github-menu-item-copy">
+                        <strong>壁纸画廊</strong>
+                        <small>手机与电脑分类浏览</small>
+                      </span>
+                      <span class="github-menu-arrow" aria-hidden="true">→</span>
+                    </a>
                   </div>
                 </div>
               </Transition>
@@ -315,6 +343,9 @@
           @back="returnToHome"
           @open="openStoryWallpaper"
         />
+
+        <!-- 壁纸画廊：顶栏 / 底栏仍由主站提供，只替换中间内容区 -->
+        <GalleryPanel v-else-if="transitionView === 'gallery'" />
 
         <!-- 月份归档导航：胶囊面包屑 -->
         <nav
@@ -779,6 +810,7 @@ import MonthBar from './components/MonthBar.vue'
 import NotificationToast from './components/NotificationToast.vue'
 import MonthPicker from './components/MonthPicker.vue'
 import AiStoryGallery from './components/AiStoryGallery.vue'
+import GalleryPanel from './gallery/GalleryPanel.vue'
 import MonthBrowser from './components/MonthBrowser.vue'
 import DownloadPage from './components/DownloadPage.vue'
 import AboutPage from './components/AboutPage.vue'
@@ -987,12 +1019,14 @@ const activeTab = computed(() => {
 const STATIC_HASH_VIEW = {
   '#months': 'months',
   '#download': 'download',
-  '#about': 'about'
+  '#about': 'about',
+  '#gallery': 'gallery'
 }
 const VIEW_HASH = {
   months: '#months',
   download: '#download',
-  about: '#about'
+  about: '#about',
+  gallery: '#gallery'
 }
 
 // 当前月份对应的壁纸数据。
@@ -1145,6 +1179,11 @@ function openAboutPage(options = {}) {
   return enterSimpleView('about', options)
 }
 
+/* 壁纸画廊：与主站共用顶栏 / 页脚 / App 底部导航，只替换中间区域 */
+function openGallery(options = {}) {
+  return enterSimpleView('gallery', options)
+}
+
 async function backFromMonth() {
   if (monthReturnView.value === 'months') {
     await openMonthBrowser()
@@ -1193,6 +1232,10 @@ function handleQuickNavigate(view) {
 
   if (view === 'stories') {
     void openStoryGallery()
+  }
+
+  if (view === 'gallery') {
+    void openGallery()
   }
 }
 
@@ -1426,6 +1469,18 @@ async function handleAppBack() {
     clearExitConfirmation()
     closeWallpaperModal()
     return
+  }
+
+  // 画廊查看器 / 设置弹层自己接管返回键，关掉浮层即可，先不退页面
+  if (transitionView.value === 'gallery') {
+    const handledByGallery =
+      window.dispatchEvent(
+        new CustomEvent('gallery:back', { cancelable: true })
+      ) === false
+    if (handledByGallery) {
+      clearExitConfirmation()
+      return
+    }
   }
 
   if (transitionView.value === 'month') {
@@ -1710,6 +1765,8 @@ function handleWallpaperHistoryChange() {
       void openMonthBrowser({ updateUrl: false })
     } else if (staticView === 'download') {
       void openDownloadCenter({ updateUrl: false })
+    } else if (staticView === 'gallery') {
+      void openGallery({ updateUrl: false })
     } else {
       void openAboutPage({ updateUrl: false })
     }
@@ -2028,7 +2085,7 @@ function dismissMoreMenu() {
  */
 function handleMoreMenuClick(event) {
   if (!moreMenuOpen.value) return
-  if (!event.target.closest('.month-trigger, .bulk-download-trigger, .gallery-trigger')) return
+  if (!event.target.closest('.month-trigger, .bulk-download-trigger, .gallery-trigger, .gallery-entry')) return
 
   dismissMoreMenu()
 }
@@ -2746,6 +2803,8 @@ onMounted(async () => {
       await openMonthBrowser({ updateUrl: false })
     } else if (initialStaticView === 'download') {
       await openDownloadCenter({ updateUrl: false })
+    } else if (initialStaticView === 'gallery') {
+      await openGallery({ updateUrl: false })
     } else {
       await openAboutPage({ updateUrl: false })
     }

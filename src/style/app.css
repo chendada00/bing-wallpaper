@@ -1520,16 +1520,16 @@ html[data-theme="dark"] .error-retry-button:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 36px;
+  flex: 0 0 34px;
 
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
 
   color: var(--github-icon-color, #333);
   background: var(--github-trigger-bg, rgba(255, 255, 255, 0.55));
   border: 1px solid var(--github-border, rgba(0, 0, 0, 0.09));
-  border-radius: 11px;
+  border-radius: 10px;
 
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -2145,7 +2145,7 @@ html[data-theme="dark"] .history-result-more span {
     /* 接近实色的淡彩渐变底：面板半透明，按钮必须挡住背后的 hero 控件 */
     background: linear-gradient(135deg, var(--item-soft), var(--item-surface)) !important;
     border: 1px solid var(--item-border) !important;
-    border-radius: 12px;
+    border-radius: 10px;
     box-shadow:
       0 1px 3px rgba(22, 28, 34, 0.06),
       inset 0 1px 0 rgba(255, 255, 255, 0.95),
@@ -2315,7 +2315,7 @@ html[data-theme="dark"] .history-result-more span {
 
     background: linear-gradient(135deg, var(--item-soft), var(--item-surface)) !important;
     border: 1px solid var(--item-border) !important;
-    border-radius: 12px;
+    border-radius: 10px;
     box-shadow:
       0 1px 3px rgba(22, 28, 34, 0.06),
       inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
@@ -3524,4 +3524,146 @@ html[data-theme="dark"] .archive-pill {
 
 @media (prefers-reduced-motion: reduce) {
   .archive-pill, .archive-pill-back { transition: none; }
+}
+
+/* 壁纸画廊入口：底色与 AI 视界等入口一致，靠边框上的呼吸光晕突出；圆角统一 10px */
+.gallery-entry {
+  --halo-rgb: 149, 136, 223;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid var(--item-border, rgba(0, 0, 0, 0.08));
+  background: var(--item-surface, rgba(255, 255, 255, 0.7));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  /* 把批量下载/月份弹窗那个小圆点的呼吸光晕平移到按钮边框上 */
+  animation: gallery-entry-pulse 2.2s ease-out infinite;
+  transition: transform 0.25s ease, background-color 0.25s ease;
+}
+.gallery-entry svg {
+  width: 15px;
+  height: 15px;
+  color: var(--pill-accent, #7b6fe0);
+}
+.gallery-entry:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--pill-accent) 12%, transparent);
+  /* 悬停时把光晕定格在较亮的一帧，避免继续闪动或突然消失 */
+  animation: none;
+  box-shadow: 0 0 0 2px rgba(var(--halo-rgb), 0.24), 0 0 12px rgba(var(--halo-rgb), 0.5);
+}
+html[data-theme='dark'] .gallery-entry {
+  --halo-rgb: 178, 160, 255;
+}
+/*
+ * 单向扩散脉冲：光环从边框出现后只向外放大、淡出，消失后停一小拍，
+ * 再从边框重新出现；没有「放大完再缩回去」的回落帧。
+ * 第二层贴边柔光保持恒定，让按钮本身不会一明一暗地闪。
+ */
+@keyframes gallery-entry-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(var(--halo-rgb), 0.55),
+      0 0 8px rgba(var(--halo-rgb), 0.3);
+  }
+  70%, 100% {
+    box-shadow:
+      0 0 0 6px rgba(var(--halo-rgb), 0),
+      0 0 8px rgba(var(--halo-rgb), 0.3);
+  }
+}
+/* 减少动效偏好下保留静态光晕，不做呼吸 */
+@media (prefers-reduced-motion: reduce) {
+  .gallery-entry {
+    animation: none;
+    box-shadow: 0 0 0 1px rgba(var(--halo-rgb), 0.22), 0 0 9px rgba(var(--halo-rgb), 0.4);
+  }
+}
+@media (max-width: 768px) {
+  .gallery-entry {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .gallery-entry span {
+    display: none;
+  }
+}
+
+/* 窄屏「更多」面板内：与相邻菜单项同款整行样式，避免入口被挤掉 */
+@media (max-width: 700px) {
+  .header-more.is-open .gallery-entry {
+    --item: #c1834f;
+    --item-soft: rgba(193, 131, 79, 0.15);
+    --item-strong: rgba(193, 131, 79, 0.3);
+    --item-border: rgba(193, 131, 79, 0.34);
+    /* 面板内是整行列表形态：左侧已有竖条装饰，收掉按钮级光环 */
+    animation: none;
+    box-shadow: none;
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--item-border);
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--item-soft), rgba(255, 255, 255, 0.94));
+    color: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transform: none;
+    text-decoration: none;
+  }
+
+  .header-more.is-open .gallery-entry span {
+    display: inline !important;
+  }
+
+  .header-more.is-open .gallery-entry svg {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    padding: 6px;
+    border-radius: 9px;
+    color: var(--item);
+    background: var(--item-strong);
+  }
+
+  .header-more.is-open .gallery-entry::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    bottom: 11px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--item);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .header-more.is-open .gallery-entry::after {
+    content: '›';
+    margin-left: auto;
+    flex: 0 0 auto;
+    color: var(--item);
+    font-size: 17px;
+    line-height: 1;
+  }
+
+  .header-more.is-open .gallery-entry:hover {
+    background: linear-gradient(135deg, var(--item-strong), rgba(255, 255, 255, 0.94));
+    border-color: var(--item);
+  }
 }

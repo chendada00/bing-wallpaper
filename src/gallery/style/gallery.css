@@ -1,0 +1,194 @@
+/*
+ * 变量挂在根上：大图查看器会 Teleport 到 body，
+ * 脱离 .gallery-app 后仍要拿到同一套主题色。
+ */
+:root {
+  /* 卡片底色与 AI 视界 --gallery-surface 同款半透明，整体再淡一点点 */
+  --gal-elevated: rgba(255, 255, 255, 0.54);
+  --gal-soft: #eef0f4;
+  --gal-hover: #e7eaf1;
+  --gal-text: #1c1c1c;
+  --gal-muted: #686e7d;
+  --gal-faint: #969ca9;
+  --gal-border: rgba(27, 29, 36, 0.08);
+  --gal-accent: #5569e8;
+  --gal-accent-soft: rgba(85, 105, 232, 0.11);
+  --gal-glass: rgba(247, 247, 247, 0.78);
+  --gal-shadow-sm: 0 2px 14px rgba(24, 28, 48, 0.045);
+  --gal-shadow-md: 0 14px 40px rgba(24, 28, 48, 0.1);
+  --gal-shadow-lg: 0 28px 80px rgba(16, 20, 40, 0.22);
+  --gal-radius: 16px;
+  --gal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gal-header-height: 68px;
+}
+
+.gallery-app {
+  /* 作为主站视图嵌入，高度由内容决定，不再撑满整个视口 */
+  min-height: 0;
+  overflow-x: clip;
+  color: var(--gal-text);
+  /* 不铺底色、不加遮罩：直接用切换前就存在的主站 .ambient-background，
+     显示效果与 AI 视界一致，视图过渡中间帧也不会闪白 */
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+html[data-theme='dark'] {
+  --gal-elevated: rgba(255, 255, 255, 0.05);
+  --gal-soft: #20232a;
+  --gal-hover: #282c34;
+  --gal-text: #eceef4;
+  --gal-muted: #a0a6b4;
+  --gal-faint: #717887;
+  --gal-border: rgba(255, 255, 255, 0.09);
+  --gal-accent: #8ba0ff;
+  --gal-accent-soft: rgba(139, 160, 255, 0.14);
+  --gal-glass: rgba(16, 16, 16, 0.82);
+  --gal-shadow-sm: 0 2px 14px rgba(0, 0, 0, 0.22);
+  --gal-shadow-md: 0 14px 40px rgba(0, 0, 0, 0.34);
+  --gal-shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.55);
+}
+
+.gallery-app *,
+.gallery-app *::before,
+.gallery-app *::after {
+  box-sizing: border-box;
+}
+
+.gallery-app button {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gallery-app a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/*
+ * 主站「设置壁纸 / 选择位置」公共弹窗 Teleport 到 body，原本 z-index 10050；
+ * 画廊大图查看器为 12000，会把该弹窗盖住。这里统一抬到查看器之上，
+ * 主站自身使用时也只是保持「位置弹窗在最上层」的既有语义。
+ */
+.wallpaper-target-mask {
+  z-index: 13000 !important;
+}
+
+.gallery-app img {
+  display: block;
+  max-width: 100%;
+}
+
+.gallery-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  /* 宽度交给主站 .main-content；顶部留出与顶栏的呼吸间距 */
+  padding: 24px 0 0;
+  position: relative;
+  z-index: 1;
+}
+
+/* 网页端主站已有页脚占位，画廊不再重复留白 */
+html:not(.native-app) .gallery-main {
+  padding-bottom: 0;
+}
+
+html.native-app .gallery-main {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 设备分段：放在内容区顶部，作为画廊自己的筛选栏 */
+.gal-device-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.gal-segment {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: 200px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--gal-soft);
+  border: 1px solid var(--gal-border);
+}
+
+.gal-segment-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 2);
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background: var(--gal-elevated);
+  box-shadow: var(--gal-shadow-sm);
+  transition: transform 0.38s var(--gal-ease);
+}
+
+.gal-segment-item {
+  position: relative;
+  z-index: 1;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--gal-muted);
+  transition: color 0.25s ease;
+}
+
+.gal-segment-item.active {
+  color: var(--gal-text);
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .gallery-app {
+    --gal-header-height: 58px;
+  }
+  .gallery-main {
+    padding-top: 16px;
+  }
+  .gal-device-bar {
+    margin-bottom: 18px;
+  }
+  .gal-segment {
+    width: 168px;
+  }
+}
+
+html.is-touch-device .gallery-app *,
+html.is-touch-device .gallery-app *::before,
+html.is-touch-device .gallery-app *::after,
+html.is-touch-device .gal-viewer,
+html.is-touch-device .gal-viewer *,
+html.is-touch-device .gal-viewer *::before,
+html.is-touch-device .gal-viewer *::after {
+  -webkit-tap-highlight-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-app *,
+  .gallery-app *::before,
+  .gallery-app *::after,
+  .gal-viewer *,
+  .gal-viewer *::before,
+  .gal-viewer *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -167,7 +167,8 @@
           </button>
         </div>
 
-        <!-- 可折叠分类内容：展开后每类占三行，滚轮转成横向滑动且不带动页面 -->
+        <!-- 可折叠分类内容：展开后每类占三行，桌面滚轮可横向浏览，触屏上下滑动照常 -->
+
         <div v-if="filtersOpen" ref="categoriesRef" class="filter-categories" @wheel="onFilterWheel">
           <div v-if="moodEntries.length" class="gallery-section mood-map">
             <div class="gallery-section-head">
@@ -484,22 +485,32 @@ function syncScrollbars() {
 watch([filtersOpen, loaded], () => nextTick(syncScrollbars))
 
 /*
- * 展开的筛选面板独占滚轮：竖向滚轮映射到横向滚动，方便浏览三行标签；
- * 只要指针在面板内就吞掉 wheel，页面不会跟着上下滚。
- * overscroll-behavior: contain 再兜一层，避免滚动链传到页面。
+ * 桌面端把竖向滚轮映射成标签区横向滚动，方便浏览三行标签。
+ * 触屏设备直接放行，且横向滚到边界后不再接管滚轮，让页面正常上下滚动，
+ * 避免筛选区域吞掉 App 端的上下滑动。
  */
 function onFilterWheel(event) {
+  const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches
+  const touchDevice = document.documentElement.classList.contains('is-touch-device')
+  if (coarsePointer || touchDevice) return
+
   // 仅当指针落在横向滚动的标签容器内才接管滚轮，其余区域保持页面正常滚动
   const scope = event.target?.closest?.('.filter-tags-scroll')
   if (!scope || scope.scrollWidth <= scope.clientWidth) return
-  event.preventDefault()
 
   const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
   const delta = horizontal ? event.deltaX : event.deltaY
   if (!delta) return
   // deltaMode 1 是按行滚动，换算成像素避免一次滚得太少
   const unit = event.deltaMode === 1 ? 16 : 1
-  scope.scrollLeft += delta * unit
+  const max = scope.scrollWidth - scope.clientWidth
+  const next = scope.scrollLeft + delta * unit
+
+  // 横向已到尽头就放行，滚动链自然交给页面上下滚动
+  if ((delta < 0 && scope.scrollLeft <= 0) || (delta > 0 && scope.scrollLeft >= max)) return
+
+  event.preventDefault()
+  scope.scrollLeft = Math.min(Math.max(next, 0), max)
 }
 
 // 已选的情绪 / 意象数量，折叠时也在开关上提示
@@ -867,8 +878,8 @@ onBeforeUnmount(() => {
   --story-accent: #9588df;
   --gallery-text: #1c1c1c;
   --gallery-muted: rgba(28, 28, 28, 0.55);
-  --gallery-surface: rgba(255, 255, 255, 0.62);
-  --gallery-surface-strong: rgba(255, 255, 255, 0.86);
+  --gallery-surface: rgba(255, 255, 255, 0.54);
+  --gallery-surface-strong: rgba(255, 255, 255, 0.78);
   --gallery-border: rgba(0, 0, 0, 0.08);
   --gallery-hover: rgba(149, 136, 223, 0.08);
 
@@ -878,8 +889,8 @@ onBeforeUnmount(() => {
 :global(html[data-theme="dark"] .story-gallery) {
   --gallery-text: #eee;
   --gallery-muted: rgba(238, 238, 238, 0.55);
-  --gallery-surface: rgba(255, 255, 255, 0.055);
-  --gallery-surface-strong: rgba(30, 30, 34, 0.92);
+  --gallery-surface: rgba(255, 255, 255, 0.05);
+  --gallery-surface-strong: rgba(30, 30, 34, 0.82);
   --gallery-border: rgba(255, 255, 255, 0.09);
   --gallery-hover: rgba(149, 136, 223, 0.14);
 }
@@ -1138,6 +1149,21 @@ onBeforeUnmount(() => {
     visibility: visible;
     transform: translate(-50%, 0);
   }
+}
+
+/*
+ * 触屏 / App 没有 hover，气泡永远不会显示；但绝对定位的长文案仍会撑宽
+ * 布局视口，导致展开筛选时整页被缩小。直接在无 hover 设备上移除。
+ */
+@media (hover: none), (pointer: coarse) {
+  .mood-primary-tooltip {
+    display: none;
+  }
+}
+
+/* 与项目触屏判定保持一致（main.js 挂载前设置的 html.is-touch-device） */
+html.is-touch-device .mood-primary-tooltip {
+  display: none;
 }
 .mood-primary-card:focus-visible .mood-primary-tooltip {
   opacity: 1;
@@ -1480,8 +1506,13 @@ onBeforeUnmount(() => {
   margin-top: 16px;
   padding-top: 4px;
   border-top: 1px solid var(--gallery-border);
-  /* 面板内滚轮不向外传递，页面上下滚动被隔离 */
-  overscroll-behavior: contain;
+  /*
+   * 移动端 WebView 会把超出屏幕的内容算进布局视口宽度（整页被缩小、可左右拖）。
+   * 这里把面板锁在父容器内，横向标签仍由内部 .filter-tags-scroll 自己滚动。
+   */
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 .filter-categories .gallery-section { margin-top: 14px; }
 .filter-categories .gallery-section + .gallery-section { margin-top: 18px; }
@@ -1492,9 +1523,11 @@ onBeforeUnmount(() => {
   margin-top: 10px;
 }
 .filter-tags-scroll {
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  overscroll-behavior: contain;
+  /* 不设 overscroll-behavior: contain，触屏上下滑可正常传递给页面 */
   padding: 2px 2px 8px;
   -webkit-overflow-scrolling: touch;
   /* 隐藏原生细滚动条，改用下方自定义粗滚动条 */

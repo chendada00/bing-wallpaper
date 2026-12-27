@@ -39,4 +39,17 @@ if (hasTouchPoints || hasCoarsePointer) {
 
 useTheme()
 
+/*
+ * 单入口挂载：画廊是 App.vue 内的一个视图（#gallery），
+ * 不再单独挂载、不再 reload，主站 hash 约定（#YYYY-MM、#stories）保持不变。
+ * 兼容旧版 #/gallery、#/gallery/phone、#/gallery/desktop 链接。
+ */
+if (/^#\/gallery(?:\/|$|\?)/.test(window.location.hash)) {
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${window.location.pathname}${window.location.search}#gallery`
+  )
+}
+
 createApp(App).mount('#app')
