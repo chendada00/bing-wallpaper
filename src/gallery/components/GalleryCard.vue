@@ -3,10 +3,12 @@ import { computed, ref, watch } from 'vue'
 import { dominantTint, formatResolution } from '../utils/imageUrl'
 
 const props = defineProps({
-  item: { type: Object, required: true }
+  item: { type: Object, required: true },
+  // 由父级瀑布流统一按视口距离调度，避免几十张 4MB 原图同时抢带宽
+  shouldLoad: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['open'])
+const emit = defineEmits(['open', 'loaded', 'failed'])
 
 const loaded = ref(false)
 const failed = ref(false)
@@ -16,6 +18,16 @@ watch(
   () => {
     loaded.value = false
     failed.value = false
+  }
+)
+
+// 被队列取消加载资格后，重新获得资格时要恢复占位图
+watch(
+  () => props.shouldLoad,
+  now => {
+    if (now) {
+      loaded.value = false
+    }
   }
 )
 
@@ -31,16 +43,31 @@ const resolution = computed(() =>
   formatResolution(props.item.width, props.item.height)
 )
 
+function onImageLoad(event) {
+  const img = event.target
+  const finish = () => {
+    loaded.value = true
+    emit('loaded', props.item.id)
+  }
+  if (img && typeof img.decode === 'function') {
+    img.decode().then(finish, finish)
+  } else {
+    finish()
+  }
+}
+
 function onImageError() {
   failed.value = true
+  emit('failed', props.item.id)
 }
 </script>
 
 <template>
   <article
+    :id="`gal-card-${item.id}`"
     class="gal-card"
     :class="{ 'is-desktop': item.device === 'desktop' }"
-    :style="{ backgroundColor: dominantTint(item.dominantColor, 0.32) }"
+    :style="{ backgroundColor: dominantTint(item.dominantColor, 0.72) }"
     @click="emit('open', item)"
   >
     <div class="gal-card-media" :style="{ aspectRatio: ratio }">
@@ -52,15 +79,15 @@ function onImageError() {
         aria-hidden="true"
       />
       <img
-        v-if="!failed"
+        v-if="shouldLoad && !failed"
         class="gal-photo"
         :class="{ ready: loaded }"
         :src="src"
         :alt="visibleTags.join(' / ') || '壁纸'"
-        loading="lazy"
+        loading="eager"
         decoding="async"
         referrerpolicy="no-referrer"
-        @load="loaded = true"
+        @load="onImageLoad"
         @error="onImageError"
       />
       <div v-if="failed" class="gal-card-error">原图暂不可用</div>
@@ -86,15 +113,21 @@ function onImageError() {
   margin-bottom: 18px;
   border-radius: var(--gal-radius);
   overflow: hidden;
-  border: 1px solid var(--gal-border);
-  box-shadow: var(--gal-shadow-sm);
+  border: none;
+  box-shadow: none;
   cursor: pointer;
-  transition: transform 0.42s var(--gal-ease), box-shadow 0.42s var(--gal-ease);
+  isolation: isolate;
+  /*
+   * 圆角 + overflow:hidden 裁剪合成层大图时，Chrome 会按低分辨率硬裁边缘，
+   * 出现明显锯齿。用 clip-path 走矢量抗锯齿，并常驻合成层保持边缘平滑。
+   */
+  clip-path: inset(0 round var(--gal-radius));
+  transform: translateZ(0);
+  transition: transform 0.42s var(--gal-ease);
 }
 
 .gal-card:hover {
-  transform: translateY(-5px);
-  box-shadow: var(--gal-shadow-md);
+  transform: translate3d(0, -5px, 0);
 }
 
 /* 超长竖图在列表里限制高度，避免单张图把瀑布流拉出突兀长条 */
@@ -115,16 +148,20 @@ function onImageError() {
   object-position: center 35%;
 }
 
+/*
+ * base64 缩略图只有约 741 字节（几十像素），之前再叠加 blur(8px) 和放大，
+ * 画面构图完全被糊成一团色块，看起来就是空白。去掉模糊与缩放，
+ * 让占位至少能看出原图的明暗和主体。
+ */
 .gal-placeholder {
-  filter: blur(14px);
-  transform: scale(1.16);
-  opacity: 0.95;
+  filter: none;
+  transform: none;
+  opacity: 1;
 }
 
 .gal-photo {
   opacity: 0;
-  transform: scale(1.025);
-  transition: opacity 0.65s ease, transform 0.7s var(--gal-ease);
+  transition: opacity 0.16s ease;
 }
 
 .gal-photo.ready {
@@ -132,8 +169,9 @@ function onImageError() {
   transform: scale(1);
 }
 
-.gal-card:hover .gal-photo.ready {
-  transform: scale(1.035);
+/* 触屏上缩短淡入，快速滑动停下后图片能立刻呈现 */
+html.is-touch-device .gal-photo {
+  transition: opacity 0.16s ease;
 }
 
 .gal-card-error {

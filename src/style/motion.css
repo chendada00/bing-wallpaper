@@ -38,24 +38,20 @@
    2. 壁纸列表：带轻微错峰的入场 + 模糊退场
    ========================================================= */
 
-.wallpaper-list-enter-active {
-  transition:
-    opacity 0.5s var(--motion-smooth),
-    transform 0.55s var(--motion-spring) !important;
+/*
+ * 取消列表入场时的 opacity:0 与错峰延迟：
+ * 切换月份 / 加载更多时，透明入场会让快速下滑看到空白卡片，
+ * 看起来像停稳才显示图片。
+ */
+.wallpaper-list-enter-active,
+.wallpaper-list-enter-active:nth-child(3n + 2),
+.wallpaper-list-enter-active:nth-child(3n + 3) {
+  transition: none !important;
 }
 
 .wallpaper-list-enter-from {
-  opacity: 0 !important;
-  transform: translateY(18px) scale(0.985) !important;
-}
-
-/* 三列布局下逐列错峰，让列表出现时有流动感 */
-.wallpaper-list-enter-active:nth-child(3n + 2) {
-  transition-delay: 45ms !important;
-}
-
-.wallpaper-list-enter-active:nth-child(3n + 3) {
-  transition-delay: 90ms !important;
+  opacity: 1 !important;
+  transform: none !important;
 }
 
 .wallpaper-list-leave-active {

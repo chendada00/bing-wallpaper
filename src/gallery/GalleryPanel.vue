@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import GalleryDevice from './views/GalleryDevice.vue'
 import GalleryViewer from './components/GalleryViewer.vue'
 import { useGalleryData } from './composables/useGalleryData'
@@ -17,14 +17,6 @@ const { loadOverview } = useGalleryData()
 const { state: viewer, close: closeViewer } = useViewer()
 
 const device = ref('phone')
-
-const tabs = [
-  { key: 'phone', label: '手机' },
-  { key: 'desktop', label: '电脑' }
-]
-const activeIndex = computed(() =>
-  Math.max(0, tabs.findIndex(tab => tab.key === device.value))
-)
 
 function switchDevice(next) {
   if (next === device.value) return
@@ -45,26 +37,11 @@ onUnmounted(() => {
 <template>
   <div class="gallery-app gallery-panel">
     <div class="gallery-main">
-      <div class="gal-device-bar">
-        <nav class="gal-segment" aria-label="设备分类">
-          <span
-            class="gal-segment-thumb"
-            :style="{ transform: `translateX(${activeIndex * 100}%)` }"
-          />
-          <button
-            v-for="tab in tabs"
-            :key="tab.key"
-            type="button"
-            class="gal-segment-item"
-            :class="{ active: device === tab.key }"
-            @click="switchDevice(tab.key)"
-          >
-            {{ tab.label }}
-          </button>
-        </nav>
-      </div>
-
-      <GalleryDevice :key="device" :device="device" />
+      <GalleryDevice
+        :key="device"
+        :device="device"
+        @switch-device="switchDevice"
+      />
     </div>
 
     <GalleryViewer

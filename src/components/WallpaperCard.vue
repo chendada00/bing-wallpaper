@@ -26,7 +26,7 @@
         v-if="shouldLoad"
         :key="`${item.date}-${retryKey}`"
         class="wallpaper-image"
-        :class="{ loaded: imageLoaded && cardVisible }"
+        :class="{ loaded: imageLoaded }"
         :src="item.preview || item.base64"
         :alt="item.title || item.copyright || item.date"
         loading="eager"
@@ -35,35 +35,11 @@
         @error="handleError"
       />
 
-      <!-- 尚未进入加载队列 -->
-      <div
-        v-if="loadState === 'idle'"
-        class="image-loading image-waiting"
-        aria-label="等待加载"
-      >
-        <span class="waiting-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-
-        <span class="loading-label">
-          等待加载
-        </span>
-      </div>
-
-      <!-- 正在加载 -->
-      <div
-        v-else-if="loadState === 'loading'"
-        class="image-loading"
-        aria-label="正在加载"
-      >
-        <span class="loading-spinner" />
-
-        <span class="loading-label">
-          正在加载
-        </span>
-      </div>
+      <!--
+        等待 / 加载中不再铺白色转圈与「等待加载」字样：
+        快速滑动时满屏白色 loading 比模糊占位更像白屏，
+        由 .card-placeholder 的 base64 缩略图 + 主色兜底直接承接。
+      -->
 
       <!-- 加载失败 -->
       <div
@@ -903,6 +879,8 @@ const cardStyle = computed(() => {
 
   if (accentColor.value) {
     style['--accent-color'] = accentColor.value
+    // 没有 base64 时也有主色调兜底，避免快速滑动出现纯白空块
+    style['--card-fallback'] = accentColor.value
   }
 
   return style
@@ -1006,20 +984,14 @@ watch(
     imageLoaded.value = false
   }
 )
+
 </script>
 
 <style scoped>
 /* 卡片在列表中的渲染优化（由全局 style.css 迁入） */
 
-/* V1 渲染优化只对桌面细指针生效。
-   触屏设备上快速滚动时，content-visibility 会让离屏卡片跳过绘制，
-   即使图片早已加载，也会先显示卡片底色（深色下就是黑块），停稳才补画。 */
-@media (hover: hover) and (pointer: fine) {
-  .wallpaper-card {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 220px;
-  }
-}
+/* 不再对卡片使用 content-visibility: auto：
+   离屏跳过绘制 + 固有尺寸估算会让快滑回来的卡片先显示底色、停稳才补画。 */
 @media (prefers-reduced-motion: reduce) {
   .wallpaper-card {
     transition: none;
@@ -1070,23 +1042,28 @@ watch(
 
   overflow: hidden;
 
+  /* 圆角裁剪大图的边缘抗锯齿，避免 hover 提升合成层后出现锯齿 */
+  clip-path: inset(0 round 17px);
+  transform: translateZ(0);
+
   background: #111;
 
   box-shadow: none;
 
-  /* 卡片进入视口之前 */
-  opacity: 0;
+  /*
+   * 卡片始终可见：原来用 IntersectionObserver 给卡片做 opacity:0 → 1 的
+   * 入场揭幕，快速滚动时 IO 回调会漏掉跳过的卡片，导致图片明明已加载却
+   * 仍是透明，只剩页面背景，停下来才突然出现。直接去掉这层可见性门槛。
+   */
+  opacity: 1;
 
-  translate: 0 28px;
+  translate: 0 0;
 
   transition:
-    opacity 0.75s cubic-bezier(.22, 1, .36, 1),
-    translate 0.75s cubic-bezier(.22, 1, .36, 1),
     transform 0.45s cubic-bezier(.2, .8, .2, 1),
     box-shadow 0.45s ease;
 }
 
-/* 卡片进入视口后 */
 .wallpaper-card.is-visible {
   opacity: 1;
 
@@ -1119,7 +1096,7 @@ watch(
 }
 
 .wallpaper-card:hover {
-  transform: translateY(-4px);
+  transform: translate3d(0, -4px, 0);
 }
 
 /* 卡片边缘发光：柔和的主色调辉光 + 呼吸动画，深浅色模式通用。
@@ -1164,20 +1141,20 @@ watch(
 
   inset: 0;
 
+  background-color: var(--card-fallback, #1d2028);
+
   background-image: var(--placeholder-image);
 
   background-size: cover;
 
   background-position: center;
 
-  filter: blur(18px);
-
-  transform: scale(1.12);
+  filter: blur(14px);
 
   opacity: 1;
 
   transition:
-    opacity 0.6s ease;
+    opacity 0.18s ease;
 }
 
 .card-placeholder.loaded {
@@ -1201,23 +1178,14 @@ watch(
 
   opacity: 0;
 
-  transform: scale(1.08);
-
-  filter: blur(10px);
-
+  /* 去掉 blur / scale 揭幕动画：快速滚动时多张卡片同时做滤镜会掉帧并出现白屏 */
   transition:
-    opacity 0.85s cubic-bezier(.22, 1, .36, 1),
-    transform 1.1s cubic-bezier(.22, 1, .36, 1),
-    filter 0.85s cubic-bezier(.22, 1, .36, 1);
+    opacity 0.18s ease;
 }
 
 /* 图片加载完成且卡片进入视口 */
 .wallpaper-image.loaded {
   opacity: 1;
-
-  transform: scale(1);
-
-  filter: blur(0);
 }
 
 
@@ -2376,21 +2344,9 @@ html.is-touch-device .card-wallpaper-button {
  * 标题 / 色彩指纹 / 作者贴着卡片底边，hover 不再上浮（底部已无按钮行）。
  */
 .card-content {
-  opacity: 0;
-
-  translate: 0 8px;
-
-  transition:
-    opacity 0.65s ease,
-    translate 0.65s cubic-bezier(.22, 1, .36, 1);
-}
-
-.wallpaper-card.is-visible .card-content {
   opacity: 1;
 
   translate: 0 0;
-
-  transition-delay: 0.12s;
 }
 
 /*
@@ -2409,21 +2365,9 @@ html.is-touch-device .card-wallpaper-button {
 }
 
 .card-top {
-  opacity: 0;
-
-  translate: 0 -6px;
-
-  transition:
-    opacity 0.6s ease,
-    translate 0.6s cubic-bezier(.22, 1, .36, 1);
-}
-
-.wallpaper-card.is-visible .card-top {
   opacity: 1;
 
   translate: 0 0;
-
-  transition-delay: 0.08s; 
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -106,20 +106,33 @@
                 <p>暂时没有可用的历史月份。</p>
               </div>
 
+              <!-- 年份切换：一次只展示一年的月份，避免 60 个卡片铺成两屏长列表 -->
               <div v-else class="year-list">
-                <section
-                  v-for="group in groupedMonths"
-                  :key="group.year"
-                  class="year-group"
-                >
+                <div class="year-tabs" role="tablist" aria-label="选择年份">
+                  <button
+                    v-for="group in groupedMonths"
+                    :key="group.year"
+                    type="button"
+                    role="tab"
+                    class="year-tab"
+                    :class="{ active: activeYear === String(group.year) }"
+                    :aria-selected="activeYear === String(group.year)"
+                    @click="activeYear = String(group.year)"
+                  >
+                    {{ group.year }}
+                    <span class="year-tab-count">{{ group.months.length }}</span>
+                  </button>
+                </div>
+
+                <section v-if="activeGroup" class="year-group">
                   <div class="year-heading">
-                    <h3>{{ group.year }}</h3>
-                    <span>{{ group.months.length }} 个月份</span>
+                    <h3>{{ activeGroup.year }}</h3>
+                    <span>{{ activeGroup.months.length }} 个月份</span>
                   </div>
 
                   <div class="month-grid">
                     <button
-                      v-for="month in group.months"
+                      v-for="month in activeGroup.months"
                       :key="month.key"
                       type="button"
                       class="month-option"
@@ -133,10 +146,6 @@
                       :disabled="!!selecting"
                       @click="chooseMonth(month)"
                     >
-                 
-
-
-                     
                       <span class="month-option-main">
                         <span class="month-name">
                           {{ month.month }}月
@@ -151,8 +160,6 @@
                         v-if="selecting === month.key"
                         class="month-option-spinner"
                       ></span>
-
-
                     </button>
                   </div>
                 </section>
@@ -231,6 +238,27 @@ const groupedMonths = computed(() => {
 
 const totalWallpapers = computed(() =>
   props.months.reduce((sum, month) => sum + month.count, 0)
+)
+
+// 默认停在已选月份所在年份，否则展示最新的一年
+const activeYear = ref('')
+const activeGroup = computed(() =>
+  groupedMonths.value.find(group => String(group.year) === activeYear.value) ||
+  groupedMonths.value[0] ||
+  null
+)
+
+watch(
+  groupedMonths,
+  groups => {
+    if (!groups.length) return
+    const selectedYear = props.selectedMonth?.split('-')[0]
+    const target = groups.find(group => String(group.year) === selectedYear) || groups[0]
+    if (!groups.some(group => String(group.year) === activeYear.value)) {
+      activeYear.value = String(target.year)
+    }
+  },
+  { immediate: true }
 )
 
 /* 按季节给月份卡片配色：春绿、夏蓝、秋橙、冬紫 */
@@ -610,18 +638,65 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 22px 18px;
+  padding: 18px 22px 20px;
 }
 
-.year-group + .year-group {
-  margin-top: 20px;
+/* 年份切换条：横向一行，超出可滚动 */
+.year-tabs {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 16px;
+  padding-bottom: 3px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.year-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.year-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.52);
+  color: #6b6e64;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.year-tab:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: #343630;
+}
+
+.year-tab.active {
+  border-color: rgba(164, 99, 216, 0.42);
+  background: linear-gradient(100deg, rgba(224, 90, 123, 0.14), rgba(127, 106, 214, 0.18));
+  color: #6a4fb0;
+}
+
+.year-tab-count {
+  font-size: 9px;
+  font-weight: 600;
+  opacity: 0.7;
 }
 
 .year-heading {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .year-heading h3 {
@@ -652,7 +727,7 @@ onBeforeUnmount(() => {
 .month-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
  
 
@@ -715,8 +790,8 @@ onBeforeUnmount(() => {
 
   box-sizing: border-box;
   min-width: 0;
-  min-height: 48px;
-  padding: 0 10px;
+  min-height: 52px;
+  padding: 0 11px;
 
   border: 1px solid var(--season-border, rgba(70, 75, 60, .12));
   border-radius: 10px;
@@ -981,8 +1056,8 @@ onBeforeUnmount(() => {
     padding: 14px 16px 16px;
   }
 
-  .year-group + .year-group {
-    margin-top: 17px;
+  .year-tabs {
+    margin-bottom: 12px;
   }
 
   .year-heading h3 {
@@ -993,12 +1068,12 @@ onBeforeUnmount(() => {
  
   .month-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 7px;
+    gap: 8px;
   }
 
   .month-option {
-    min-height: 46px;
-    padding: 0 8px;
+    min-height: 48px;
+    padding: 0 9px;
     border-radius: 9px;
   }
 

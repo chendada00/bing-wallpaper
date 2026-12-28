@@ -108,3 +108,79 @@ html.native-app .about-page > header {
     transition: none;
   }
 }
+
+/* =========================================================
+ * 横屏 / 平板横放：压缩顶栏与底栏，把纵向空间还给壁纸
+ *
+ * 横屏时屏幕高度本就有限，52px 顶栏 + 62px 底栏会吃掉近两成视野。
+ * 这里在矮横屏下收紧两栏（隐藏标签文字、减小高度），并放出导航显隐
+ * 按钮，需要更大视野时可一键全沉浸；竖屏仍保持原有布局。
+ * ========================================================= */
+@media (orientation: landscape) and (max-height: 560px) {
+  html.native-app .app {
+    --footer-space: 48px;
+  }
+
+  html.native-app .site-header {
+    /* 横屏滚动时省掉全宽实时模糊 */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  html.native-app .header-inner {
+    height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  html.native-app .brand-subtitle {
+    display: none;
+  }
+
+  html.native-app .brand-icon {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+
+  html.native-app .brand-title {
+    font-size: 13px;
+  }
+
+  html.native-app .main-content {
+    padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.native-app .app-tabbar {
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.native-app .app-tab-slider {
+    top: 4px;
+    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.native-app .app-tab {
+    min-height: 36px;
+    padding: 2px;
+  }
+
+  html.native-app .app-tab-icon {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+
+  html.native-app .app-tab-label {
+    display: none;
+  }
+
+  html.native-app .floating-controls {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 横屏下开放导航显隐按钮，一键进入全沉浸 */
+  html.native-app .floating-controls .chrome-toggle:not(.theme-toggle) {
+    display: inline-flex;
+  }
+}

@@ -3365,6 +3365,9 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
 
   overscroll-behavior: contain;
 
+  /* 纵向交给原生滚动，横向手势交给查看器的跟手轨道，避免浏览器抢手势导致掉帧 */
+  touch-action: pan-y;
+
   -webkit-overflow-scrolling:
     touch;
 
@@ -3443,6 +3446,7 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
   height: 100%;
   min-height: 100%;
   transform: translate3d(0, 0, 0);
+  will-change: transform;
 }
 
 .viewer.is-slide-animating .viewer-track {
@@ -3454,6 +3458,24 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
   transition:
     transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.3s ease;
+}
+
+/*
+ * 跟手滑动期间：预提升内容层到合成层，并停掉高成本的模糊 / 玻璃装饰层，
+ * 让整页位移稳定跑到屏幕刷新率（60 / 120Hz），松手后自动恢复。
+ */
+.viewer.is-swiping .viewer-content,
+.viewer.is-swiping .viewer-peek {
+  will-change: transform, opacity;
+}
+
+.viewer.is-swiping .viewer-color-bg {
+  filter: none !important;
+  transition: none !important;
+}
+
+.viewer.is-swiping .viewer-glass-bg {
+  display: none;
 }
 
 /* 相邻页预览：绝对定位在轨道内，靠 translateX 放到当前页右侧 / 左侧 */
@@ -6190,6 +6212,15 @@ html[data-theme="dark"] .viewer-monitor-brand {
   .viewer-glass-bg::after {
     display: none !important;
     animation: none !important;
+  }
+
+  /* 触屏查看器内所有浮层不做实时背景模糊，避免与滑动 / 拖动争抢 GPU */
+  html.is-touch-device .viewer,
+  html.is-touch-device .viewer *,
+  html.is-touch-device .viewer *::before,
+  html.is-touch-device .viewer *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }
 

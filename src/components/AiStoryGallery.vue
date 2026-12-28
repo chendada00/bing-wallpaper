@@ -1,24 +1,5 @@
 <template>
   <section class="story-gallery" :style="galleryStyle">
-    <!-- 顶部导航：胶囊面包屑（App 端有底部导航，不再重复展示） -->
-    <nav v-if="showBackNav" class="gallery-nav" aria-label="AI 视界导航">
-      <button type="button" class="gallery-nav-back" @click="$emit('back')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m15 18-6-6 6-6" />
-        </svg>
-        <span>全部壁纸</span>
-      </button>
-      <span class="gallery-nav-divider" aria-hidden="true">/</span>
-      <span class="gallery-nav-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" />
-          <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
-        </svg>
-        AI 视界
-      </span>
-      <span class="gallery-nav-count" v-if="stories.length">{{ stories.length }} 篇故事</span>
-    </nav>
-
     <!-- 介绍区 -->
     <header class="gallery-intro">
       <div class="gallery-intro-copy">
@@ -26,25 +7,12 @@
         <h2 class="gallery-title">
           <span class="gallery-title-main">光影</span><span class="gallery-title-accent">札记</span>
           <span class="gallery-title-mark" aria-hidden="true">✳</span>
+          <span class="gallery-title-count" v-if="stories.length">{{ stories.length }} 篇故事</span>
         </h2>
         <p class="gallery-lead">
           每一张壁纸背后，都藏着一段未说完的故事。<br />
           按情绪与意象漫游，重新遇见那些被收藏的光。
         </p>
-      </div>
-      <div class="gallery-stats" v-if="stories.length">
-        <div class="gallery-stat">
-          <strong>{{ stories.length }}</strong>
-          <span>篇故事</span>
-        </div>
-        <div class="gallery-stat">
-          <strong>{{ moodEntries.length }}</strong>
-          <span>种心境</span>
-        </div>
-        <div class="gallery-stat">
-          <strong>{{ monthOptions.length }}</strong>
-          <span>个月份</span>
-        </div>
       </div>
     </header>
 
@@ -622,7 +590,7 @@ const primaryMoodEntries = computed(() => {
 const moodEntries = primaryMoodEntries
 
 /*
- * 二级细腻情绪：AI 自由生成的关键词，按所属一级心境着色。
+ * 二级心情词：AI 自由生成的细粒度情绪词，按所属一级心境着色。
  * 选中一级心境时只统计这些心境下的细分词；未选时统计全部 8 类。
  * 关键词自身的热度决定 chip 的浓度与字号，颜色继承其一级心境。
  */
@@ -657,8 +625,8 @@ const secondaryEntries = computed(() => {
 
 const secondaryHeading = computed(() =>
   selectedPrimaryMoods.value.length
-    ? `${selectedPrimaryMoods.value.join('、')} · 细腻情绪`
-    : '全部细腻情绪'
+    ? `${selectedPrimaryMoods.value.join('、')} · 心情`
+    : '挑一种心情'
 )
 
 // 选了月份后，画面意象的标签、数量也按该月份范围重新统计
@@ -895,65 +863,6 @@ onBeforeUnmount(() => {
   --gallery-hover: rgba(149, 136, 223, 0.14);
 }
 
-/* 顶部导航：胶囊面包屑 */
-.gallery-nav {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 5px 6px;
-  margin: 4px 0 6px;
-  border: 1px solid var(--gallery-border);
-  border-radius: 999px;
-  background: var(--gallery-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.gallery-nav-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 30px;
-  padding: 0 12px 0 9px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--gallery-muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-.gallery-nav-back svg { width: 14px; height: 14px; }
-.gallery-nav-back:hover {
-  color: var(--gallery-text);
-  background: color-mix(in srgb, var(--story-accent) 12%, transparent);
-}
-.gallery-nav-divider { opacity: 0.3; font-size: 12px; }
-.gallery-nav-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--story-accent) 15%, transparent);
-  color: var(--gallery-text);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-.gallery-nav-title svg { width: 13px; height: 13px; color: var(--story-accent); }
-.gallery-nav-count {
-  padding: 0 10px 0 4px;
-  color: var(--gallery-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
 /* 介绍区 */
 .gallery-intro {
   display: flex;
@@ -961,7 +870,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 24px;
-  padding: 26px 0 24px;
+  /* 顶部无面包屑后，与顶栏之间留出舒适间距，不紧贴 */
+  padding: 40px 0 24px;
 }
 .gallery-kicker {
   display: flex;
@@ -985,12 +895,27 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
+  row-gap: 8px;
   width: fit-content;
   margin: 0;
   font-size: clamp(38px, 6.4vw, 60px);
   font-weight: 600;
   letter-spacing: -0.055em;
   line-height: 1.1;
+}
+.gallery-title-count {
+  align-self: center;
+  margin-left: 14px;
+  padding: 5px 11px;
+  border: 1px solid var(--gallery-border);
+  border-radius: 999px;
+  background: var(--gallery-surface);
+  color: var(--gallery-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .gallery-title-main { color: var(--gallery-text); }
 .gallery-title-accent {
@@ -1016,22 +941,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   line-height: 1.9;
 }
-.gallery-stats { display: flex; gap: 26px; }
-.gallery-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 62px;
-}
-.gallery-stat strong {
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-.gallery-stat span { font-size: 11px; color: var(--gallery-muted); }
-
 /* 加载 / 错误 */
 .gallery-loading,
 .gallery-error {
@@ -1247,7 +1156,7 @@ html.is-touch-device .mood-primary-tooltip {
   color: color-mix(in srgb, var(--mood-color) 65%, var(--gallery-text));
 }
 
-/* 二级细腻情绪 */
+/* 二级心情词 */
 .mood-secondary { margin-top: 10px; }
 .mood-secondary-head {
   display: flex;
@@ -1932,9 +1841,8 @@ html:not(.is-touch-device) .story-detail-leave-to .story-detail { opacity: 0; tr
   .story-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .gallery-intro { padding: 22px 0 18px; }
-  .gallery-stats { gap: 18px; }
-  .gallery-stat strong { font-size: 22px; }
+  .gallery-intro { padding: 30px 0 18px; }
+  .gallery-title-count { margin-left: 8px; }
   .gallery-filter { padding: 14px; }
   .story-grid { grid-template-columns: 1fr; gap: 12px; }
   .story-card-media { aspect-ratio: 16 / 9; }

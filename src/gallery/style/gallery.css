@@ -87,11 +87,12 @@ html[data-theme='dark'] {
 
 .gallery-main {
   flex: 1;
+  /* 宽度完全交给主站 .main-content（min(1500px, 100% - 44px)），
+     与 AI 视界保持同一左右边界，切换视图时画面不会突然收窄。
+     顶部留白也交给标题区 .gal-intro，避免与 AI 视界切换时上下错位。 */
   width: 100%;
-  max-width: 1360px;
   margin: 0 auto;
-  /* 宽度交给主站 .main-content；顶部留出与顶栏的呼吸间距 */
-  padding: 24px 0 0;
+  padding: 0;
   position: relative;
   z-index: 1;
 }
@@ -105,66 +106,9 @@ html.native-app .gallery-main {
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
-/* 设备分段：放在内容区顶部，作为画廊自己的筛选栏 */
-.gal-device-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 24px;
-}
-
-.gal-segment {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  width: 200px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--gal-soft);
-  border: 1px solid var(--gal-border);
-}
-
-.gal-segment-thumb {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / 2);
-  height: calc(100% - 8px);
-  border-radius: 999px;
-  background: var(--gal-elevated);
-  box-shadow: var(--gal-shadow-sm);
-  transition: transform 0.38s var(--gal-ease);
-}
-
-.gal-segment-item {
-  position: relative;
-  z-index: 1;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  color: var(--gal-muted);
-  transition: color 0.25s ease;
-}
-
-.gal-segment-item.active {
-  color: var(--gal-text);
-  font-weight: 500;
-}
-
 @media (max-width: 768px) {
   .gallery-app {
     --gal-header-height: 58px;
-  }
-  .gallery-main {
-    padding-top: 16px;
-  }
-  .gal-device-bar {
-    margin-bottom: 18px;
-  }
-  .gal-segment {
-    width: 168px;
   }
 }
 

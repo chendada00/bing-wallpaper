@@ -40,6 +40,9 @@ export function useDeviceFrame(props) {
 
   const WALLPAPER_RATIO = 16 / 9
 
+  // 最近一次测得的图片溢出量（px），非响应式；供松手后 imageStyle 与拖动中的 DOM 写入保持一致
+  let dragOverflow = { overflowX: 0, overflowY: 0 }
+
   const frameStyle = computed(() => {
     if (!deviceInfo.value) {
       return {}
@@ -62,15 +65,21 @@ export function useDeviceFrame(props) {
     }
   })
 
+  /*
+   * 用 translate3d 代替 object-position 调整显示区域：
+   * object-position 每帧都会触发大图重绘，而 transform 只在合成层移动，
+   * 120Hz 屏幕上也能跟手。focus 语义不变，原生裁剪仍按 focus 计算。
+   */
   const imageStyle = computed(() => {
     if (!showDeviceFrame.value) {
       return {}
     }
 
+    const tx = (0.5 - focus.value.x) * dragOverflow.overflowX
+    const ty = (0.5 - focus.value.y) * dragOverflow.overflowY
+
     return {
-      objectPosition:
-        `${(focus.value.x * 100).toFixed(2)}% ` +
-        `${(focus.value.y * 100).toFixed(2)}%`
+      transform: `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`
     }
   })
 
@@ -198,14 +207,17 @@ export function useDeviceFrame(props) {
     const overflowY = renderedHeight - frameRect.height
 
     return {
-      // 没有溢出的方向不允许拖动，用 Infinity 让位移换算成 0
-      overflowX: overflowX > 1 ? overflowX : Infinity,
-      overflowY: overflowY > 1 ? overflowY : Infinity
+      // 没有溢出的方向不允许拖动，0 表示不可位移
+      overflowX: overflowX > 1 ? overflowX : 0,
+      overflowY: overflowY > 1 ? overflowY : 0
     }
   }
 
   /**
    * 生成指针拖动处理器，绑定到图片容器上。
+   *
+   * 跟手阶段完全绕过 Vue：用 rAF 合并 pointermove，直接写图片的合成层
+   * transform；松手后才同步一次响应式 focus，供 framePayload 交给原生裁剪。
    */
   function createDragHandlers(getImage) {
     let dragging = false
@@ -213,7 +225,32 @@ export function useDeviceFrame(props) {
     let startX = 0
     let startY = 0
     let startFocus = { x: 0.5, y: 0.5 }
-    let overflow = { overflowX: 1, overflowY: 1 }
+    let overflow = { overflowX: 0, overflowY: 0 }
+    let imageEls = []
+    let rafId = null
+    let latestDx = 0
+    let latestDy = 0
+    let latestFocus = { x: 0.5, y: 0.5 }
+
+    function computeFocus(dx, dy) {
+      return {
+        x: overflow.overflowX > 0
+          ? clamp(startFocus.x - dx / overflow.overflowX)
+          : startFocus.x,
+        y: overflow.overflowY > 0
+          ? clamp(startFocus.y - dy / overflow.overflowY)
+          : startFocus.y
+      }
+    }
+
+    function writeImageTransform(focusValue) {
+      const tx = (0.5 - focusValue.x) * overflow.overflowX
+      const ty = (0.5 - focusValue.y) * overflow.overflowY
+      const transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`
+      for (const img of imageEls) {
+        img.style.transform = transform
+      }
+    }
 
     function onPointerDown(event) {
       if (!showDeviceFrame.value) {
@@ -227,7 +264,16 @@ export function useDeviceFrame(props) {
       startX = event.clientX
       startY = event.clientY
       startFocus = { ...focus.value }
+      latestFocus = startFocus
       overflow = measureOverflow(wrapper, getImage?.())
+      dragOverflow = overflow
+      imageEls = Array.from(wrapper.querySelectorAll('.viewer-image.is-cover'))
+
+      // 拖动期间关闭 transition 并提升合成层，保证每帧直接跟手
+      for (const img of imageEls) {
+        img.style.transition = 'none'
+        img.style.willChange = 'transform'
+      }
 
       wrapper.setPointerCapture?.(pointerId)
 
@@ -241,13 +287,15 @@ export function useDeviceFrame(props) {
         return
       }
 
-      const dx = event.clientX - startX
-      const dy = event.clientY - startY
+      latestDx = event.clientX - startX
+      latestDy = event.clientY - startY
+      if (rafId !== null) return
 
-      focus.value = {
-        x: clamp(startFocus.x - dx / overflow.overflowX),
-        y: clamp(startFocus.y - dy / overflow.overflowY)
-      }
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        latestFocus = computeFocus(latestDx, latestDy)
+        writeImageTransform(latestFocus)
+      })
     }
 
     function onPointerUp(event) {
@@ -256,15 +304,30 @@ export function useDeviceFrame(props) {
       }
 
       dragging = false
-
-      const wrapper = event.currentTarget
-
-      if (
-        wrapper.hasPointerCapture?.(pointerId)
-      ) {
-        wrapper.releasePointerCapture(pointerId)
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+        if (event && Number.isFinite(event.clientX)) {
+          latestDx = event.clientX - startX
+          latestDy = event.clientY - startY
+        }
+        latestFocus = computeFocus(latestDx, latestDy)
+        writeImageTransform(latestFocus)
       }
 
+      for (const img of imageEls) {
+        img.style.transition = ''
+        img.style.willChange = ''
+      }
+      imageEls = []
+
+      // 松手后只同步一次响应式状态，供 framePayload 使用
+      focus.value = latestFocus
+
+      const wrapper = event?.currentTarget
+      if (pointerId !== null && wrapper?.hasPointerCapture?.(pointerId)) {
+        wrapper.releasePointerCapture(pointerId)
+      }
       pointerId = null
     }
 
