@@ -1,11 +1,11 @@
 {
-  "version": "1.2.20",
-  "tag": "v1.2.20",
-  "publishedAt": "2026-12-28T12:54:20Z",
-  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 修复画廊 WebP/PNG 设壁纸失败，统一锁屏多屏语义并优化更新检测\n\n### 优化\n\n- 优化画廊加载与查看器流畅度，统一 AI 视界/画廊页头并收紧月份弹窗\n",
+  "version": "1.2.21",
+  "tag": "v1.2.21",
+  "publishedAt": "2026-12-28T16:44:00Z",
+  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 修复移动端查看器闪屏/拖动黑边，画廊支持下载与滑动切图\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.20.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.20.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.20.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.21.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.21.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.21.apk"
   }
 }
