@@ -39,8 +39,9 @@ export function mixHex(a, b, weight = 0.5) {
 }
 
 /**
- * 根据壁纸主色调，计算首屏标题的强调色 / 辅助色 / 阴影并写入 CSS 变量。
+ * 根据壁纸主色调，计算首屏标题的强调色 / 辅助色并写入 CSS 变量。
  * 亮色图用加深版、暗色图用提亮版，保证叠在图片上的文字始终清晰。
+ * 不再写入 --intro-shadow：白色辉光会让字体边缘发白，观感很脏。
  */
 export function updateIntroTheme(item) {
   const rgb = hexToRgb(item?.color)
@@ -65,10 +66,4 @@ export function updateIntroTheme(item) {
     darkBackground ? 'rgba(255,255,255,.62)' : 'rgba(25,25,25,.52)'
   )
 
-  document.documentElement.style.setProperty(
-    '--intro-shadow',
-    darkBackground
-      ? '0 3px 26px rgba(0,0,0,.34)'
-      : '0 2px 22px rgba(255,255,255,.42)'
-  )
 }

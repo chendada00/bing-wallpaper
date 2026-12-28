@@ -189,16 +189,8 @@ html.is-touch-device .ambient-background-layer {
       rgba(20,20,20,.72)
     );
 
-  text-shadow:
-    var(
-      --intro-shadow,
-      0 2px 22px
-      rgba(255,255,255,.35)
-    );
-
-  transition:
-    color .5s ease,
-    text-shadow .5s ease;
+  /* 不再给标题叠白色辉光：字边缘发白在深浅背景上都显脏 */
+  transition: color .5s ease;
 }
 
 

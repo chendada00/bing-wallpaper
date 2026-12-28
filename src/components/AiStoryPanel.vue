@@ -670,6 +670,11 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
+/* 光晕本身就是 radial-gradient（已柔化），触屏端不再叠实时模糊 */
+html.is-touch-device .ai-story-dialog-glow {
+  filter: none;
+}
+
 .ai-story-dialog-accent-line {
   position: absolute;
   top: 0;

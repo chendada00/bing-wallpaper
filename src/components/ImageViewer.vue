@@ -17,10 +17,23 @@
         <!-- =====================================================
         * 主色调氛围背景
         * ===================================================== -->
+        <!--
+          4 个固定位置的柔光色斑：位置与柔化蒙版由 CSS 固定，只有 backgroundColor
+          随壁纸变化。纯色是 CSS 可插值属性，切图时能真正跑过渡动画；
+          不再用一整串 radial-gradient 字符串（无法插值，只能整屏突变），
+          也不再用两层全屏半透明交叉淡入（触屏 WebView 逐帧合成会掉帧 / 闪）。
+        -->
         <div
           class="viewer-color-bg"
-          :style="colorBackgroundStyle"
-        />
+          aria-hidden="true"
+        >
+          <span
+            v-for="(color, index) in colorBgBlobs"
+            :key="index"
+            class="viewer-color-blob"
+            :style="{ backgroundColor: color }"
+          />
+        </div>
 
         <!-- 深色遮罩 -->
         <div class="viewer-overlay" />
@@ -218,17 +231,21 @@
                     class="viewer-image viewer-placeholder"
                     :class="{ 'is-cover': showDeviceFrame }"
                     :style="showDeviceFrame ? imageStyle : null"
+                    @load="scheduleCoverLayout"
                   >
 
                   <!-- 高清图片 -->
                   <img
                     v-if="highResLoaded && activeHighResUrl"
-                    ref="highResImage"
                     :src="activeHighResUrl"
                     :alt="item?.title || item?.date"
                     class="viewer-image viewer-high-res"
-                    :class="{ 'is-cover': showDeviceFrame }"
+                    :class="{
+                      'is-cover': showDeviceFrame,
+                      'is-hidden': !highResVisible
+                    }"
                     :style="showDeviceFrame ? imageStyle : null"
+                    @load="scheduleCoverLayout"
                   >
 
                   <!-- 高清图加载 -->
@@ -581,7 +598,14 @@
             </div>
           </div>
 
-          <!-- 相邻页预览：与当前页同处一条轨道，滑动时从右侧 / 左侧同步进入 -->
+          <!--
+            相邻页预览：与当前页同处一条轨道，滑动时从右侧 / 左侧同步进入。
+
+            结构、边框、尺寸与当前页完全一致，只换图片源。以前 peek 用的是
+            模糊 base64 + 一套简化的预览框，提交归位时必须把「模糊预览框」
+            换成「完整设备边框 + 高清图」，这一下画面替换就是滑完之后闪一下、
+            边框才加载出来的原因。现在滑过来看到的就是新页的最终形态。
+          -->
           <div
             v-if="peekItem"
             ref="viewerPeekRef"
@@ -589,18 +613,51 @@
             aria-hidden="true"
           >
             <div
-              class="viewer-peek-frame"
+              class="viewer-monitor"
               :class="showDeviceFrame ? frameClass : ''"
-              :style="showDeviceFrame ? { '--peek-ratio': frameStyle.aspectRatio } : null"
             >
-              <div class="viewer-peek-screen">
-                <img
-                  v-if="peekItem.base64"
-                  :src="peekItem.base64"
-                  alt=""
-                  class="viewer-peek-image"
+              <div class="viewer-monitor-bezel">
+                <div
+                  class="viewer-image-wrapper"
+                  :style="showDeviceFrame ? frameStyle : null"
                 >
-                <div class="viewer-peek-shade" />
+                  <img
+                    v-if="peekImageUrl"
+                    :src="peekImageUrl"
+                    alt=""
+                    class="viewer-image viewer-placeholder"
+                    :class="{ 'is-cover': showDeviceFrame }"
+                  >
+                </div>
+
+                <!-- 机身装饰与当前页一一对应，避免归位时「边框才出现」 -->
+                <template v-if="!showDeviceFrame">
+                  <span class="viewer-monitor-camera" aria-hidden="true" />
+                  <span class="viewer-monitor-brand" aria-hidden="true" />
+                  <span class="viewer-monitor-keys" aria-hidden="true">
+                    <i /><i /><i /><i />
+                  </span>
+                  <span class="viewer-monitor-power-led" aria-hidden="true" />
+                </template>
+
+                <template v-if="showDeviceFrame">
+                  <span class="viewer-device-camera" aria-hidden="true" />
+                  <span class="viewer-device-side-buttons" aria-hidden="true">
+                    <i class="viewer-device-side-btn is-volume-up" />
+                    <i class="viewer-device-side-btn is-volume-down" />
+                    <i class="viewer-device-side-btn is-power" />
+                  </span>
+                  <span class="viewer-device-home" aria-hidden="true" />
+                </template>
+              </div>
+
+              <div
+                v-if="!showDeviceFrame"
+                class="viewer-monitor-stand"
+                aria-hidden="true"
+              >
+                <div class="viewer-monitor-neck" />
+                <div class="viewer-monitor-base" />
               </div>
             </div>
             <div class="viewer-peek-copy">
@@ -703,10 +760,12 @@ const swipeDragging = ref(false)     // 手指按下且横向主导 —— 关�
 const slideAnimating = ref(false)    // 提交 / 回位的惯性动画中 —— 开启过渡
 const peekDir = ref('')              // '' | 'next' | 'prev'
 const slideDirection = ref('')       // 按钮 / 键盘切换的入场方向
+const cacheVersion = ref(0)          // 预取缓存落地版本，驱动 peek 图源刷新
 
 let trackWidth = 0                   // 轨道宽度，拖动开始时测量
 let stepWidth = 0                    // 相邻页实际步距（当前页主视觉宽 + 呼吸间距）
 let dragStartSlideX = 0              // 中断弹簧回位时，接上当前可视位移
+let dragLockedDirection = ''        // 一次手势内锁定方向，避免来回滑动反复重建预览页
 let rafId = null
 let pendingDx = 0
 let pendingDy = 0
@@ -720,6 +779,19 @@ const peekItem = computed(() => {
   if (!peekDir.value) return null
   const index = currentIndex.value + (peekDir.value === 'next' ? 1 : -1)
   return props.items[index] || null
+})
+
+/*
+ * 预览页图片源：优先用预取缓存里已解码的高清图，否则退回 base64。
+ * cacheVersion 在缓存落地时自增，让预览立刻从模糊占位升级为清晰图，
+ * 这样提交归位时当前页与预览页显示的是同一张、同一种边框。
+ * highResCache 声明在下方缓存区，computed 的 getter 延迟求值，引用安全。
+ */
+const peekImageUrl = computed(() => {
+  void cacheVersion.value
+  const item = peekItem.value
+  if (!item) return ''
+  return highResCache.get(item.date)?.url || item.base64 || ''
 })
 
 /*
@@ -738,25 +810,37 @@ function measureTrack() {
 }
 
 /*
- * 直接写元素的 transform / opacity。
- * 不用继承型 CSS 自定义变量：改祖先上的变量会让整棵子树逐帧重算样式，
- * 在这个大组件里比 Vue 重渲染还卡。transform 走合成层，不触发重排重绘。
+ * 跟手阶段只写 transform，且只写平移。
+ *
+ * 不要再逐帧改 opacity / scale：.viewer-content 是覆盖整屏的大图层，
+ * 一旦变成半透明，WebView 每帧都要把它和下面的柔光 / 玻璃 / 遮罩层重新混合，
+ * 在 Android WebView 上表现为手指按住左右滑动时持续闪屏。
+ * 纯 translate3d 走合成层，不触发重排、重绘与层混合，是最稳的做法。
+ *
+ * 也不用继承型 CSS 自定义变量：改祖先上的变量会让整棵子树逐帧重算样式。
  */
-function writeTrackVars(x, progress) {
+function writeTrackVars(x) {
   const track = viewerTrackRef.value
   const cur = viewerContentRef.value
   const peek = viewerPeekRef.value
-  if (track) track.style.transform = `translate3d(${x}px, 0, 0)`
-  if (cur) {
-    cur.style.transform = `scale(${(1 - progress * 0.05).toFixed(3)})`
-    cur.style.opacity = (1 - progress * 0.4).toFixed(3)
+
+  if (track) {
+    track.style.transform = `translate3d(${x}px, 0, 0)`
   }
+
+  if (cur) {
+    // 清掉历史遗留的 inline opacity / scale，让 CSS 默认值接管
+    if (cur.style.opacity) cur.style.removeProperty('opacity')
+    if (cur.style.transform && cur.style.transform !== 'none') {
+      cur.style.removeProperty('transform')
+    }
+  }
+
   if (peek) {
     // 用 px 步距而不是 translateX(100%)：竖屏下相邻页要贴着当前页进入
     const offset = peekDir.value === 'prev' ? -stepWidth : stepWidth
-    peek.style.transform =
-      `translate3d(${offset}px, 0, 0) scale(${(0.94 + progress * 0.06).toFixed(3)})`
-    peek.style.opacity = (0.35 + progress * 0.65).toFixed(3)
+    peek.style.transform = `translate3d(${offset}px, 0, 0)`
+    if (peek.style.opacity) peek.style.removeProperty('opacity')
   }
 }
 
@@ -793,17 +877,39 @@ function setInstantTransition(on) {
   }
 }
 
+/*
+ * v-if 移除 peek 是 Vue 异步 patch，比 peekDir 置空晚一拍。
+ * 这一拍里 peek 仍留在 DOM 且完全不透明，竖屏下会露出半屏残影，
+ * 下一帧突然消失就是「滑完之后闪一下」。先同步藏掉再交给 Vue 移除。
+ */
+function hidePeek() {
+  const peek = viewerPeekRef.value
+  if (!peek) return
+
+  peek.style.visibility = 'hidden'
+  peek.style.opacity = '0'
+}
+
 function resetSlide() {
   clearSlideTimers()
   cancelDragFrame()
+  dragLockedDirection = ''
   slideAnimating.value = false
   swipeDragging.value = false
+  hidePeek()
   peekDir.value = ''
   viewerTrackRef.value?.style.removeProperty('--peek-offset')
-  // 提交后 item 已换成新页，必须瞬间归位，不能出现回滑
   setInstantTransition(true)
-  writeTrackVars(0, 0)
-  requestAnimationFrame(() => setInstantTransition(false))
+
+  /*
+   * 关键：归位必须等 Vue 把 item 换成新页、把 peek 移除之后再做。
+   * 这个 watch 是 pre-flush，此刻 props.item 已是新页，但 <img> / 占位图 /
+   * 标题等 DOM 还没 patch；若同步归位，中心会先闪过旧页内容再变成新页。
+   */
+  void nextTick(() => {
+    writeTrackVars(0)
+    requestAnimationFrame(() => setInstantTransition(false))
+  })
 }
 
 /* rAF 中真正应用一帧的位移；方向变化才动响应式状态 */
@@ -813,17 +919,33 @@ function applyDrag(dx, dy) {
 
   if (!swipeDragging.value) swipeDragging.value = true
 
-  const direction = dx < 0 ? 'next' : 'prev'
+  /*
+   * 方向一旦确定就在本次手势内锁定。
+   * 否则手指左右来回移动时 peekDir 会在 next / prev / '' 之间反复跳，
+   * .viewer-peek 的 v-if 与 base64 图片被反复创建和解码，看起来就是闪屏。
+   */
+  const direction =
+    dragLockedDirection || (dx < 0 ? 'next' : 'prev')
   const canSwitch = direction === 'next' ? hasNext.value : hasPrevious.value
 
   if (!canSwitch) {
-    if (peekDir.value !== '') peekDir.value = ''
-    writeTrackVars(dragStartSlideX + dx * 0.22, 0)
+    if (peekDir.value !== '') {
+      hidePeek()
+      peekDir.value = ''
+    }
+    writeTrackVars(dragStartSlideX + dx * 0.22)
     return
   }
 
+  dragLockedDirection = direction
+
   if (peekDir.value !== direction) {
     peekDir.value = direction
+    // Vue 可能复用了上一次的 peek 元素（v-if 未真正销毁），
+    // 此时要撤销 hidePeek 留下的 visibility: hidden
+    viewerPeekRef.value?.style.removeProperty('visibility')
+    // 方向一确定就开始预取目标页高清图，300ms 提交动画结束时通常已就绪
+    prefetchHighRes(peekItem.value)
     // peek 元素首帧由 CSS 定位，这里同步步距，避免第一帧落在整页宽之外
     viewerTrackRef.value?.style.setProperty(
       '--peek-offset',
@@ -831,7 +953,7 @@ function applyDrag(dx, dy) {
     )
   }
   const x = dragStartSlideX + dx
-  writeTrackVars(x, Math.min(1, Math.abs(x) / stepWidth))
+  writeTrackVars(x)
 }
 
 const viewerSwipeHandlers = createSwipeHandlers({
@@ -856,6 +978,7 @@ const viewerSwipeHandlers = createSwipeHandlers({
   onDragStart() {
     clearSlideTimers()
     cancelDragFrame()
+    dragLockedDirection = ''
     measureTrack()
     viewerTrackRef.value?.style.setProperty('--peek-offset', `${stepWidth}px`)
     // 中断未完成的弹簧回位时，从当前可视位移接着走，避免跳帧
@@ -864,7 +987,7 @@ const viewerSwipeHandlers = createSwipeHandlers({
     slideAnimating.value = false
     // 跟手全程无过渡；交还 CSS transition 在 onDragEnd 里做
     setInstantTransition(true)
-    writeTrackVars(dragStartSlideX, Math.min(1, Math.abs(dragStartSlideX) / stepWidth))
+    writeTrackVars(dragStartSlideX)
   },
   onDragMove(dx, dy) {
     pendingDx = dx
@@ -884,13 +1007,14 @@ const viewerSwipeHandlers = createSwipeHandlers({
     // 先置为动画态（Vue 会在 nextTick 更新 class），再改变量，
     // 保证这一帧走的是 CSS transition 而不是瞬间跳变。
     slideAnimating.value = true
-    const settle = () => writeTrackVars(0, 0)
+    const settle = () => writeTrackVars(0)
 
     if (!direction || !peekItem.value) {
       // 无相邻页 / 纯纵向：弹簧回位
       void nextTick(settle)
       resetTimer = window.setTimeout(() => {
         slideAnimating.value = false
+        hidePeek()
         peekDir.value = ''
         resetTimer = null
       }, 300)
@@ -903,14 +1027,16 @@ const viewerSwipeHandlers = createSwipeHandlers({
       (velocity > 0.45 && Math.abs(dx) > 36)
 
     if (shouldCommit) {
+      const targetIndex =
+        currentIndex.value + (direction === 'next' ? 1 : -1)
+      const target = props.items[targetIndex]
+      prefetchHighRes(target)
+
       // 惯性滑向目标页：步距与 peek 一致，新页正好落在当前页的位置
       const targetX = direction === 'next' ? -stepWidth : stepWidth
-      void nextTick(() => writeTrackVars(targetX, 1))
+      void nextTick(() => writeTrackVars(targetX))
       commitTimer = window.setTimeout(() => {
         commitTimer = null
-        const target = props.items[
-          currentIndex.value + (direction === 'next' ? 1 : -1)
-        ]
         if (!target) {
           resetSlide()
           return
@@ -930,6 +1056,7 @@ const viewerSwipeHandlers = createSwipeHandlers({
       void nextTick(settle)
       resetTimer = window.setTimeout(() => {
         slideAnimating.value = false
+        hidePeek()
         peekDir.value = ''
         resetTimer = null
       }, 300)
@@ -983,19 +1110,22 @@ const {
   imageStyle,
   framePayload,
   hideDragHint,
-  createDragHandlers
+  createDragHandlers,
+  scheduleCoverLayout
 } = useDeviceFrame(props)
 
-const highResImage = ref(null)
-
-const deviceDragHandlers = createDragHandlers(
-  () => highResImage.value
-)
+const deviceDragHandlers = createDragHandlers()
 
 /*
  * 高清图是否已经加载完成
  */
 const highResLoaded = ref(false)
+
+/*
+ * 新页高清图还没就绪时临时隐藏高清层，露出新页的 base64 占位图。
+ * 元素保留在 DOM 里，就绪后瞬时恢复，不重播淡入动画、不露出旧页图。
+ */
+const highResVisible = ref(true)
 
 const activeHighResUrl =
   ref('')
@@ -1988,32 +2118,6 @@ const hasAiStory = computed(() => {
 
 /*
  * =========================================================
- * HEX → RGBA
- * =========================================================
- */
-function hexToRgba(hex, alpha) {
-  const value = hex.replace('#', '')
-
-  const red = parseInt(
-    value.slice(0, 2),
-    16
-  )
-
-  const green = parseInt(
-    value.slice(2, 4),
-    16
-  )
-
-  const blue = parseInt(
-    value.slice(4, 6),
-    16
-  )
-
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`
-}
-
-/*
- * =========================================================
  * Viewer CSS 变量
  * =========================================================
  */
@@ -2026,44 +2130,32 @@ const viewerStyle = computed(() => {
 
 /*
  * =========================================================
- * 多主色调背景
+ * 多主色调氛围背景
+ *
+ * 只产出 4 个纯色，位置 / 柔化 / 混合全部交给 CSS 固定。
+ * 关键：background-color 是 CSS 可插值属性，切图时浏览器能从旧色平滑
+ * 过渡到新色，也就是「背景变化的过渡动画」。以前那串 radial-gradient
+ * 字符串无法插值，只能整屏替换，需要靠双层 opacity 交叉淡入补救 ——
+ * 触屏 WebView 上两块 oversized 半透明层逐帧合成会掉帧 / 闪，而原项目
+ * 在触屏端本来就写着 transition: none !important，正是为了避开它。
+ *
+ * 色斑数量恒定为 4，元素不会被 v-for 重建，transition 才有稳定的前后状态；
+ * 也不需要 nextTick / rAF 去对齐换页帧。
  * =========================================================
  */
-const colorBackgroundStyle = computed(() => {
+const colorBgBlobs = computed(() => {
   const colors = colorPalette.value
 
+  // 取色数据缺失时给透明色，DOM 结构保持不变
   if (!colors.length) {
-    return {
-      opacity: '0'
-    }
+    return ['transparent', 'transparent', 'transparent', 'transparent']
   }
 
-  const positions = [
-    ['18%', '16%'],
-    ['84%', '18%'],
-    ['78%', '84%'],
-    ['18%', '82%']
-  ]
-
-  const gradients = colors
-    .slice(0, 4)
-    .map((color, index) => {
-      const position = positions[index]
-
-      return `
-        radial-gradient(
-          circle at ${position[0]} ${position[1]},
-          ${hexToRgba(color, 0.62)} 0%,
-          ${hexToRgba(color, 0.24)} 30%,
-          transparent 68%
-        )
-      `
-    })
-
-  return {
-    background: gradients.join(','),
-    opacity: '0.72'
-  }
+  // 不足 4 个时循环补齐，避免色斑数量变化导致元素增删
+  return Array.from(
+    { length: 4 },
+    (_, index) => colors[index % colors.length]
+  )
 })
 
 
@@ -2095,13 +2187,181 @@ function cancelImageLoading() {
 }
 
 /*
- * 释放之前创建的 Blob URL
+ * =========================================================
+ * 相邻页高清图预取缓存
+ *
+ * 左右切图闪屏的真正来源：item 一变就卸载当前高清图，重新走
+ * XHR → Blob → Image 解码 → 淡入，中间必然出现占位图 / 转圈 / 淡入。
+ * 这里提前把相邻页解码好，切图时直接换上已解码资源，
+ * 全程不存在「无图」中间帧。
+ * =========================================================
+ */
+const highResCache = new Map()      // date -> { url, objectUrl }
+const prefetchingDates = new Set()
+const prefetchRequests = new Set()
+const HIGH_RES_CACHE_LIMIT = 5
+let imageViewerDisposed = false
+
+function isCachedObjectUrl(url) {
+  if (!url) return false
+
+  for (const entry of highResCache.values()) {
+    if (entry.objectUrl === url) return true
+  }
+
+  return false
+}
+
+function canReleaseObjectUrl(url) {
+  return (
+    Boolean(url) &&
+    url !== activeHighResObjectUrl &&
+    url !== activeHighResUrl.value &&
+    !isCachedObjectUrl(url)
+  )
+}
+
+function putHighResCache(date, url, objectUrl) {
+  if (!date || !url || imageViewerDisposed) return
+
+  const previous = highResCache.get(date)
+
+  highResCache.delete(date)
+  highResCache.set(date, { url, objectUrl })
+
+  // 让正在显示的预览页立刻换上这张已解码高清图
+  cacheVersion.value += 1
+
+  if (previous && canReleaseObjectUrl(previous.objectUrl)) {
+    URL.revokeObjectURL(previous.objectUrl)
+  }
+
+  // 只保留最近几张；淘汰时绝不释放仍在显示的 Blob
+  while (highResCache.size > HIGH_RES_CACHE_LIMIT) {
+    const oldest = highResCache.keys().next().value
+    const entry = highResCache.get(oldest)
+    if (!entry) break
+
+    highResCache.delete(oldest)
+
+    if (canReleaseObjectUrl(entry.objectUrl)) {
+      URL.revokeObjectURL(entry.objectUrl)
+    }
+  }
+}
+
+/*
+ * 独立的预取请求：不占用 preloadRequest / loadToken，
+ * 因此不会与当前页的正式加载互相取消。
+ */
+function prefetchHighRes(item) {
+  const date = item?.date
+  if (
+    imageViewerDisposed ||
+    !date ||
+    highResCache.has(date) ||
+    prefetchingDates.has(date)
+  ) return
+
+  const url = getHighResImageUrl(item)
+  if (!url) return
+
+  prefetchingDates.add(date)
+
+  const xhr = new XMLHttpRequest()
+  prefetchRequests.add(xhr)
+
+  const done = () => {
+    prefetchRequests.delete(xhr)
+    prefetchingDates.delete(date)
+  }
+
+  xhr.open('GET', url, true)
+  xhr.responseType = 'blob'
+
+  xhr.onload = () => {
+    done()
+
+    if (imageViewerDisposed) return
+
+    if (
+      xhr.status < 200 ||
+      xhr.status >= 300 ||
+      !(xhr.response instanceof Blob) ||
+      !xhr.response.size
+    ) {
+      return
+    }
+
+    const objectUrl = URL.createObjectURL(xhr.response)
+    const image = new Image()
+
+    image.onload = () => {
+      if (imageViewerDisposed) {
+        URL.revokeObjectURL(objectUrl)
+        return
+      }
+
+      putHighResCache(date, objectUrl, objectUrl)
+    }
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+    }
+
+    image.src = objectUrl
+  }
+
+  xhr.onerror = done
+  xhr.onabort = done
+  xhr.send()
+}
+
+function prefetchNeighbours() {
+  const index = props.items.findIndex(
+    entry => entry.date === props.item?.date
+  )
+  if (index < 0) return
+
+  if (index + 1 < props.items.length) {
+    prefetchHighRes(props.items[index + 1])
+  }
+
+  if (index - 1 >= 0) {
+    prefetchHighRes(props.items[index - 1])
+  }
+}
+
+function clearHighResCache() {
+  imageViewerDisposed = true
+
+  for (const xhr of prefetchRequests) {
+    xhr.onload = null
+    xhr.onerror = null
+    xhr.onabort = null
+    xhr.abort()
+  }
+
+  prefetchRequests.clear()
+  prefetchingDates.clear()
+
+  for (const entry of highResCache.values()) {
+    if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl)
+  }
+
+  highResCache.clear()
+}
+
+/*
+ * 释放当前显示的 Blob URL（仅当它不在缓存里被复用时）。
+ * 切图过程中不调用它 —— 旧图要一直显示到新图解码完成。
  */
 function revokeActiveHighResObjectUrl() {
-  if (activeHighResObjectUrl) {
+  if (canReleaseObjectUrl(activeHighResObjectUrl)) {
     URL.revokeObjectURL(activeHighResObjectUrl)
-    activeHighResObjectUrl = ''
   }
+
+  activeHighResObjectUrl = ''
 }
 
 /*
@@ -2124,11 +2384,11 @@ function finishImageLoading(
     return
   }
 
-  activeHighResUrl.value = url
-
-  activeHighResObjectUrl = objectUrl
-
-  highResLoaded.value = true
+  /*
+   * 已解码的新图直接替换 src：.viewer-high-res 元素始终存在，
+   * 不会重新插入 DOM，也就不会重播 high-res-fade-in 淡入动画。
+   */
+  swapHighRes(url, objectUrl)
 
   imageLoading.value = false
 
@@ -2136,8 +2396,41 @@ function finishImageLoading(
 
   imageProgress.value = 100
 
+  if (imageDate) {
+    putHighResCache(imageDate, url, objectUrl)
+  }
+
+  prefetchNeighbours()
+
   preloadImage = null
   preloadRequest = null
+}
+
+/*
+ * 换掉当前高清图源，同时延后释放旧 Blob。
+ * 旧 Blob 只有在不再显示、且没被缓存复用时才真正 revoke。
+ */
+function swapHighRes(url, objectUrl) {
+  const previous = activeHighResObjectUrl
+
+  activeHighResUrl.value = url
+
+  activeHighResObjectUrl = objectUrl
+
+  highResLoaded.value = true
+  highResVisible.value = true
+
+  /*
+   * <img> 的 src 由 Vue 异步 patch，立即 revoke 旧 Blob 会让换页这一帧
+   * 旧图先失效、露出占位图 / 黑底。等 DOM 更新完再释放。
+   */
+  if (previous && canReleaseObjectUrl(previous)) {
+    void nextTick(() => {
+      if (canReleaseObjectUrl(previous)) {
+        URL.revokeObjectURL(previous)
+      }
+    })
+  }
 }
 
 /*
@@ -2173,6 +2466,17 @@ function handleImageLoadError(
       true
     )
 
+    return
+  }
+
+  /*
+   * 静默后台加载失败时不清空画面：
+   * 高清层若已被隐藏，就继续显示新页占位图，绝不跳回旧页图。
+   */
+  if (highResLoaded.value && activeHighResUrl.value) {
+    imageLoading.value = false
+    preloadImage = null
+    preloadRequest = null
     return
   }
 
@@ -2423,35 +2727,64 @@ function loadWithNativeImage(
 function loadCurrentImage() {
   loadToken += 1
 
-  const currentToken = loadToken
-
   /*
-   * 取消上一次请求
+   * 取消上一次请求（预取请求是独立的，不受影响）
    */
   cancelImageLoading()
-
-  /*
-   * 释放旧 Blob URL
-   */
-  revokeActiveHighResObjectUrl()
 
   copiedColor.value = ''
   activeWheelSegment.value = null
   copiedWheelSegment.value = null
 
-  highResLoaded.value = false
-
-  imageLoading.value = false
-
   imageError.value = false
-
-  activeHighResUrl.value = ''
-
   imageProgress.value = 0
-
   imageProgressAvailable.value = false
-
   triedMirror = false
+
+  const date = props.item?.date
+  const cached = date ? highResCache.get(date) : null
+  const hasVisibleImage =
+    highResLoaded.value && Boolean(activeHighResUrl.value)
+
+  /*
+   * 预取命中：同一帧换上已解码图，元素不重建，
+   * 没有转圈、没有淡入、没有任何中间帧。
+   */
+  if (cached) {
+    swapHighRes(cached.url, cached.objectUrl)
+    imageLoading.value = false
+    imageProgress.value = 100
+    prefetchNeighbours()
+    return
+  }
+
+  /*
+   * 已有高清图在显示、但新页还没预取好：静默在后台加载。
+   * 不能保留旧页高清图 —— 滑过来看到的是新页，一旦中心跳回旧图就是闪一下。
+   * 这里隐藏高清层露出新页占位图（与预览页一致），新图就绪后瞬时恢复。
+   * 不看 imageLoading，因此切图时不会闪出「正在加载高清壁纸」转圈层。
+   */
+  if (hasVisibleImage) {
+    highResVisible.value = false
+    imageLoading.value = false
+
+    if (highResImageUrl.value) {
+      loadUrl(highResImageUrl.value)
+    }
+
+    prefetchNeighbours()
+    return
+  }
+
+  /*
+   * 首次打开（没有可显示的图）：才允许进入 loading 态与淡入动画。
+   */
+  revokeActiveHighResObjectUrl()
+
+  highResLoaded.value = false
+  highResVisible.value = true
+  imageLoading.value = false
+  activeHighResUrl.value = ''
 
   if (!highResImageUrl.value) {
     return
@@ -2459,9 +2792,9 @@ function loadCurrentImage() {
 
   imageLoading.value = true
 
-  loadUrl(
-    highResImageUrl.value
-  )
+  loadUrl(highResImageUrl.value)
+
+  prefetchNeighbours()
 }
 
 /*
@@ -3055,6 +3388,8 @@ onBeforeUnmount(() => {
 
   cancelImageLoading()
 
+  clearHighResCache()
+
   revokeActiveHighResObjectUrl()
 
   if (shareFeedbackTimer) {
@@ -3215,10 +3550,60 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
   transform: scale(1.15);
 
   mix-blend-mode: screen;
+}
 
-  transition:
-    background 0.7s ease,
-    opacity 0.7s ease;
+/*
+ * 4 个柔光色斑：位置、尺寸与柔化蒙版都固定不变，只有 backgroundColor
+ * 随壁纸变化。纯色能被 CSS 插值，过渡可在合成线程完成；单层 + 小色块，
+ * 不需要两层全屏半透明交叉淡入（触屏 WebView 逐帧合成会掉帧 / 闪）。
+ */
+.viewer-color-blob {
+  position: absolute;
+
+  width: 62%;
+  height: 62%;
+
+  border-radius: 50%;
+
+  /* 触屏端 filter:none，靠这层蒙版保证边缘仍是柔光而不是硬色块 */
+  -webkit-mask-image: radial-gradient(
+    circle at center,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.3) 42%,
+    transparent 72%
+  );
+  mask-image: radial-gradient(
+    circle at center,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.3) 42%,
+    transparent 72%
+  );
+
+  /* 与原渐变 rgba(color, .62) × 整层 .72 的观感对齐 */
+  opacity: 0.62;
+
+  /* 背景变化的过渡动画：只插值颜色，不产生全屏半透明中间帧 */
+  transition: background-color 0.6s ease;
+}
+
+.viewer-color-blob:nth-child(1) {
+  left: -6%;
+  top: -10%;
+}
+
+.viewer-color-blob:nth-child(2) {
+  right: -8%;
+  top: -6%;
+}
+
+.viewer-color-blob:nth-child(3) {
+  right: -4%;
+  bottom: -10%;
+}
+
+.viewer-color-blob:nth-child(4) {
+  left: -8%;
+  bottom: -6%;
 }
 
 
@@ -3453,29 +3838,24 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* 只过渡 transform：opacity 过渡会让 WebView 为整屏内容层建立混合层 */
 .viewer.is-slide-animating .viewer-content,
 .viewer.is-slide-animating .viewer-peek {
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s ease;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /*
- * 跟手滑动期间：预提升内容层到合成层，并停掉高成本的模糊 / 玻璃装饰层，
- * 让整页位移稳定跑到屏幕刷新率（60 / 120Hz），松手后自动恢复。
+ * 跟手滑动期间：预提升内容层到合成层，让整页位移稳定跑到屏幕刷新率。
+ *
+ * 注意：不要在这里「临时关掉」氛围背景的 filter 或玻璃层的 display。
+ * 曾经这么做过，松手瞬间从 blur(46px)/none 之间来回切，会让 WebView
+ * 重算整块大尺寸模糊层并重建合成层，表现为左右切图时全屏闪一下。
+ * 触屏端的背景降级统一放在文件末尾的触屏媒体查询里常驻生效，
+ * 滑动开始 / 结束前后画面完全一致，不产生任何状态切换。
  */
-.viewer.is-swiping .viewer-content,
-.viewer.is-swiping .viewer-peek {
-  will-change: transform, opacity;
-}
-
-.viewer.is-swiping .viewer-color-bg {
-  filter: none !important;
-  transition: none !important;
-}
-
-.viewer.is-swiping .viewer-glass-bg {
-  display: none;
+html:not(.is-touch-device) .viewer.is-swiping .viewer-content,
+html:not(.is-touch-device) .viewer.is-swiping .viewer-peek {
+  will-change: transform;
 }
 
 /* 相邻页预览：绝对定位在轨道内，靠 translateX 放到当前页右侧 / 左侧 */
@@ -3495,85 +3875,19 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
   align-items: center;
   /* 当前页内容从轨道顶部开始，peek 必须同样顶对齐，竖屏下两页才在同一水平线 */
   justify-content: flex-start;
-  gap: 16px;
+  /* 不加 gap：内部 .viewer-monitor 自带 margin-bottom，与当前页间距一致 */
 
   pointer-events: none;
-  transform: translateX(var(--peek-offset, 100%)) scale(0.94);
-  opacity: 0.35;
-}
-
-.viewer-peek-frame {
-  position: relative;
-  width: min(760px, 88%);
-  aspect-ratio: 16 / 9;
-  border-radius: 16px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  /* 与 JS 写入的 inline transform 保持同一形态，避免首帧跳变 */
+  transform: translate3d(var(--peek-offset, 100%), 0, 0);
+  opacity: 1;
 }
 
 /*
- * 设备边框模式下，相邻页要沿用当前页的机身比例与尺寸：
- * 竖屏是 360px 宽的竖手机，横屏是 720px 宽的横手机。
- * 若沿用默认的 16/9 横框，竖屏滑动时会出现一个宽扁色块，
- * 与竖直手机边框完全接不上（横屏恰好接近，所以一直没暴露）。
+ * 预览页不再有自己的一套「简化预览框」样式，直接复用 .viewer-monitor /
+ * .viewer-monitor-bezel / .viewer-image-wrapper，配合 frameClass + frameStyle。
+ * 这样两页的机身、圆角、屏幕比例、阴影完全一致，提交归位时没有画面替换。
  */
-.viewer-peek-frame.is-phone,
-.viewer-peek-frame.is-tablet {
-  box-sizing: border-box;
-  padding: 9px;
-  border: 0;
-  border-radius: 34px;
-  aspect-ratio: var(--peek-ratio, 9 / 16);
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 36%),
-    linear-gradient(145deg, #f8f9fb 0%, #e6e9ee 36%, #cfd4dd 70%, #b2b9c5 100%);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
-}
-
-.viewer-peek-frame.is-phone.is-portrait,
-.viewer-peek-frame.is-tablet.is-portrait {
-  width: min(360px, 88%);
-}
-
-.viewer-peek-frame.is-phone.is-landscape,
-.viewer-peek-frame.is-tablet.is-landscape {
-  width: min(720px, 88%);
-  border-radius: 26px;
-}
-
-.viewer-peek-frame.is-phone .viewer-peek-screen,
-.viewer-peek-frame.is-tablet .viewer-peek-screen {
-  border-radius: 26px;
-}
-
-html[data-theme="dark"] .viewer-peek-frame.is-phone,
-html[data-theme="dark"] .viewer-peek-frame.is-tablet {
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 38%),
-    linear-gradient(145deg, #34383f 0%, #262a30 42%, #191c21 100%);
-}
-
-.viewer-peek-screen {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.viewer-peek-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(1px) saturate(0.92);
-  transform: scale(1.02);
-}
-
-.viewer-peek-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.3));
-}
 
 .viewer-peek-copy {
   display: flex;
@@ -3792,6 +4106,15 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
     high-res-fade-in
     0.25s
     ease-out;
+}
+
+/*
+ * 切图后新页高清图尚未解码：只隐藏这一层，让下面的新页占位图接上，
+ * 与滑过来的预览页画面一致；恢复时元素不重建，因此不会重播淡入动画。
+ */
+.viewer-high-res.is-hidden {
+  visibility: hidden;
+  animation: none;
 }
 
 @keyframes high-res-fade-in {
@@ -5958,6 +6281,11 @@ html[data-theme="dark"] .viewer-peek-frame.is-tablet {
     transition: none;
   }
 
+  /* 减少动效时背景也直接换色，不做颜色插值 */
+  .viewer-color-blob {
+    transition: none;
+  }
+
   .viewer.is-slide-next .viewer-monitor,
   .viewer.is-slide-prev .viewer-monitor {
     animation: none;
@@ -6202,10 +6530,23 @@ html[data-theme="dark"] .viewer-monitor-brand {
    高成本混合与软光噪点层。
    ========================================================= */
 @media (hover: none), (pointer: coarse) {
+  /*
+   * 触屏端彻底不用 filter：径向渐变本身就是柔光，不需要再叠 46px 模糊。
+   * 关键是常驻生效 —— 若只在跟手期间临时关 blur，松手恢复时 WebView 会
+   * 重算整块 oversized 滤镜层，正是左右切图闪屏的来源。
+   */
   .viewer-color-bg {
-    filter: blur(46px) saturate(1.08) !important;
+    filter: none !important;
     mix-blend-mode: normal !important;
-    transition: none !important;
+  }
+
+  /*
+   * 只提升 transform：声明 will-change: opacity 会让 WebView 为整屏内容层
+   * 建立需要逐帧混合的合成层，跟手滑动时持续闪屏。
+   */
+  .viewer-content,
+  .viewer-peek {
+    will-change: transform;
   }
 
   .viewer-glass-bg::before,

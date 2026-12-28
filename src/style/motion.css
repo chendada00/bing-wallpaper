@@ -404,3 +404,88 @@
     animation: none !important;
   }
 }
+
+
+/* =========================================================
+   9. 触屏 WebView 降级：全站动效
+
+   与 ImageViewer / AI 视界弹窗同一病根：上面这些过渡加在「整页视图 /
+   遮罩 / 列表」本体上，opacity<1 的每一帧整层都是半透明的，而触屏端
+   backdrop-filter 已被全局关掉，底下的页面会清晰透出来；filter 参与
+   过渡 / 关键帧，等于让 WebView 每帧重算一整块模糊层。
+
+   统一按 main.js 的唯一判定源 html.is-touch-device 收敛：触屏端不产生
+   半透明中间帧、不让滤镜参与动画，只保留 transform 类合成动画与按钮的
+   纯色反馈。桌面端规则完全不变。
+   ========================================================= */
+
+/* 视图切换：整页容器不做 opacity 过渡，避免淡入淡出时透出底层 */
+html.is-touch-device .view-switch-enter-active,
+html.is-touch-device .view-switch-leave-active {
+  transition: none !important;
+}
+
+html.is-touch-device .view-switch-enter-from,
+html.is-touch-device .view-switch-leave-to {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* 列表退场：filter 参与 0.32s 过渡会逐帧重算模糊层，直接瞬时移除 */
+html.is-touch-device .wallpaper-list-leave-active {
+  transition: none !important;
+}
+
+html.is-touch-device .wallpaper-list-leave-to {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+/* 弹层进出：遮罩半透明中间帧会露出首页；内层 transform 一并关掉保持同步 */
+html.is-touch-device .github-menu-enter-active,
+html.is-touch-device .github-menu-leave-active,
+html.is-touch-device .month-dialog-enter-active,
+html.is-touch-device .month-dialog-leave-active,
+html.is-touch-device .bulk-dialog-enter-active,
+html.is-touch-device .bulk-dialog-leave-active,
+html.is-touch-device .floating-panel-enter-active,
+html.is-touch-device .floating-panel-leave-active,
+html.is-touch-device .month-dialog-enter-active .month-dialog,
+html.is-touch-device .month-dialog-leave-active .month-dialog,
+html.is-touch-device .bulk-dialog-enter-active .bulk-dialog,
+html.is-touch-device .bulk-dialog-leave-active .bulk-dialog {
+  transition: none !important;
+}
+
+html.is-touch-device .github-menu-enter-from,
+html.is-touch-device .github-menu-leave-to,
+html.is-touch-device .month-dialog-enter-from,
+html.is-touch-device .month-dialog-leave-to,
+html.is-touch-device .bulk-dialog-enter-from,
+html.is-touch-device .bulk-dialog-leave-to,
+html.is-touch-device .floating-panel-enter-from,
+html.is-touch-device .floating-panel-leave-to,
+html.is-touch-device .month-dialog-enter-from .month-dialog,
+html.is-touch-device .month-dialog-leave-to .month-dialog,
+html.is-touch-device .bulk-dialog-enter-from .bulk-dialog,
+html.is-touch-device .bulk-dialog-leave-to .bulk-dialog {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/*
+ * 大标题渐显：motion-title-reveal 是 opacity 0→1 + blur(6px)→blur(0)，
+ * 逐帧重算滤镜层。触屏端禁用这个关键帧（元素回到默认 opacity:1 /
+ * filter:none），滚动收缩仍由 --title-shrink 的 transform 过渡负责。
+ */
+html.is-touch-device :is(
+  .brand-title,
+  .hero-brand h1,
+  .gallery-title,
+  .mb-page-head h1,
+  .dl-page-head h1,
+  .ab-page-head h1
+) {
+  animation: none !important;
+}

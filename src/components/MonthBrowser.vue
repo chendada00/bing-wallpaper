@@ -161,7 +161,6 @@ function seasonClass(month) {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.8px;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.7);
 }
 
 .mb-eyebrow::before {
@@ -184,7 +183,6 @@ function seasonClass(month) {
   color: #42454c;
   font-size: 13px;
   line-height: 1.6;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
 .mb-total {
@@ -205,7 +203,6 @@ function seasonClass(month) {
   color: #4b4e55;
   font-size: 11px;
   font-weight: 600;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
 .mb-state {
@@ -305,7 +302,6 @@ function seasonClass(month) {
   color: #4b4e55;
   font-size: 11px;
   font-weight: 600;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
 }
 
 .mb-month-grid {

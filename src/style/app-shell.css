@@ -45,12 +45,19 @@ html[data-theme="dark"].native-app .site-header {
   background: rgba(16, 16, 16, 0.94);
 }
 
-/* App 顶栏只留「品牌 + 搜索」，其它入口都在底部导航里 */
+/*
+ * App 顶栏只留「品牌 + 搜索」，其它入口都在底部导航里。
+ * .gallery-entry 是后加的画廊入口，必须一并收掉：宽屏 / 横屏下
+ * .header-more 是 display:contents，漏掉它就会在右上角孤零零冒出
+ * 一个「壁纸画廊」按钮，与底部导航的画廊入口重复。
+ */
 html.native-app .more-trigger,
+html.native-app .header-more,
 html.native-app .header-links,
 html.native-app .month-picker,
 html.native-app .bulk-download,
 html.native-app .gallery-trigger,
+html.native-app .gallery-entry,
 html.native-app .header-info {
   display: none !important;
 }

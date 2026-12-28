@@ -1,5 +1,6 @@
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -129,6 +130,9 @@ export function useDeviceFrame(props) {
       resetFocus()
     }
 
+    // 屏幕比例可能刚变，按新的边框尺寸重排 cover 图片
+    scheduleCoverLayout()
+
     // 设备信息就绪后才判断是否需要展示首次拖动提示
     if (props.visible) {
       maybeShowDragHint()
@@ -144,6 +148,9 @@ export function useDeviceFrame(props) {
       refreshTimer = null
       refreshDeviceInfo()
     }, 200)
+
+    // resize / 转屏时立刻按新尺寸重排，不必等原生设备信息往返
+    scheduleCoverLayout()
   }
 
   function hideDragHint() {
@@ -172,13 +179,25 @@ export function useDeviceFrame(props) {
     dragHintVisible.value = true
   }
 
-  /**
-   * 计算拖动灵敏度。
+  /*
+   * =========================================================
+   * cover 图片的真实渲染尺寸
    *
-   * object-fit: cover 下图片会按较大比例缩放，
-   * 超出边框的方向才能拖动；超出越多，拖动 1px 对应的焦点变化越小。
+   * 之前 img 与屏幕等大（100%×100% + object-fit:cover），图片是在 img 盒子
+   * 内部被缩放裁剪的；拖动时 translate3d 移动的是这个盒子，于是整块已裁剪的
+   * 画面被挪走，屏幕两侧直接露出 .viewer-image-wrapper 的 #000 背景 —— 黑边。
+   *
+   * 正确做法：让 img 盒子本身就等于 object-fit:cover 计算出的渲染尺寸，
+   * 居中放进屏幕（overflow:hidden 负责裁边）。此时富余量正好等于溢出量，
+   * translate3d 的可动范围 ±overflow/2 永远不会越过图片边界，任何焦点位置
+   * 都铺满屏幕；同时位移依然只走合成层 transform，不掉帧。
+   * =========================================================
    */
-  function measureOverflow(wrapper, image) {
+  let coverLayoutRaf = null
+  let coverObserver = null
+  let observedWrapper = null
+
+  function measureCover(wrapper, image) {
     const frameRect = wrapper.getBoundingClientRect()
     const naturalWidth = image?.naturalWidth || 0
     const naturalHeight = image?.naturalHeight || 0
@@ -189,10 +208,7 @@ export function useDeviceFrame(props) {
       !naturalWidth ||
       !naturalHeight
     ) {
-      return {
-        overflowX: frameRect.width,
-        overflowY: frameRect.height
-      }
+      return null
     }
 
     const scale = Math.max(
@@ -203,14 +219,99 @@ export function useDeviceFrame(props) {
     const renderedWidth = naturalWidth * scale
     const renderedHeight = naturalHeight * scale
 
-    const overflowX = renderedWidth - frameRect.width
-    const overflowY = renderedHeight - frameRect.height
-
     return {
-      // 没有溢出的方向不允许拖动，0 表示不可位移
-      overflowX: overflowX > 1 ? overflowX : 0,
-      overflowY: overflowY > 1 ? overflowY : 0
+      frameWidth: frameRect.width,
+      frameHeight: frameRect.height,
+      renderedWidth,
+      renderedHeight,
+      overflowX: Math.max(0, renderedWidth - frameRect.width),
+      overflowY: Math.max(0, renderedHeight - frameRect.height)
     }
+  }
+
+  function getCoverWrapper() {
+    return document.querySelector(
+      '.viewer-image-wrapper.is-device-screen'
+    )
+  }
+
+  function ensureCoverObserver(wrapper) {
+    if (typeof ResizeObserver === 'undefined') return
+
+    if (!coverObserver) {
+      coverObserver = new ResizeObserver(
+        () => scheduleCoverLayout()
+      )
+    }
+
+    if (observedWrapper !== wrapper) {
+      if (observedWrapper) coverObserver.unobserve(observedWrapper)
+      observedWrapper = wrapper
+      coverObserver.observe(wrapper)
+    }
+  }
+
+  /*
+   * 把 cover 尺寸写到每张图片上，并同步 dragOverflow（供 imageStyle 使用）。
+   * 占位图与高清图同源同比例，两张一起写，切换时不会出现尺寸跳变。
+   */
+  function applyCoverLayout(explicitWrapper) {
+    if (!showDeviceFrame.value) return
+
+    const wrapper = explicitWrapper || getCoverWrapper()
+    if (!wrapper) return
+
+    ensureCoverObserver(wrapper)
+
+    const images = Array.from(
+      wrapper.querySelectorAll('.viewer-image.is-cover')
+    )
+    if (!images.length) {
+      dragOverflow = { overflowX: 0, overflowY: 0 }
+      return
+    }
+
+    // 优先用已解码的高清图，其次用 base64 占位图（两者同源同比例）
+    const ready = images.filter(
+      img => img.naturalWidth && img.naturalHeight
+    )
+    const source =
+      ready.find(img => img.classList.contains('viewer-high-res')) ||
+      ready[0]
+    const metrics = measureCover(wrapper, source)
+    if (!metrics) {
+      dragOverflow = { overflowX: 0, overflowY: 0 }
+      return
+    }
+
+    dragOverflow = {
+      overflowX: metrics.overflowX > 1 ? metrics.overflowX : 0,
+      overflowY: metrics.overflowY > 1 ? metrics.overflowY : 0
+    }
+
+    const left =
+      (metrics.frameWidth - metrics.renderedWidth) / 2
+    const top =
+      (metrics.frameHeight - metrics.renderedHeight) / 2
+
+    for (const img of images) {
+      img.style.width = `${metrics.renderedWidth.toFixed(2)}px`
+      img.style.height = `${metrics.renderedHeight.toFixed(2)}px`
+      img.style.left = `${left.toFixed(2)}px`
+      img.style.top = `${top.toFixed(2)}px`
+      // 覆盖 .viewer-placeholder / .viewer-high-res 的 inset:0
+      img.style.right = 'auto'
+      img.style.bottom = 'auto'
+    }
+  }
+
+  function scheduleCoverLayout() {
+    if (coverLayoutRaf !== null) return
+
+    coverLayoutRaf = requestAnimationFrame(() => {
+      coverLayoutRaf = null
+      applyCoverLayout()
+    })
   }
 
   /**
@@ -219,7 +320,7 @@ export function useDeviceFrame(props) {
    * 跟手阶段完全绕过 Vue：用 rAF 合并 pointermove，直接写图片的合成层
    * transform；松手后才同步一次响应式 focus，供 framePayload 交给原生裁剪。
    */
-  function createDragHandlers(getImage) {
+  function createDragHandlers() {
     let dragging = false
     let pointerId = null
     let startX = 0
@@ -265,8 +366,12 @@ export function useDeviceFrame(props) {
       startY = event.clientY
       startFocus = { ...focus.value }
       latestFocus = startFocus
-      overflow = measureOverflow(wrapper, getImage?.())
-      dragOverflow = overflow
+
+      // 拖动前必须先让图片盒子等于 cover 渲染尺寸，否则平移会露出黑边
+      applyCoverLayout(wrapper)
+
+      // 与 imageStyle 共用同一份溢出量，松手前后位置才不会跳
+      overflow = { ...dragOverflow }
       imageEls = Array.from(wrapper.querySelectorAll('.viewer-image.is-cover'))
 
       // 拖动期间关闭 transition 并提升合成层，保证每帧直接跟手
@@ -345,8 +450,13 @@ export function useDeviceFrame(props) {
     visible => {
       if (visible) {
         refreshDeviceInfo()
+        // 查看器是 Teleport + v-if，等 DOM 挂上后再写 cover 尺寸
+        nextTick(scheduleCoverLayout)
       } else {
         dragHintVisible.value = false
+        coverObserver?.disconnect()
+        coverObserver = null
+        observedWrapper = null
       }
     },
     {
@@ -358,6 +468,7 @@ export function useDeviceFrame(props) {
     () => props.item,
     () => {
       resetFocus()
+      nextTick(scheduleCoverLayout)
     }
   )
 
@@ -386,6 +497,15 @@ export function useDeviceFrame(props) {
       clearTimeout(refreshTimer)
       refreshTimer = null
     }
+
+    if (coverLayoutRaf !== null) {
+      cancelAnimationFrame(coverLayoutRaf)
+      coverLayoutRaf = null
+    }
+
+    coverObserver?.disconnect()
+    coverObserver = null
+    observedWrapper = null
   })
 
   return {
@@ -400,6 +520,7 @@ export function useDeviceFrame(props) {
     resetFocus,
     refreshDeviceInfo,
     hideDragHint,
-    createDragHandlers
+    createDragHandlers,
+    scheduleCoverLayout
   }
 }

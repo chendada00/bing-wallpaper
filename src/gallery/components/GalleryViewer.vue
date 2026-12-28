@@ -10,6 +10,11 @@ import {
 // 直接复用主站的「位置 / 显示器选择」与「安装引导」公共组件
 import WallpaperTargetDialog from '../../components/WallpaperTargetDialog.vue'
 import WallpaperGuideModal from '../../components/WallpaperGuideModal.vue'
+// 与主站共用同一套下载链路：App 走系统下载管理器 / 原生分块写入
+import { isAndroidApp } from '../../utils/androidWallpaper'
+import { downloadUrlToSystem, saveBlobToDevice } from '../../utils/deviceDownload'
+import { safeFilePart } from '../../utils/downloadNames'
+import { createSwipeHandlers, clamp } from '../../composables/useSwipeGesture'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -79,6 +84,81 @@ function showToast(text) {
   }, 3600)
 }
 
+/* =========================================================
+ * 下载原图
+ *
+ * 画廊条目没有主站的 date / title，用 id（必要时带首个标签）拼文件名。
+ * App 内绝不能用 a[download] + blob: —— WebView 不会落盘，必须走
+ * deviceDownload 的原生插件（与主站 ImageViewer 完全同一套链路）。
+ * ========================================================= */
+const downloading = ref(false)
+
+function galleryFileName(item) {
+  // id 偶尔会带扩展名，先去掉再统一按真实图片格式补后缀
+  const id = safeFilePart(item?.id || 'wallpaper')
+    .replace(/\.(jpg|jpeg|png|webp)$/i, '')
+  const tag = safeFilePart(item?.tags?.[0] || '')
+  const ext = /\.png(?:$|\?)/i.test(item?.url || '') ? 'png' : 'jpg'
+  return `${tag ? `${id}-${tag}` : id}.${ext}`
+}
+
+async function onDownload() {
+  const item = current.value
+  if (!item?.url || downloading.value) return
+
+  downloading.value = true
+  const fileName = galleryFileName(item)
+  const mimeType = fileName.endsWith('.png') ? 'image/png' : 'image/jpeg'
+
+  try {
+    /*
+     * Android App 优先交系统 DownloadManager：通知栏有进度、系统「下载」
+     * 里有真实记录，也不占用 WebView 内存。不可用时回退到原生分块写入。
+     */
+    if (isAndroidApp()) {
+      try {
+        const result = await downloadUrlToSystem(item.url, fileName, {
+          mimeType,
+          title: `${item.id || '壁纸'} 原图`,
+          description: '保存位置：下载 / BingWallpaper'
+        })
+        showToast(
+          `已加入系统下载：${result.name || fileName}，` +
+          `可在通知栏或系统「下载」中查看`
+        )
+        return
+      } catch (error) {
+        console.warn('系统下载不可用，回退到应用内保存:', error)
+      }
+    }
+
+    const response = await fetch(item.url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+
+    const blob = await response.blob()
+    const result = await saveBlobToDevice(blob, fileName, mimeType)
+
+    showToast(
+      isAndroidApp()
+        ? `已保存：${result?.name || fileName}，` +
+          `位置：${result?.location || '下载 / BingWallpaper'}`
+        : `已开始下载：${fileName}`
+    )
+  } catch (error) {
+    console.error('画廊下载失败:', error)
+
+    // 网页端跨域受限时，至少让用户能打开原图自行保存；App 端只给明确提示
+    if (!isAndroidApp() && current.value?.url) {
+      window.open(current.value.url, '_blank', 'noopener,noreferrer')
+      showToast('已打开原图，可长按或另存为保存')
+    } else {
+      showToast(error?.message || '下载失败，请重试')
+    }
+  } finally {
+    downloading.value = false
+  }
+}
+
 /** 电脑端看手机壁纸时先提醒一次，仍允许继续设置 */
 function onSetWallpaper() {
   if (isDesktopBrowser() && current.value?.device === 'phone') {
@@ -145,6 +225,65 @@ function onNativeBack(event) {
   emit('close')
 }
 
+/* =========================================================
+ * 触屏左右滑动切换所有图片
+ *
+ * 复用全站通用手势（只监听 touch、passive、不抢纵向滚动），step() 本身
+ * 对 items 循环，因此画廊里每一张都能滑到。跟手只写 image-wrap 的
+ * translate3d：纯 transform、单层、不碰 opacity / filter，避免触屏
+ * WebView 出现半透明合成层与闪屏。
+ * ========================================================= */
+const imageWrapRef = ref(null)
+const swipeDragging = ref(false)
+let swipeRaf = 0
+let pendingDragX = 0
+
+function writeDragX(x) {
+  const el = imageWrapRef.value
+  if (!el) return
+  el.style.transform = x ? `translate3d(${x}px, 0, 0)` : ''
+}
+
+const gallerySwipeHandlers = createSwipeHandlers({
+  enabled: () =>
+    props.items.length > 1 &&
+    !guideVisible.value &&
+    !warnVisible.value &&
+    !targetVisible.value,
+  threshold: 52,
+  verticalRatio: 1.4,
+  // 左边缘起手留给系统 / App 的返回手势，与主站查看器一致
+  ignoreEdgeStart: true,
+  maxDuration: 2400,
+  onDragStart() {
+    swipeDragging.value = true
+  },
+  onDragMove(dx) {
+    // rAF 合并，跟手位移直接写 DOM，不触发每帧 Vue 重渲染
+    pendingDragX = clamp(dx * 0.32, -80, 80)
+    if (swipeRaf) return
+    swipeRaf = requestAnimationFrame(() => {
+      swipeRaf = 0
+      writeDragX(pendingDragX)
+    })
+  },
+  onDragEnd() {
+    swipeDragging.value = false
+    if (swipeRaf) {
+      cancelAnimationFrame(swipeRaf)
+      swipeRaf = 0
+    }
+    // 瞬间归位，不产生回弹中间帧
+    writeDragX(0)
+  },
+  onSwipeLeft() {
+    step(1)
+  },
+  onSwipeRight() {
+    step(-1)
+  }
+})
+
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('gallery:back', onNativeBack)
@@ -156,6 +295,7 @@ onUnmounted(() => {
   window.removeEventListener('gallery:back', onNativeBack)
   document.body.style.overflow = ''
   if (toastTimer) clearTimeout(toastTimer)
+  if (swipeRaf) cancelAnimationFrame(swipeRaf)
 })
 </script>
 
@@ -170,6 +310,7 @@ onUnmounted(() => {
         aria-modal="true"
         aria-label="大图查看"
         @click.self="emit('close')"
+        v-on="gallerySwipeHandlers"
       >
         <div class="gal-viewer-backdrop" />
 
@@ -196,7 +337,12 @@ onUnmounted(() => {
             ‹
           </button>
 
-          <div class="gal-image-wrap" @click.stop>
+          <div
+            ref="imageWrapRef"
+            class="gal-image-wrap"
+            :class="{ 'is-dragging': swipeDragging }"
+            @click.stop
+          >
             <img
               v-if="current.base64"
               class="gal-viewer-placeholder"
@@ -242,6 +388,14 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="gal-info-actions">
+            <button
+              type="button"
+              class="gal-download-btn is-secondary"
+              :disabled="downloading"
+              @click="onDownload"
+            >
+              {{ downloading ? '下载中…' : '下载原图' }}
+            </button>
             <button
               type="button"
               class="gal-download-btn"
@@ -327,6 +481,15 @@ html.is-touch-device .gal-viewer-backdrop {
   background: rgba(12, 14, 20, 0.94);
 }
 
+/*
+ * 占位图缩略图自身已足够柔，触屏端不再叠实时模糊：
+ * blur(18px) 会让 WebView 为整张图常驻一份滤镜纹理，高清图淡入时
+ * 还要与这个滤镜层逐帧混合。transform 是合成友好的，保留以对齐尺寸。
+ */
+html.is-touch-device .gal-viewer-placeholder {
+  filter: none;
+}
+
 .gal-viewer-top,
 .gal-viewer-stage,
 .gal-viewer-info {
@@ -372,6 +535,8 @@ html.is-touch-device .gal-viewer-backdrop {
   align-items: center;
   justify-content: center;
   gap: 18px;
+  /* 横向手势交给查看器的滑动切图，纵向仍留给浏览器 */
+  touch-action: pan-y;
 }
 
 .gal-image-wrap {
@@ -384,6 +549,12 @@ html.is-touch-device .gal-viewer-backdrop {
   border-radius: 22px;
   overflow: hidden;
   box-shadow: var(--gal-shadow-lg);
+  /* 跟手位移只动 transform：合成友好，触屏 WebView 不会重建滤镜层 */
+  transition: transform 0.28s var(--gal-ease);
+}
+
+.gal-image-wrap.is-dragging {
+  transition: none;
 }
 
 .gal-viewer-placeholder,
@@ -515,6 +686,23 @@ html.is-touch-device .gal-viewer-backdrop {
 .gal-download-btn:hover {
   background: #fff;
   transform: translateY(-2px);
+}
+
+/* 下载原图：与「设为壁纸」并排，做次级按钮避免两个实心按钮抢焦点 */
+.gal-download-btn.is-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.gal-download-btn.is-secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.gal-download-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
 }
 
 /* 电脑端 + 手机分类的方向提示 */
@@ -666,10 +854,11 @@ html[data-theme='dark'] .gal-warn-panel {
   }
   .gal-info-actions {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
   }
   .gal-download-btn {
     text-align: center;
+    padding: 9px 10px;
   }
   .gal-warn-panel {
     padding: 22px 20px 18px;
