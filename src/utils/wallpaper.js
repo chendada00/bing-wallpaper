@@ -169,9 +169,9 @@ export function buildWallpaperUrlForItem(item, target, monitor) {
     return ''
   }
 
-  const sources = [item.sourceImage, item.preview, item.image].filter(
-    Boolean
-  )
+  const sources = [
+    ...new Set([item.sourceImage, item.preview, item.image].filter(Boolean))
+  ]
 
   if (sources.length === 0) {
     return ''

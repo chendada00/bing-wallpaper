@@ -18,7 +18,7 @@ export function toWallpaperItem(item) {
   return {
     sourceImage: item?.url || '',
     preview: '',
-    image: item?.url || '',
+    image: '',
     date: item?.id || ''
   }
 }

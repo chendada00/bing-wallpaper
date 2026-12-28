@@ -16,12 +16,14 @@ bingwp://set?src=<官方UHD链接>,<自建镜像链接>&name=2026-11-29&target=h
 程序收到链接后：
 
 1. 按顺序尝试下载图片：先试 Bing 官方加速链接，失败就退回自建镜像
-2. 存到 `~/Pictures/BingWallpaper/<日期>.jpg`
+2. 存到 `~/Pictures/BingWallpaper/<日期或图片 ID>.<按实际格式决定的扩展名>`（PNG 存 `.png`，WebP 自动转成 JPEG 保存）
 3. 按 `target` 和 `monitor` 设置壁纸：
    - `home`（默认）：桌面壁纸
    - `lock`：锁屏壁纸（仅 Windows）
    - `both`：桌面和锁屏（仅 Windows）
    - `monitor`：可选的 0 起始显示器序号，省略则应用到所有显示器
+     - 仅作用于桌面壁纸；Windows 锁屏为系统统一设置、仅在主显示器显示，会忽略 `monitor`
+     - `both` 时桌面按所选显示器应用，锁屏仍为系统统一设置
 4. 静默退出
 
 ### 检测显示器

@@ -114,6 +114,13 @@ end tell`
 	return monitors, nil
 }
 
+// setWallpaperForMonitor applies the wallpaper when a specific monitor index
+// was requested. macOS has no public lock screen API: lock and both degrade to
+// desktop wallpaper, so the monitor index always applies to the desktop.
+func setWallpaperForMonitor(imgPath, target string, monitor int) error {
+	return setWallpaperOnMonitor(imgPath, monitor)
+}
+
 // setWallpaperOnMonitor applies imgPath to a single desktop (1-based index of
 // System Events' `every desktop` list). monitor < 0 applies to every desktop.
 func setWallpaperOnMonitor(imgPath string, monitor int) error {

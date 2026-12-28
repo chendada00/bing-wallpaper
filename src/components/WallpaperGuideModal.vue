@@ -201,12 +201,12 @@
                     v-if="platform === 'windows'"
                     type="button"
                     class="guide-release-check"
-                    :disabled="releaseLoading"
+                    :disabled="releaseLoading || updateChecking"
                     @click="runUpdateCheck"
                   >
                     <svg
                       class="guide-release-check-icon"
-                      :class="{ 'is-spinning': releaseLoading }"
+                      :class="{ 'is-spinning': releaseLoading || updateChecking }"
                       xmlns="http://www.w3.org/2000/svg"
                       width="13"
                       height="13"
@@ -221,7 +221,11 @@
                       <path d="M20 11a8 8 0 1 0-2.3 5.7" />
                       <path d="M20 4v7h-7" />
                     </svg>
-                    <span>{{ releaseLoading ? '检测中' : '检测更新' }}</span>
+                    <span>
+                      {{
+                        releaseLoading || updateChecking ? '检测中' : '检测更新'
+                      }}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -402,7 +406,7 @@ import {
 import { isAndroidBrowser } from '../utils/platform'
 import { isAndroidApp } from '../utils/androidWallpaper'
 import { checkAndroidAppUpdate } from '../utils/appUpdate'
-import { compareVersions, fetchHelperLatestRelease } from '../utils/helperUpdate'
+import { compareVersions, getHelperVersion } from '../utils/helperUpdate'
 import { getCachedMonitors } from '../utils/monitors'
 
 const nativeAndroid = isAndroidApp()
@@ -477,37 +481,49 @@ const downloadNotice = ref('')
 const updateCheckText = ref('')
 const updateCheckTone = ref('')
 const localHelperVersion = ref('')
+const updateChecking = ref(false)
 
 /**
- * 点击「检测更新」：重新读取站内 helper-release.json（与 App 检测同源），
- * 并用本机已缓存的助手版本比对，给出明确反馈。
- * 不触发 bingwp:// 协议，用户可能还没装助手。
+ * 点击「检测更新」：重新读取站内 helper-release.json 拿到最新版本，
+ * 再强制触发一次 bingwp://detect，实时读取本机已安装助手的版本号后比对。
+ * 不使用显示器检测缓存里的 version，避免本机升级/降级后仍拿旧版本判断。
  */
 async function runUpdateCheck() {
+  if (releaseLoading.value || updateChecking.value) return
+
   updateCheckText.value = ''
   updateCheckTone.value = ''
 
-  await loadReleaseInfo()
+  updateChecking.value = true
 
-  const latest = releaseInfo.value?.version
-  if (!latest) {
-    updateCheckText.value = '暂时无法获取版本信息，请稍后重试'
-    updateCheckTone.value = 'muted'
-    return
-  }
+  try {
+    await loadReleaseInfo()
 
-  const installed = getCachedMonitors()?.version || ''
-  if (installed) {
-    if (compareVersions(latest, installed) > 0) {
-      updateCheckText.value = `发现新版本 v${latest}，本机为 v${installed}`
-      updateCheckTone.value = 'warn'
-    } else {
-      updateCheckText.value = `已是最新版本 v${installed}`
-      updateCheckTone.value = 'ok'
+    const latest = releaseInfo.value?.version
+    if (!latest) {
+      updateCheckText.value = '暂时无法获取版本信息，请稍后重试'
+      updateCheckTone.value = 'muted'
+      return
     }
-  } else {
-    updateCheckText.value = `最新版本 v${latest}，可直接下载安装`
-    updateCheckTone.value = 'muted'
+
+    // 强制重新 detect，读取本机实际安装的助手版本
+    const installed = (await getHelperVersion({ force: true })) || ''
+    localHelperVersion.value = installed
+
+    if (installed) {
+      if (compareVersions(latest, installed) > 0) {
+        updateCheckText.value = `发现新版本 v${latest}，本机为 v${installed}`
+        updateCheckTone.value = 'warn'
+      } else {
+        updateCheckText.value = `已是最新版本 v${installed}`
+        updateCheckTone.value = 'ok'
+      }
+    } else {
+      updateCheckText.value = `最新版本 v${latest}，未读取到本机助手版本，可直接下载安装`
+      updateCheckTone.value = 'muted'
+    }
+  } finally {
+    updateChecking.value = false
   }
 }
 

@@ -123,9 +123,12 @@ func run(raw string) error {
 		return nil
 	}
 
-	// A specific monitor index is only meaningful for the desktop wallpaper.
-	if req.Monitor >= 0 && req.Target == "home" {
-		return setWallpaperOnMonitor(target, req.Monitor)
+	// Desktop wallpaper can target a single display. The lock screen is one
+	// system-wide image (Windows only shows it on the primary display), so the
+	// platform implementation ignores the monitor index for lock and applies
+	// desktop per monitor + lock system-wide for both.
+	if req.Monitor >= 0 {
+		return setWallpaperForMonitor(target, req.Target, req.Monitor)
 	}
 
 	return setWallpaper(target, req.Target)
@@ -266,8 +269,8 @@ func downloadFirst(sources []string, name, date string) (string, error) {
 
 	var lastErr error
 	for _, src := range sources {
-		path := filepath.Join(dir, base+".jpg")
-		if err := fetchImage(src, path); err != nil {
+		path, err := fetchImage(src, dir, base)
+		if err != nil {
 			lastErr = err
 			continue
 		}
@@ -308,6 +311,7 @@ func usage() {
 
   target:  home（默认，桌面）、lock（锁屏）、both（桌面和锁屏）
   monitor: 可选的 0 起始显示器序号，省略则应用到所有显示器
+           仅作用于桌面；锁屏为系统统一设置（Windows 仅在主显示器显示）
 
   detect 会在 127.0.0.1:<端口> 临时提供显示器列表，浏览器取走后自动退出。
 

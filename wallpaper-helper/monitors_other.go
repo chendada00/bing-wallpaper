@@ -11,3 +11,7 @@ func listMonitors() ([]monitorInfo, error) {
 func setWallpaperOnMonitor(string, int) error {
 	return errors.New("当前系统暂不支持按显示器设置壁纸")
 }
+
+func setWallpaperForMonitor(string, string, int) error {
+	return errors.New("当前系统暂不支持按显示器设置壁纸")
+}

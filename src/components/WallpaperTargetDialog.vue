@@ -41,9 +41,22 @@
             </div>
           </div>
 
+          <!-- Windows 锁屏：系统统一设置，只在主显示器显示，不能按屏选择 -->
+          <div
+            v-if="lockIsSystemWide"
+            class="wallpaper-target-section"
+          >
+            <div class="wallpaper-target-section-label">
+              应用显示器
+            </div>
+            <p class="wallpaper-target-monitor-empty">
+              Windows 锁屏壁纸由系统统一设置，只在主显示器显示，无法单独应用到副屏。
+            </p>
+          </div>
+
           <!-- 桌面端：显示器检测与选择 -->
           <div
-            v-if="isDesktop"
+            v-else-if="isDesktop"
             class="wallpaper-target-section"
           >
             <div class="wallpaper-target-section-head">
@@ -129,6 +142,13 @@
             >
               不检测则应用到所有显示器
             </p>
+
+            <p
+              v-if="showMonitorSplitNote"
+              class="wallpaper-target-monitor-empty"
+            >
+              桌面壁纸按所选显示器应用；锁屏壁纸由系统统一设置，只在主显示器显示。
+            </p>
           </div>
 
           <!-- 桌面端：确认按钮 -->
@@ -140,6 +160,28 @@
           >
             {{ busy ? '设置中…' : '设为壁纸' }}
           </button>
+
+          <!-- 桌面端：保存位置提示 -->
+          <p
+            v-if="isDesktop && saveLocationText"
+            class="wallpaper-target-save-hint"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            <span>{{ saveLocationText }}</span>
+          </p>
 
           <!-- 移动端：保持点击即选 -->
           <button
@@ -326,6 +368,19 @@ const note = computed(() => {
   return ''
 })
 
+// 桌面端壁纸下载后的保存位置提示
+const saveLocationText = computed(() => {
+  if (props.platform === 'windows') {
+    return '壁纸会保存到「图片 › BingWallpaper」（C:\\Users\\<用户名>\\Pictures\\BingWallpaper），不会自动删除，可自行清理。'
+  }
+
+  if (props.platform === 'macos') {
+    return '壁纸会保存到「图片 › BingWallpaper」（~/Pictures/BingWallpaper），不会自动删除，可自行清理。'
+  }
+
+  return ''
+})
+
 // 桌面端选择态
 const selectedTarget = ref('home')
 // null 表示「所有显示器」，数字表示某个显示器序号
@@ -333,6 +388,16 @@ const selectedMonitor = ref(null)
 const monitors = ref([])
 const detecting = ref(false)
 const detectError = ref('')
+
+// Windows 锁屏只有一张系统级壁纸，仅在主显示器显示，不能按显示器分别设置
+const lockIsSystemWide = computed(
+  () => props.platform === 'windows' && selectedTarget.value === 'lock'
+)
+
+// 「桌面和锁屏」：桌面按所选显示器应用，锁屏仍由系统统一设置
+const showMonitorSplitNote = computed(
+  () => props.platform === 'windows' && selectedTarget.value === 'both'
+)
 
 /** 打开弹窗时读取缓存，不发请求 */
 watch(
@@ -375,7 +440,11 @@ async function runDetect() {
 
 function confirmDesktop() {
   if (props.busy || detecting.value) return
-  const monitor = selectedMonitor.value === null ? undefined : selectedMonitor.value
+  // 锁屏为系统统一设置，不携带显示器序号
+  const monitor =
+    selectedTarget.value === 'lock' || selectedMonitor.value === null
+      ? undefined
+      : selectedMonitor.value
   emit('select', selectedTarget.value, monitor)
 }
 
@@ -731,6 +800,23 @@ function close() {
   font-size: 25px;
 }
 
+.wallpaper-target-save-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+
+  margin: 0 4px 8px;
+
+  color: #999;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.wallpaper-target-save-hint svg {
+  flex: 0 0 12px;
+  margin-top: 2px;
+}
+
 .wallpaper-target-note {
   margin: 4px 4px 12px;
   padding: 10px 12px;
@@ -851,9 +937,14 @@ html[data-theme="dark"] .wallpaper-target-arrow {
   color: #8a8a8a;
 }
 
+html[data-theme="dark"] .wallpaper-target-save-hint,
 html[data-theme="dark"] .wallpaper-target-note {
   color: #b7bac0;
   background: #2b2e34;
+}
+
+html[data-theme="dark"] .wallpaper-target-save-hint {
+  background: transparent;
 }
 
 html[data-theme="dark"] .wallpaper-target-confirm {

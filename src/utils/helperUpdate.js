@@ -2,11 +2,11 @@
  * 桌面壁纸助手更新检测
  *
  * 最新版本信息来自站内 public/download/helper-release.json（由发布流程生成，
- * 国内无需访问 github.com）。本机当前版本则由 bingwp://detect 临时服务顺带
- * 返回，不需要额外起服务、也不需要常驻进程。
+ * 国内无需访问 github.com）。本机当前版本则每次重新通过 bingwp://detect
+ * 向本机已安装的助手实时读取，不复用显示器检测缓存里的旧版本号。
  *
- * 检测流程与显示器检测共用同一次协议调用和缓存：
- *   1. 从 detect 结果里取本机的 version
+ * 检测流程：
+ *   1. 强制触发一次 detect，读取本机助手的实时 version
  *   2. fetch 站内 release.json 取 latestVersion
  *   3. 版本号比对，得出是否有新版本及对应平台的下载地址
  */
@@ -84,13 +84,14 @@ export async function fetchHelperLatestRelease() {
 }
 
 /**
- * 获取本机助手版本。
- * 优先复用显示器检测缓存里的 version；没有则触发一次 detect（会短暂起服务）。
+ * 读取本机已安装助手的版本号。
+ * 默认强制重新触发一次 detect，拿到的是本机当前实际安装版本的实时结果，
+ * 而不是显示器检测缓存里可能过期的 version。
  * @param {object} [options]
- * @param {boolean} [options.force] 是否强制重新检测
+ * @param {boolean} [options.force] 是否强制重新检测，默认 true
  * @returns {Promise<string|null>}
  */
-export async function getHelperVersion({ force = false } = {}) {
+export async function getHelperVersion({ force = true } = {}) {
   const result = await detectMonitors({ force })
   if (!result.ok) return null
   return result.version || null
@@ -99,8 +100,10 @@ export async function getHelperVersion({ force = false } = {}) {
 /**
  * 检查桌面助手是否有新版本。
  *
+ * 本机版本默认每次实时读取（强制 detect），只有显式传入 currentVersion 时才跳过。
+ *
  * @param {object} [options]
- * @param {boolean} [options.force] 是否忽略缓存强制检查
+ * @param {boolean} [options.force] 是否忽略更新检测缓存、强制重新请求 release.json
  * @param {string} [options.currentVersion] 已知的本机版本，传入则不再触发 detect
  * @returns {Promise<{supported:boolean, hasUpdate?:boolean, version?:string, latestVersion?:string, downloadUrl?:string, releaseNotes?:string, skipped?:boolean, error?:string}>}
  */
@@ -110,7 +113,7 @@ export async function checkHelperUpdate({ force = false, currentVersion } = {}) 
     return { supported: false }
   }
 
-  const version = currentVersion || (await getHelperVersion({ force }))
+  const version = currentVersion || (await getHelperVersion({ force: true }))
 
   // 拿不到本机版本（多半是没装助手或检测失败），不打扰
   if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {

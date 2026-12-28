@@ -73,6 +73,37 @@ func setWallpaper(imgPath, target string) error {
 	}
 }
 
+// setWallpaperForMonitor applies a wallpaper when a specific monitor index was
+// requested.
+//
+// Windows lock screen is a single system-wide image shown on the primary
+// display only, so it cannot be assigned to a secondary monitor. Therefore:
+//   - home: desktop wallpaper on the selected display
+//   - lock: lock screen system-wide (monitor ignored)
+//   - both: desktop on the selected display + lock screen system-wide
+func setWallpaperForMonitor(imgPath, target string, monitor int) error {
+	switch target {
+	case "lock":
+		return setLockScreen(imgPath)
+	case "both":
+		desktopErr := setWallpaperOnMonitor(imgPath, monitor)
+		lockErr := setLockScreen(imgPath)
+
+		if desktopErr != nil && lockErr != nil {
+			return fmt.Errorf("桌面壁纸设置失败: %v；锁屏壁纸设置失败: %v", desktopErr, lockErr)
+		}
+		if desktopErr != nil {
+			return fmt.Errorf("桌面壁纸设置失败（锁屏已设置）: %w", desktopErr)
+		}
+		if lockErr != nil {
+			return fmt.Errorf("锁屏壁纸设置失败（桌面已设置）: %w", lockErr)
+		}
+		return nil
+	default:
+		return setWallpaperOnMonitor(imgPath, monitor)
+	}
+}
+
 // setDesktopWallpaper applies imgPath to every connected display.
 //
 // Before applying the wallpaper, force Windows to use Fill mode.
