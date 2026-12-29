@@ -299,20 +299,6 @@
                       </span>
                       <span class="github-menu-arrow" aria-hidden="true">↗</span>
                     </a>
-
-                    <a
-                      href="#gallery"
-                      class="github-menu-item"
-                      role="menuitem"
-                      @click="sourceMenuOpen = false"
-                    >
-                      <span class="github-menu-item-mark">G</span>
-                      <span class="github-menu-item-copy">
-                        <strong>壁纸画廊</strong>
-                        <small>手机与电脑分类浏览</small>
-                      </span>
-                      <span class="github-menu-arrow" aria-hidden="true">→</span>
-                    </a>
                   </div>
                 </div>
               </Transition>
