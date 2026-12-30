@@ -1,11 +1,11 @@
 {
-  "version": "1.2.21",
-  "tag": "v1.2.21",
-  "publishedAt": "2026-12-28T16:44:00Z",
-  "releaseNotes": "## 本次更新\n\n### 修复\n\n- 修复移动端查看器闪屏/拖动黑边，画廊支持下载与滑动切图\n",
+  "version": "1.2.22",
+  "tag": "v1.2.22",
+  "publishedAt": "2026-12-30T16:44:34Z",
+  "releaseNotes": "## 本次更新\n\n### 新增\n\n- 完善画廊与 App 体验并优化全局滚动条\n",
   "downloads": {
-    "windows": "/download/BingWallpaperHelper-Setup-v1.2.21.exe",
-    "macos": "/download/BingWallpaperHelper-mac-v1.2.21.zip",
-    "android": "/download/BingWallpaper-Android-v1.2.21.apk"
+    "windows": "/download/BingWallpaperHelper-Setup-v1.2.22.exe",
+    "macos": "/download/BingWallpaperHelper-mac-v1.2.22.zip",
+    "android": "/download/BingWallpaper-Android-v1.2.22.apk"
   }
 }
