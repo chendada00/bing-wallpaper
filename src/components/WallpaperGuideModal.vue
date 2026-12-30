@@ -491,13 +491,14 @@ const updateChecking = ref(false)
 async function runUpdateCheck() {
   if (releaseLoading.value || updateChecking.value) return
 
-  updateCheckText.value = ''
-  updateCheckTone.value = ''
+  /* 保留原有状态行的位置与高度，只更新文案，避免整块消失造成闪烁 */
+  updateCheckText.value = '检测中…'
+  updateCheckTone.value = 'muted'
 
   updateChecking.value = true
 
   try {
-    await loadReleaseInfo()
+    await loadReleaseInfo({ refreshing: true })
 
     const latest = releaseInfo.value?.version
     if (!latest) {
@@ -619,17 +620,24 @@ const downloadUrl = computed(() => {
 
 let releaseFetchController = null
 
-async function loadReleaseInfo() {
+async function loadReleaseInfo({ refreshing = false } = {}) {
   releaseFetchController?.abort()
 
   releaseFetchController = new AbortController()
 
   releaseLoading.value = true
   releaseLoadFailed.value = false
-  releaseInfo.value = null
-  downloadError.value = ''
-  downloadNotice.value = ''
-  localHelperVersion.value = getCachedMonitors()?.version || ''
+
+  /*
+   * 刷新时保留上一次的版本信息与本机版本：
+   * 否则 v-if="releaseInfo" 会先卸载整个版本卡，等网络回来再重挂，肉眼可见地闪一下。
+   */
+  if (!refreshing) {
+    releaseInfo.value = null
+    downloadError.value = ''
+    downloadNotice.value = ''
+    localHelperVersion.value = getCachedMonitors()?.version || ''
+  }
 
   try {
     /*
@@ -713,7 +721,12 @@ async function loadReleaseInfo() {
     releaseInfo.value = data
   } catch (error) {
     if (error.name !== 'AbortError') {
-      releaseLoadFailed.value = true
+      if (refreshing && releaseInfo.value) {
+        updateCheckText.value = '暂时无法获取版本信息，请稍后重试'
+        updateCheckTone.value = 'muted'
+      } else {
+        releaseLoadFailed.value = true
+      }
       console.warn('读取助手发布信息失败：', error)
     }
   } finally {
@@ -941,7 +954,7 @@ watch(
       window.addEventListener('keydown', handleKeydown)
       updateCheckText.value = ''
       updateCheckTone.value = ''
-      loadReleaseInfo()
+      loadReleaseInfo({ refreshing: Boolean(releaseInfo.value) })
     } else {
       window.removeEventListener('keydown', handleKeydown)
       releaseFetchController?.abort()
@@ -1033,6 +1046,19 @@ onBeforeUnmount(() => {
 
 .guide-scroll::-webkit-scrollbar {
   width: 6px;
+  background: transparent;
+  border: 0;
+}
+
+.guide-scroll::-webkit-scrollbar-track,
+.guide-scroll::-webkit-scrollbar-track-piece,
+.guide-scroll::-webkit-scrollbar-button {
+  background: transparent;
+  border: 0;
+}
+
+.guide-scroll::-webkit-scrollbar-button {
+  display: none;
 }
 
 .guide-scroll::-webkit-scrollbar-thumb {

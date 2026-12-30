@@ -249,27 +249,160 @@ html[data-theme="dark"] body {
 
 
 /* ==========================================
-   完全隐藏全局滚动条（保留页面正常滚动功能）
+   全局滚动条：细圆角半透明胶囊，深浅主题各一套
    ========================================== */
 
-/* 1. WebKit 浏览器 (Chrome, Edge, Safari, Opera 等) */
-::-webkit-scrollbar {
+:root {
+  --scrollbar-thumb: rgba(108, 110, 128, 0.28);
+  --scrollbar-thumb-hover: rgba(108, 110, 128, 0.42);
+  --scrollbar-thumb-active: rgba(108, 110, 128, 0.55);
+  --scrollbar-track: transparent;
+}
+
+html[data-theme="dark"] {
+  --scrollbar-thumb: rgba(205, 205, 225, 0.24);
+  --scrollbar-thumb-hover: rgba(205, 205, 225, 0.38);
+  --scrollbar-thumb-active: rgba(205, 205, 225, 0.50);
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* WebKit (Chrome, Edge, Safari, Opera 等) */
+::-webkit-scrollbar,
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent !important;
+  border: 0 !important;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* 页面视口由 html/body 负责滚动，必须显式命中根滚动容器 */
+::-webkit-scrollbar-button,
+html::-webkit-scrollbar-button,
+body::-webkit-scrollbar-button {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
   background: transparent !important;
 }
 
-
-/* 2. Firefox 浏览器 */
-* {
-  scrollbar-width: none !important;
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece,
+html::-webkit-scrollbar-track,
+html::-webkit-scrollbar-track-piece,
+body::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track-piece {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
+::-webkit-scrollbar-thumb,
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb) !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background-clip: padding-box !important;
+}
 
-/* 3. IE / 旧版 Edge */
-body {
-  -ms-overflow-style: none !important;
+::-webkit-scrollbar-thumb:hover,
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover) !important;
+  background-clip: padding-box !important;
+}
+
+::-webkit-scrollbar-thumb:active,
+html::-webkit-scrollbar-thumb:active,
+body::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active) !important;
+  background-clip: padding-box !important;
+}
+
+::-webkit-scrollbar-corner,
+html::-webkit-scrollbar-corner,
+body::-webkit-scrollbar-corner {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+/* 根滚动容器改用全局悬浮滑块，彻底移除原生轨道与箭头 */
+html {
+  scrollbar-width: none;
+  scrollbar-color: transparent transparent;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.page-scrollbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 12px;
+  height: 100vh;
+  z-index: 10000;
+  pointer-events: none;
+  background: transparent;
+}
+
+.page-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12px;
+  min-height: 28px;
+  border-left: 4px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
+  background-clip: padding-box;
+  opacity: 0;
+  pointer-events: auto;
+  cursor: default;
+  touch-action: none;
+  transition: opacity 0.2s ease;
+}
+
+.page-scrollbar.is-visible .page-scrollbar-thumb {
+  opacity: 1;
+}
+
+html.is-touch-device .page-scrollbar-thumb {
+  transition: none;
+}
+
+.page-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+.page-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+/* 触屏与原生 App 沿用系统手势，不占用窄屏宽度 */
+html.is-touch-device * {
+  scrollbar-width: none;
+}
+
+html.is-touch-device::-webkit-scrollbar,
+html.is-touch-device *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* ==========================================
@@ -283,18 +416,23 @@ body {
 }
 .month-select-scroll::-webkit-scrollbar {
   display: block !important;
-  width: 11px !important;
-  height: 11px !important;
+  width: 6px !important;
+  height: 6px !important;
   background: transparent !important;
 }
-.month-select-scroll::-webkit-scrollbar-track {
-  background: color-mix(in srgb, var(--story-accent, #9588df) 10%, transparent) !important;
-  border-radius: 999px !important;
-  margin: 4px 0 !important;
+.month-select-scroll::-webkit-scrollbar-track,
+.month-select-scroll::-webkit-scrollbar-track-piece,
+.month-select-scroll::-webkit-scrollbar-button {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.month-select-scroll::-webkit-scrollbar-button {
+  display: none !important;
 }
 .month-select-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--story-accent, #9588df) 55%, #888) !important;
-  border: 2px solid transparent !important;
+  background: color-mix(in srgb, var(--story-accent, #9588df) 38%, transparent) !important;
+  border: 1px solid transparent !important;
   border-radius: 999px !important;
   background-clip: padding-box !important;
 }

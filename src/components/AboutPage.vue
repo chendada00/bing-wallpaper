@@ -5,7 +5,7 @@
       <h1>关于伴随·光影</h1>
       <p>
         一个收藏每日 Bing 壁纸的小项目：把每天路过眼前的一帧风景留下来，
-        也把它的故事、色彩和时令一起收进档案。
+        连同时令、色彩与故事一起收进档案。
       </p>
     </header>
 
@@ -14,7 +14,7 @@
       <div class="ab-intro-copy">
         <strong>Bing Wallpaper · 伴随·光影</strong>
         <span>
-          每日精选、月份归档、AI 视界与批量下载。网页、桌面插件与移动端应用共用同一份数据。
+          每日精选、月份归档、壁纸画廊、AI 视界与批量下载。网页、桌面插件与移动端应用共用同一份数据。
         </span>
       </div>
     </div>
@@ -33,14 +33,24 @@
           <p>解读壁纸背后的故事与画面意象，支持导出长图收藏。</p>
         </div>
         <div class="ab-feature">
+          <span class="ab-feature-icon" aria-hidden="true">▤</span>
+          <strong>壁纸画廊</strong>
+          <p>手机与电脑分类画廊，按标签和意象浏览，支持原图下载与一键设壁纸。</p>
+        </div>
+        <div class="ab-feature">
           <span class="ab-feature-icon" aria-hidden="true">▦</span>
           <strong>月份浏览</strong>
           <p>按年月回看全部历史壁纸，四季颜色对应不同月份。</p>
         </div>
         <div class="ab-feature">
+          <span class="ab-feature-icon" aria-hidden="true">◐</span>
+          <strong>色彩探索</strong>
+          <p>提取主色调与 HSV 颜色分布，按色彩发现喜欢的壁纸。</p>
+        </div>
+        <div class="ab-feature">
           <span class="ab-feature-icon" aria-hidden="true">⇩</span>
-          <strong>下载中心</strong>
-          <p>单张高清图、批量 ZIP 打包，以及壁纸助手安装入口。</p>
+          <strong>下载与设壁纸</strong>
+          <p>单张高清图、批量 ZIP；网页与 App 一键设桌面 / 锁屏，桌面助手支持多显示器按屏设置。</p>
         </div>
       </div>
     </section>
@@ -50,12 +60,12 @@
       <div class="ab-link-list">
         <a
           v-for="link in links"
-          :key="link.url"
-          :href="link.url"
-          target="_blank"
-          rel="noopener noreferrer"
+          :key="link.key"
+          :href="link.url || `#${link.view}`"
+          :target="link.url ? '_blank' : null"
+          :rel="link.url ? 'noopener noreferrer' : null"
           class="ab-link"
-          @click="openExternal($event, link.url)"
+          @click="handleLink($event, link)"
         >
           <span class="ab-link-mark" aria-hidden="true">{{ link.mark }}</span>
           <span class="ab-link-copy">
@@ -76,43 +86,75 @@
       >
         京ICP备2022017849号-4
       </a>
-      <span>© {{ currentYear }} 保留所有权利</span>
+      <div class="ab-footer-right">
+        <span v-if="appVersion" class="ab-version">App v{{ appVersion }}</span>
+        <span>© {{ currentYear }} 保留所有权利</span>
+      </div>
     </footer>
   </section>
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
 import { Browser } from '@capacitor/browser'
 import { isNativeApp } from '../utils/platform'
+import {
+  getInstalledAppVersion,
+  isAndroidNativeApp
+} from '../utils/appUpdate'
+
+const emit = defineEmits(['navigate'])
 
 const currentYear = new Date().getFullYear()
+const appVersion = ref('')
 
 const links = [
   {
+    key: 'gallery',
+    mark: 'G',
+    title: '壁纸画廊',
+    desc: '手机与电脑壁纸分类浏览（站内入口）',
+    view: 'gallery'
+  },
+  {
+    key: 'wallpaper',
     mark: 'W',
     title: 'bing-wallpaper',
     desc: '网站前端与页面交互（当前项目）',
     url: 'https://github.com/chendada00/bing-wallpaper'
   },
   {
+    key: 'data',
     mark: 'D',
     title: 'bing-data',
     desc: '历史数据与处理脚本',
     url: 'https://bing-data.xn--xpqp35o.cn/'
   },
   {
+    key: 'uhd',
     mark: 'U',
     title: 'bing-uhd',
     desc: '高清壁纸原图资源',
     url: 'https://bing-uhd.xn--xpqp35o.cn/'
   },
   {
+    key: 'author',
     mark: 'B',
     title: '伴随的主页',
     desc: '更多项目与记录',
     url: 'https://www.xn--xpqp35o.cn/'
   }
 ]
+
+function handleLink(event, link) {
+  if (link.view) {
+    event.preventDefault()
+    emit('navigate', link.view)
+    return
+  }
+
+  openExternal(event, link.url)
+}
 
 async function openExternal(event, url) {
   if (!isNativeApp()) return
@@ -125,6 +167,17 @@ async function openExternal(event, url) {
     window.open(url, '_blank', 'noopener')
   }
 }
+
+onMounted(async () => {
+  if (!isAndroidNativeApp()) return
+
+  try {
+    const info = await getInstalledAppVersion()
+    if (info?.version) appVersion.value = info.version
+  } catch (error) {
+    console.warn('读取 App 版本失败:', error)
+  }
+})
 </script>
 
 <style scoped>
@@ -346,6 +399,24 @@ async function openExternal(event, url) {
   font-size: 11px;
 }
 
+.ab-footer-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.ab-version {
+  padding: 2px 8px;
+  border: 1px solid rgba(110, 96, 170, 0.2);
+  border-radius: 999px;
+  background: rgba(149, 136, 223, 0.1);
+  color: #6e60aa;
+  font-size: 10px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .ab-footer a {
   color: inherit;
   text-decoration: none;
@@ -402,6 +473,12 @@ html[data-theme="dark"] .ab-link-mark {
 
 html[data-theme="dark"] .ab-footer {
   border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme="dark"] .ab-version {
+  border-color: rgba(178, 158, 245, 0.28);
+  background: rgba(178, 158, 245, 0.14);
+  color: #c7b5ff;
 }
 
 html[data-theme="dark"] .ab-footer a:hover {

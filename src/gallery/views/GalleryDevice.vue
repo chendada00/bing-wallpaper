@@ -3,12 +3,13 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import GalleryDaySection from '../components/GalleryDaySection.vue'
 import { useGalleryData } from '../composables/useGalleryData'
 import { useViewer } from '../composables/useViewer'
+import { mountCustomScrollbar } from '../../utils/customScrollbar'
 
 const props = defineProps({
   device: { type: String, required: true }
 })
 
-const { overview, loadDeviceIndex, loadBatch, error } = useGalleryData()
+const { overview, loadOverview, loadDeviceIndex, loadBatch, error } = useGalleryData()
 const { open } = useViewer()
 const emit = defineEmits(['switch-device'])
 
@@ -186,34 +187,127 @@ const activeTag = ref('')
 
 const label = computed(() => (props.device === 'phone' ? '手机' : '电脑'))
 
+/*
+ * 筛选区与 AI 视界对齐：搜索行常驻，标签收进可折叠面板。
+ * 触屏（App / 移动浏览器）默认收起，让壁纸直接进入首屏；桌面端默认展开。
+ */
+const filtersOpen = ref(!isTouchDevice)
+const categoriesRef = ref(null)
+let scrollbarCleanup = null
+
+/*
+ * 标签配色与 AI 视界一致：每个标签取首次出现那张壁纸的主色，
+ * 再把灰度/过暗过亮收敛到可读区间，深浅主题都能看清且各不相同。
+ */
+function tagAccent(hex) {
+  const raw = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim())
+  if (!raw) return '#9588df'
+
+  const n = parseInt(raw[1], 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const d = max - min
+  const l = (max + min) / 2
+
+  let h = 0
+  let s = 0
+  if (d) {
+    s = d / (1 - Math.abs(2 * l - 1))
+    if (max === r) h = ((g - b) / d) % 6
+    else if (max === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+    h = (h * 60 + 360) % 360
+  }
+
+  /* 灰图给一个稳定色相，避免一整排灰扑扑的胶囊 */
+  if (s < 0.28) {
+    let hash = 0
+    for (const ch of String(hex || '')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+    h = hash % 360
+  }
+  s = Math.min(Math.max(s, 0.45), 0.72)
+  const light = Math.min(Math.max(l, 0.46), 0.62)
+  return `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(light * 100)}%)`
+}
+
 const popularTags = computed(() => {
   const counter = new Map()
+  const accentByTag = new Map()
   for (const item of allItems.value) {
     for (const tag of item.tags || []) {
       counter.set(tag, (counter.get(tag) || 0) + 1)
+      if (!accentByTag.has(tag)) accentByTag.set(tag, tagAccent(item.dominantColor))
     }
   }
   return [...counter.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([tag]) => tag)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+    .map(([tag, count]) => ({ tag, count, accent: accentByTag.get(tag) || '#9588df' }))
 })
 
-/*
- * 标签配色：按标签名做 hash 得到固定色相，再用黄金角把相邻标签拉开，
- * 避免一串标签挤在同一个色系里。饱和度/亮度压得比较低，只做淡彩点缀。
- */
-const GOLDEN_ANGLE = 137.508
-
-function tagStyle(tag, index = 0) {
-  let hash = 2166136261
-  for (const ch of String(tag)) {
-    hash ^= ch.charCodeAt(0)
-    hash = Math.imul(hash, 16777619)
-  }
-  const jitter = (hash >>> 0) % 47
-  return { '--tag-hue': Math.round((index * GOLDEN_ANGLE + jitter) % 360) }
+/* 与 AI 视界相同：三行独立 flex 行，chip 按自身内容宽度排布，不互相撑出空白 */
+function splitRows(list) {
+  const rows = [[], [], []]
+  list.forEach((entry, index) => rows[index % 3].push(entry))
+  return rows
 }
+const tagRows = computed(() => splitRows(popularTags.value))
+
+/* 与 AI 视界 chipStyle 同样的底色浓度归一化；字号统一，不随热度变化 */
+function chipStyle(entry, entries) {
+  const max = Math.max(entries[0]?.count || 1, 1)
+  const weight = Math.min(1, 0.45 + entry.count / max * 0.55)
+  return {
+    '--tile-accent': entry.accent,
+    '--tile-strength': `${Math.round(9 + weight * 10)}%`
+  }
+}
+
+const hasFilter = computed(() => Boolean(activeTag.value || keyword.value.trim()))
+
+function clearFilters() {
+  keyword.value = ''
+  activeTag.value = ''
+}
+
+function syncTagScrollbar() {
+  scrollbarCleanup?.()
+  scrollbarCleanup = null
+  const root = categoriesRef.value
+  if (!root || !filtersOpen.value) return
+  root.querySelectorAll('.filter-tags-scroll').forEach(el => {
+    scrollbarCleanup = mountCustomScrollbar(el, 'var(--gal-accent)')
+  })
+}
+
+/*
+ * 桌面端把竖向滚轮映射成标签区横向滚动；触屏直接放行，
+ * 避免筛选区域吞掉 App 端的上下滑动。
+ */
+function onFilterWheel(event) {
+  if (
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    document.documentElement.classList.contains('is-touch-device')
+  ) return
+
+  const scope = event.target?.closest?.('.filter-tags-scroll')
+  if (!scope || scope.scrollWidth <= scope.clientWidth) return
+
+  const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+  const delta = horizontal ? event.deltaX : event.deltaY
+  if (!delta) return
+  const unit = event.deltaMode === 1 ? 16 : 1
+  const max = scope.scrollWidth - scope.clientWidth
+  const next = scope.scrollLeft + delta * unit
+
+  if ((delta < 0 && scope.scrollLeft <= 0) || (delta > 0 && scope.scrollLeft >= max)) return
+  event.preventDefault()
+  scope.scrollLeft = Math.min(Math.max(next, 0), max)
+}
+
+watch([filtersOpen, popularTags], () => nextTick(syncTagScrollbar))
 
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -229,11 +323,13 @@ const filtered = computed(() => {
   })
 })
 
-async function init() {
+async function init({ preserveFilters = false } = {}) {
   loading.value = true
   error.value = ''
-  keyword.value = ''
-  activeTag.value = ''
+  if (!preserveFilters) {
+    keyword.value = ''
+    activeTag.value = ''
+  }
   resetGalleryQueue()
   try {
     const index = await loadDeviceIndex(props.device)
@@ -248,6 +344,14 @@ async function init() {
     loading.value = false
   }
 }
+
+/* 下拉刷新：清掉总览 / 索引 / 批次缓存后重取，保留用户当前的搜索与标签筛选 */
+async function refresh() {
+  await loadOverview(true)
+  await init({ preserveFilters: true })
+}
+
+defineExpose({ refresh })
 
 async function fill(upto) {
   const selected = batches.value.slice(0, upto)
@@ -281,7 +385,7 @@ function toggleTag(tag) {
   activeTag.value = activeTag.value === tag ? '' : tag
 }
 
-watch(() => props.device, init)
+watch(() => props.device, () => init())
 watch([keyword, activeTag], () => {
   resetGalleryQueue()
   nextTick(fillGalleryQueue)
@@ -289,10 +393,13 @@ watch([keyword, activeTag], () => {
 
 onMounted(() => {
   init()
+  nextTick(syncTagScrollbar)
   window.addEventListener('scroll', handleGalleryScroll, { passive: true })
 })
 
 onUnmounted(() => {
+  scrollbarCleanup?.()
+  scrollbarCleanup = null
   window.removeEventListener('scroll', handleGalleryScroll)
   if (galleryScrollFrame !== null) {
     cancelAnimationFrame(galleryScrollFrame)
@@ -322,51 +429,92 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <!-- 设备切换 + 搜索融合为一条筛选栏 -->
-    <div class="gal-filter-bar">
-      <nav class="gal-segment" aria-label="设备分类">
+    <!-- 筛选区：与 AI 视界同一套容器 / 搜索 / 折叠标签结构 -->
+    <section class="gal-filter">
+      <div class="filter-row">
+        <nav class="gal-segment" aria-label="设备分类">
+          <button
+            v-for="tab in deviceTabs"
+            :key="tab.key"
+            type="button"
+            class="gal-segment-item"
+            :class="{ active: device === tab.key }"
+            @click="emit('switch-device', tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        </nav>
+
+        <label class="filter-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.2-3.2" stroke-linecap="round" />
+          </svg>
+          <input
+            v-model="keyword"
+            type="search"
+            placeholder="搜索标签…"
+            aria-label="搜索标签"
+          />
+        </label>
+
         <button
-          v-for="tab in deviceTabs"
-          :key="tab.key"
+          v-if="hasFilter"
           type="button"
-          class="gal-segment-item"
-          :class="{ active: device === tab.key }"
-          @click="emit('switch-device', tab.key)"
+          class="filter-clear"
+          @click="clearFilters"
         >
-          {{ tab.label }}
+          清除筛选
         </button>
-      </nav>
 
-      <span class="gal-filter-divider" aria-hidden="true" />
+        <button
+          v-if="popularTags.length"
+          type="button"
+          class="filter-toggle"
+          :class="{ open: filtersOpen }"
+          :aria-expanded="filtersOpen"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h16M7 12h10M10 18h4" />
+          </svg>
+          <span>标签</span>
+          <span v-if="activeTag" class="filter-toggle-count">1</span>
+          <svg class="filter-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </div>
 
-      <label class="gal-search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.2-3.2" stroke-linecap="round" />
-        </svg>
-        <input
-          v-model="keyword"
-          type="search"
-          class="filter-search"
-          placeholder="搜索标签…"
-          aria-label="搜索标签"
-        />
-      </label>
-    </div>
-
-    <div v-if="popularTags.length" class="tag-row">
-      <button
-        v-for="(tag, i) in popularTags"
-        :key="tag"
-        type="button"
-        class="filter-chip tag-chip"
-        :class="{ active: activeTag === tag }"
-        :style="tagStyle(tag, i)"
-        @click="toggleTag(tag)"
+      <div
+        v-if="filtersOpen && popularTags.length"
+        ref="categoriesRef"
+        class="filter-categories"
+        @wheel="onFilterWheel"
       >
-        {{ tag }}
-      </button>
-    </div>
+        <div class="filter-tags-scroll">
+          <div class="filter-tags">
+            <div v-for="(row, rowIndex) in tagRows" :key="rowIndex" class="filter-tags-row">
+              <button
+                v-for="entry in row"
+                :key="entry.tag"
+                type="button"
+                class="filter-chip mood-chip"
+                :class="{ active: activeTag === entry.tag }"
+                :style="chipStyle(entry, popularTags)"
+                :aria-pressed="activeTag === entry.tag"
+                :aria-label="`${entry.tag} · ${entry.count} 张`"
+                @click="toggleTag(entry.tag)"
+              >{{ entry.tag }}<span class="chip-count">{{ entry.count }}</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p v-if="hasFilter" class="filter-result">
+        筛选出 <strong>{{ filtered.length }}</strong> 张壁纸
+      </p>
+    </section>
 
     <div v-if="error" class="state-box">
       <p>{{ error }}</p>
@@ -505,142 +653,271 @@ onUnmounted(() => {
   line-height: 1.9;
 }
 
-/* 设备切换 + 搜索融合为一条胶囊筛选栏，标签后跟约数（如「手机 200+」） */
-.gal-filter-bar {
+/* 筛选区：与 AI 视界 .gallery-filter 完全同一套容器 / 间距 / 圆角 / 尺寸 */
+.gal-filter {
+  /* 与 AI 视界 --story-accent 同色，两页切换时筛选区配色连贯 */
+  --gal-accent: #9588df;
+  --gal-accent-soft: rgba(149, 136, 223, 0.11);
+  --gal-surface-strong: rgba(255, 255, 255, 0.78);
+  margin: 28px 0 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--gal-border);
+  border-radius: 16px;
+  background: var(--gal-elevated);
+  max-width: 100%;
+  min-width: 0;
+}
+html[data-theme='dark'] .gal-filter {
+  --gal-surface-strong: rgba(30, 30, 34, 0.82);
+}
+/* 触屏端 backdrop-filter 已全局关闭，仅桌面端声明，避免 WebView 合成闪屏 */
+html:not(.is-touch-device) .gal-filter {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.filter-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 5px 16px 5px 5px;
-  margin-bottom: 14px;
-  border-radius: 999px;
-  border: 1px solid var(--gal-border);
-  background: var(--gal-elevated);
-  box-shadow: var(--gal-shadow-sm);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.gal-filter-bar:focus-within {
-  border-color: var(--gal-accent);
-  box-shadow: 0 0 0 3px var(--gal-accent-soft);
-}
+
+/* 设备分段控件：与 AI 视界的操作项等高、同圆角 */
 .gal-segment {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 3px;
+  border: 1px solid var(--gal-border);
+  border-radius: 10px;
+  background: var(--gal-surface-strong);
 }
 .gal-segment-item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 32px;
-  padding: 0 13px;
+  height: 30px;
+  padding: 0 11px;
   border: none;
-  border-radius: 999px;
+  border-radius: 7px;
   background: transparent;
   color: var(--gal-muted);
+  font: inherit;
   font-size: 12px;
-  cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 .gal-segment-item:hover { color: var(--gal-text); }
 .gal-segment-item.active {
-  background: var(--gal-soft);
+  background: color-mix(in srgb, var(--gal-accent) 18%, transparent);
   color: var(--gal-text);
-  font-weight: 500;
-  box-shadow: var(--gal-shadow-sm);
-}
-.gal-filter-divider {
-  width: 1px;
-  height: 20px;
-  flex-shrink: 0;
-  background: var(--gal-border);
-}
-.gal-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 200px;
-  width: 200px;
-  min-width: 0;
-  color: var(--gal-faint);
-}
-.gal-search svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
+  font-weight: 600;
 }
 .filter-search {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--gal-text);
-  font-size: 13px;
-  outline: none;
-}
-.filter-search::placeholder { color: var(--gal-faint); }
-
-.filter-chip {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--gal-muted);
-  background: transparent;
-  transition: background-color 0.25s ease, color 0.25s ease;
-  white-space: nowrap;
-}
-
-.filter-chip:hover {
-  color: var(--gal-text);
-}
-
-.filter-chip.active {
-  color: var(--gal-text);
-  background: var(--gal-elevated);
-  box-shadow: var(--gal-shadow-sm);
-}
-
-.tag-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 28px;
+  flex: 1 1 240px;
+  min-height: 38px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--gal-border);
+  border-radius: 10px;
+  background: var(--gal-surface-strong);
+}
+.filter-search svg { width: 16px; height: 16px; flex: 0 0 auto; opacity: 0.5; }
+.filter-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.filter-search input::placeholder { color: var(--gal-muted); }
+
+.filter-clear,
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--gal-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--gal-muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.filter-clear { padding: 0 14px; }
+.filter-clear:hover,
+.filter-toggle:hover { color: var(--gal-text); }
+.filter-toggle svg { width: 14px; height: 14px; flex: 0 0 14px; }
+.filter-toggle-chevron { transition: transform 0.22s ease; opacity: 0.7; }
+.filter-toggle.open {
+  color: var(--gal-text);
+  border-color: color-mix(in srgb, var(--gal-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--gal-accent) 8%, transparent);
+}
+.filter-toggle.open .filter-toggle-chevron { transform: rotate(180deg); }
+.filter-toggle-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--gal-accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
 }
 
-/* 每个标签由自己的色相生成一组低饱和淡彩，深浅主题各一套 */
-.tag-chip {
-  padding: 5px 12px;
-  color: hsla(var(--tag-hue), 36%, 32%, 1);
-  background: hsla(var(--tag-hue), 46%, 92%, 0.7);
-  border: 1px solid hsla(var(--tag-hue), 38%, 74%, 0.5);
+/* 折叠标签面板：与 AI 视界同款三行横向延伸 + 自定义主色粗滚动条 */
+.filter-categories {
+  margin-top: 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--gal-border);
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
+.filter-tags-wrap {
+  position: relative;
+  margin-top: 10px;
+}
+.filter-tags-scroll {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* 不设 overscroll-behavior: contain，触屏上下滑可正常传递给页面 */
+  padding: 2px 2px 12px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.filter-tags-scroll::-webkit-scrollbar { display: none; }
 
-.tag-chip:hover {
-  color: hsla(var(--tag-hue), 42%, 26%, 1);
-  background: hsla(var(--tag-hue), 50%, 87%, 0.85);
+/* 两侧渐隐遮罩，提示还有更多标签可横向滑动 */
+.filter-tags-wrap::before,
+.filter-tags-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 16px;
+  width: 22px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
 }
+.filter-tags-wrap::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--gal-elevated), transparent);
+}
+.filter-tags-wrap::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--gal-elevated), transparent);
+}
+.filter-tags-wrap.can-scroll-left::before,
+.filter-tags-wrap.can-scroll-right::after { opacity: 1; }
 
-.tag-chip.active {
-  color: hsla(var(--tag-hue), 44%, 26%, 1);
-  background: hsla(var(--tag-hue), 56%, 84%, 0.92);
-  border-color: hsla(var(--tag-hue), 46%, 62%, 0.75);
+/* mountCustomScrollbar 动态注入，不带 scoped 属性 */
+:global(.h-scrollbar) {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gal-text) 12%, transparent);
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
 }
+:global(.h-scrollbar.visible) { opacity: 1; pointer-events: auto; }
+:global(.h-scrollbar-thumb) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  min-width: 40px;
+  border-radius: 999px;
+  background: var(--scroll-accent, var(--gal-accent));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  transition: transform 0.06s linear, width 0.12s ease;
+}
+:global(.h-scrollbar.dragging .h-scrollbar-thumb) { filter: brightness(1.08); }
 
-html[data-theme='dark'] .tag-chip {
-  color: hsla(var(--tag-hue), 50%, 76%, 1);
-  background: hsla(var(--tag-hue), 30%, 28%, 0.58);
-  border-color: hsla(var(--tag-hue), 30%, 46%, 0.5);
+/* 与 AI 视界完全一致：三行独立 flex，chip 宽度只跟自身内容走，不预留空格 */
+.filter-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: max-content;
+  padding: 2px 0;
 }
-
-html[data-theme='dark'] .tag-chip:hover,
-html[data-theme='dark'] .tag-chip.active {
-  color: hsla(var(--tag-hue), 58%, 82%, 1);
-  background: hsla(var(--tag-hue), 36%, 34%, 0.8);
-  border-color: hsla(var(--tag-hue), 36%, 56%, 0.7);
+.filter-tags-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
 }
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--gal-border);
+  border-radius: 999px;
+  color: var(--gal-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.mood-chip {
+  border-color: color-mix(in srgb, var(--tile-accent, var(--gal-accent)) 30%, var(--gal-border));
+  background: color-mix(in srgb, var(--tile-accent, var(--gal-accent)) var(--tile-strength, 14%), var(--gal-elevated));
+  font-size: 11px;
+}
+.mood-chip:hover {
+  color: var(--gal-text);
+  background: color-mix(in srgb, var(--tile-accent, var(--gal-accent)) 26%, var(--gal-elevated));
+}
+.mood-chip.active {
+  border-color: var(--tile-accent, var(--gal-accent));
+  background: color-mix(in srgb, var(--tile-accent, var(--gal-accent)) 34%, var(--gal-elevated));
+  color: var(--gal-text);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tile-accent, var(--gal-accent)) 20%, transparent);
+}
+.chip-count {
+  margin-left: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--tile-accent, var(--gal-accent)) 60%, var(--gal-text));
+}
+.filter-result {
+  margin: 14px 0 0;
+  font-size: 11px;
+  color: var(--gal-muted);
+}
+.filter-result strong { color: var(--gal-text); font-weight: 600; }
 
 .state-box {
   padding: 64px 24px;
@@ -728,41 +1005,12 @@ html[data-theme='dark'] .tag-chip.active {
   40% { opacity: 1; transform: scale(1); }
 }
 
-@media (max-width: 768px) {
-  .gal-filter-bar {
-    width: 100%;
-    gap: 8px;
-    padding: 4px 12px 4px 4px;
-    margin-bottom: 10px;
-  }
-  .gal-segment-item {
-    height: 30px;
-    padding: 0 10px;
-  }
-  .gal-search { flex: 1 1 auto; width: auto; gap: 6px; }
-  .gal-search svg { width: 14px; height: 14px; }
-  .filter-search { font-size: 12px; }
-  /* 标签改成单行横向滚动，避免换好几行把壁纸往下挤 */
-  .tag-row {
-    flex-wrap: nowrap;
-    max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    margin-bottom: 20px;
-    padding-bottom: 2px;
-  }
-  .tag-row::-webkit-scrollbar {
-    display: none;
-  }
-  .tag-chip {
-    flex: 0 0 auto;
-  }
-}
-
 @media (max-width: 640px) {
-  /* 与 AI 视界移动端标题区间距保持一致 */
+  /* 与 AI 视界移动端标题 / 筛选区间距保持一致 */
   .gal-intro { padding: 30px 0 18px; }
   .gal-title-count { margin-left: 8px; }
+  .gal-filter { padding: 14px; }
+  .filter-row { gap: 8px; }
+  .filter-search { flex: 1 1 160px; }
 }
 </style>

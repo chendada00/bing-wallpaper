@@ -33,9 +33,12 @@ watch(
 
 const src = computed(() => props.item.url)
 
-const ratio = computed(() => {
-  const { width, height } = props.item
-  return width > 0 && height > 0 ? `${width} / ${height}` : '3 / 4'
+const mediaStyle = computed(() => {
+  const w = Number(props.item.width) || 3
+  const h = Number(props.item.height) || 4
+  return {
+    aspectRatio: `${w} / ${h}`
+  }
 })
 
 const visibleTags = computed(() => (props.item.tags || []).slice(0, 3))
@@ -70,7 +73,7 @@ function onImageError() {
     :style="{ backgroundColor: dominantTint(item.dominantColor, 0.72) }"
     @click="emit('open', item)"
   >
-    <div class="gal-card-media" :style="{ aspectRatio: ratio }">
+    <div class="gal-card-media" :style="mediaStyle">
       <img
         v-if="item.base64"
         class="gal-placeholder"
@@ -130,11 +133,10 @@ function onImageError() {
   transform: translate3d(0, -5px, 0);
 }
 
-/* 超长竖图在列表里限制高度，避免单张图把瀑布流拉出突兀长条 */
+/* 卡片始终满列并按原图宽高比展示，既不留侧边空白，也不裁掉竖图上下内容 */
 .gal-card-media {
   position: relative;
   width: 100%;
-  max-height: 520px;
   overflow: hidden;
 }
 
@@ -145,7 +147,7 @@ function onImageError() {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 35%;
+  object-position: center;
 }
 
 /*
@@ -254,9 +256,6 @@ html.is-touch-device .gal-card-info {
 }
 
 @media (max-width: 720px) {
-  .gal-card-media {
-    max-height: 380px;
-  }
   .gal-card-info {
     left: 10px;
     right: 10px;

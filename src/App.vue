@@ -303,6 +303,90 @@
                 </div>
               </Transition>
             </div>
+
+            <!-- 主题切换 / 导航显隐：桌面端直接排在顶栏右侧，手机与 App 收进「更多」面板 -->
+            <button
+              type="button"
+              class="chrome-menu-item theme-menu-item"
+              :aria-label="themeButtonLabel"
+              :aria-pressed="isDark"
+              :title="isTouchDevice ? null : themeButtonTitle"
+              @click="toggleTheme"
+            >
+              <!-- 跟随系统：半日半月 -->
+              <svg
+                v-if="themeMode === 'system'"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="8" />
+                <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
+              </svg>
+              <!-- 手动深色：月亮 -->
+              <svg
+                v-else-if="themeMode === 'dark'"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5 8.6 8.6 0 1 0 20.5 14.3Z" />
+              </svg>
+              <!-- 手动浅色：太阳 -->
+              <svg
+                v-else
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4.2" />
+                <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+              </svg>
+              <span class="chrome-menu-copy">
+                <strong>外观主题</strong>
+                <small>{{ themeModeLabel }}</small>
+              </span>
+            </button>
+
+            <button
+              v-if="!viewerVisible"
+              type="button"
+              class="chrome-menu-item chrome-hide-item"
+              :aria-label="chromeHidden ? '显示顶部和底部导航' : '隐藏顶部和底部导航'"
+              :aria-pressed="chromeHidden"
+              :title="isTouchDevice ? null : chromeMenuLabel"
+              @click="toggleChrome"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" />
+                <circle cx="12" cy="12" r="2.8" />
+                <path v-if="chromeHidden" d="M4 4 20 20" />
+              </svg>
+              <span class="chrome-menu-copy">
+                <strong>{{ chromeMenuLabel }}</strong>
+                <small>沉浸浏览</small>
+              </span>
+            </button>
             </div>
 
 
@@ -352,7 +436,10 @@
         />
 
         <!-- 壁纸画廊：顶栏 / 底栏仍由主站提供，只替换中间内容区 -->
-        <GalleryPanel v-else-if="transitionView === 'gallery'" />
+        <GalleryPanel
+          v-else-if="transitionView === 'gallery'"
+          ref="galleryPanelRef"
+        />
 
         <!-- 月份归档导航：胶囊面包屑 -->
         <nav
@@ -686,112 +773,44 @@
     />
 
     <!--
-      右下角悬浮控件组：
-      1. 主题切换（跟随系统 / 深色 / 浅色）
-      2. 顶部底栏显隐
-      两个按钮同一列、同一种玻璃质感，视觉上是一组，不额外抢占版面。
-      查看大图时只保留主题按钮（沉浸模式下导航按钮无意义）。
+      沉浸模式恢复把手：主题与导航显隐已收进顶部「更多」面板，
+      导航收起后只在屏幕右缘留一条极淡细竖条，点一下即可恢复，不悬浮占画面。
+      App 端沿用零动画策略，不声明过渡与模糊合成层，避免 WebView 闪屏。
     -->
-    <div
-      class="floating-controls"
-      :class="{ 'is-viewer': viewerVisible }"
-    >
-      <button
-        type="button"
-        class="chrome-toggle theme-toggle"
-        :class="`is-${themeMode}`"
-        :aria-label="themeButtonLabel"
-        :aria-pressed="isDark"
-        :data-tip="themeButtonTitle"
-        @click="toggleTheme"
+    <button
+      v-if="chromeHidden && !viewerVisible"
+      type="button"
+      class="chrome-restore-handle"
+      aria-label="显示顶部和底部导航"
+      :title="isTouchDevice ? null : '显示导航栏'"
+      @click="toggleChrome"
+    />
+
+    <!-- 全局页面滚动条：挂到 body，避免应用容器的层级/裁切影响 -->
+    <Teleport to="body">
+      <div
+        v-if="pageScrollbarMetrics.visible"
+        class="page-scrollbar"
+        :class="{ 'is-visible': pageScrollbarActive }"
+        aria-hidden="true"
+        @mouseenter="showPageScrollbar"
+        @mouseleave="schedulePageScrollbarHide"
       >
-        <!-- 跟随系统：半日半月 -->
-        <svg
-          v-if="themeMode === 'system'"
-          viewBox="0 0 24 24"
-          width="21"
-          height="21"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="8" />
-          <path
-            d="M12 4a8 8 0 0 1 0 16Z"
-            fill="currentColor"
-            stroke="none"
-          />
-        </svg>
-
-        <!-- 手动深色：月亮 -->
-        <svg
-          v-else-if="themeMode === 'dark'"
-          viewBox="0 0 24 24"
-          width="21"
-          height="21"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5 8.6 8.6 0 1 0 20.5 14.3Z" />
-        </svg>
-
-        <!-- 手动浅色：太阳 -->
-        <svg
-          v-else
-          viewBox="0 0 24 24"
-          width="21"
-          height="21"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="4.2" />
-          <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
-        </svg>
-      </button>
-
-      <button
-        v-if="!viewerVisible"
-        type="button"
-        class="chrome-toggle"
-        :class="{ 'is-collapsed': chromeHidden }"
-        :aria-label="chromeHidden ? '显示顶部和底部导航' : '隐藏顶部和底部导航'"
-        :aria-pressed="chromeHidden"
-        :data-tip="chromeHidden ? '显示导航栏' : '隐藏导航栏'"
-        @click="toggleChrome"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path
-            d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"
-          />
-          <circle cx="12" cy="12" r="2.8" />
-          <path
-            v-if="chromeHidden"
-            d="M4 4 20 20"
-          />
-        </svg>
-      </button>
-    </div>
+        <div
+          ref="pageScrollbarThumbRef"
+          class="page-scrollbar-thumb"
+          :style="{
+            height: pageScrollbarMetrics.height + 'px',
+            transform: 'translateY(' + pageScrollbarMetrics.top + 'px)'
+          }"
+          @pointerdown="handlePageScrollbarPointerDown"
+          @pointermove="handlePageScrollbarPointerMove"
+          @pointerup="handlePageScrollbarPointerUp"
+          @pointercancel="handlePageScrollbarPointerUp"
+          @lostpointercapture="handlePageScrollbarPointerUp"
+        />
+      </div>
+    </Teleport>
 
   </div>
 </template>
@@ -881,6 +900,156 @@ const nativeApp = isAppEnvironment()
 const bulkDownloadRef = ref(null)
 const siteFooterRef = ref(null)
 const storyGalleryRef = ref(null)
+const galleryPanelRef = ref(null)
+
+/* 全局页面滚动条：只显示悬浮滑块，不渲染轨道和上下按钮 */
+const pageScrollbarThumbRef = ref(null)
+const pageScrollbarMetrics = ref({ visible: false, top: 0, height: 0 })
+const pageScrollbarActive = ref(true)
+let pageScrollbarFrame = null
+let pageScrollbarDrag = null
+let pageScrollbarHideTimer = null
+let pageScrollbarObserver = null
+let pageScrollbarMutationObserver = null
+
+function schedulePageScrollbarHide() {
+  if (pageScrollbarHideTimer !== null) {
+    window.clearTimeout(pageScrollbarHideTimer)
+    pageScrollbarHideTimer = null
+  }
+  if (pageScrollbarDrag) return
+  pageScrollbarHideTimer = window.setTimeout(() => {
+    pageScrollbarActive.value = false
+    pageScrollbarHideTimer = null
+  }, 3000)
+}
+
+function showPageScrollbar() {
+  pageScrollbarActive.value = true
+  schedulePageScrollbarHide()
+}
+
+function handlePageScrollbarActivity() {
+  showPageScrollbar()
+  queuePageScrollbarUpdate()
+}
+
+function handlePageScrollbarEdgeMove(event) {
+  if (event.clientX >= window.innerWidth - 14) showPageScrollbar()
+}
+
+function queuePageScrollbarUpdate() {
+  if (pageScrollbarFrame !== null) return
+  pageScrollbarFrame = window.requestAnimationFrame(() => {
+    pageScrollbarFrame = null
+    updatePageScrollbar()
+  })
+}
+
+function updatePageScrollbar() {
+  const scroller = document.scrollingElement || document.documentElement
+  const viewportHeight = window.innerHeight
+  const scrollRange = Math.max(0, scroller.scrollHeight - viewportHeight)
+
+  if (scrollRange <= 0) {
+    pageScrollbarMetrics.value = { visible: false, top: 0, height: 0 }
+    return
+  }
+
+  const thumbHeight = Math.max(28, (viewportHeight / scroller.scrollHeight) * viewportHeight)
+  const travel = Math.max(0, viewportHeight - thumbHeight)
+  pageScrollbarMetrics.value = {
+    visible: true,
+    top: travel * (scroller.scrollTop / scrollRange),
+    height: thumbHeight
+  }
+}
+
+function handlePageScrollbarPointerDown(event) {
+  if (event.button !== 0) return
+  const scroller = document.scrollingElement || document.documentElement
+  pageScrollbarDrag = {
+    pointerId: event.pointerId,
+    startY: event.clientY,
+    startTop: scroller.scrollTop,
+    scrollRange: Math.max(1, scroller.scrollHeight - window.innerHeight),
+    travel: Math.max(1, window.innerHeight - pageScrollbarMetrics.value.height),
+    previousScrollBehavior: scroller.style.scrollBehavior
+  }
+  /* 拖动必须即时跟手，不能被 html 的 scroll-behavior: smooth 反复接管 */
+  scroller.style.scrollBehavior = 'auto'
+  showPageScrollbar()
+  event.currentTarget.setPointerCapture(event.pointerId)
+  event.preventDefault()
+}
+
+function handlePageScrollbarPointerMove(event) {
+  if (!pageScrollbarDrag || event.pointerId !== pageScrollbarDrag.pointerId) return
+  const scroller = document.scrollingElement || document.documentElement
+  const deltaY = event.clientY - pageScrollbarDrag.startY
+  const nextScrollTop = pageScrollbarDrag.startTop +
+    (deltaY / pageScrollbarDrag.travel) * pageScrollbarDrag.scrollRange
+  window.scrollTo(0, nextScrollTop)
+}
+
+function handlePageScrollbarPointerUp(event) {
+  if (!pageScrollbarDrag || event.pointerId !== pageScrollbarDrag.pointerId) return
+  const scroller = document.scrollingElement || document.documentElement
+  scroller.style.scrollBehavior = pageScrollbarDrag.previousScrollBehavior
+  pageScrollbarDrag = null
+  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+    event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+  schedulePageScrollbarHide()
+  queuePageScrollbarUpdate()
+}
+
+onMounted(() => {
+  updatePageScrollbar()
+  showPageScrollbar()
+  window.addEventListener('scroll', handlePageScrollbarActivity, { passive: true })
+  window.addEventListener('wheel', handlePageScrollbarActivity, { passive: true })
+  window.addEventListener('resize', handlePageScrollbarActivity)
+  window.addEventListener('load', handlePageScrollbarActivity)
+  window.addEventListener('pointermove', handlePageScrollbarEdgeMove, { passive: true })
+  if ('ResizeObserver' in window) {
+    pageScrollbarObserver = new ResizeObserver(queuePageScrollbarUpdate)
+    pageScrollbarObserver.observe(document.body)
+    pageScrollbarObserver.observe(document.documentElement)
+  }
+  if ('MutationObserver' in window) {
+    pageScrollbarMutationObserver = new MutationObserver(queuePageScrollbarUpdate)
+    pageScrollbarMutationObserver.observe(document.body, {
+      childList: true,
+      subtree: true
+    })
+  }
+})
+
+onBeforeUnmount(() => {
+  if (pageScrollbarDrag) {
+    const scroller = document.scrollingElement || document.documentElement
+    scroller.style.scrollBehavior = pageScrollbarDrag.previousScrollBehavior
+    pageScrollbarDrag = null
+  }
+  if (pageScrollbarFrame !== null) {
+    window.cancelAnimationFrame(pageScrollbarFrame)
+    pageScrollbarFrame = null
+  }
+  if (pageScrollbarHideTimer !== null) {
+    window.clearTimeout(pageScrollbarHideTimer)
+    pageScrollbarHideTimer = null
+  }
+  pageScrollbarObserver?.disconnect()
+  pageScrollbarObserver = null
+  pageScrollbarMutationObserver?.disconnect()
+  pageScrollbarMutationObserver = null
+  window.removeEventListener('scroll', handlePageScrollbarActivity)
+  window.removeEventListener('wheel', handlePageScrollbarActivity)
+  window.removeEventListener('resize', handlePageScrollbarActivity)
+  window.removeEventListener('load', handlePageScrollbarActivity)
+  window.removeEventListener('pointermove', handlePageScrollbarEdgeMove)
+})
 
 /*
  * App 内的页面级返回手势：从左边缘右滑关闭详情 / 退出二级页面。
@@ -899,11 +1068,12 @@ const appSwipeHandlers = createSwipeHandlers({
 
 /*
  * 下拉弹性刷新：只挂在真正需要重新取数的页面。
- * 下载中心 / 关于页不需要，弹层打开时也不接管手势。
+ * 画廊 / AI 视界 / 首页 / 月份都支持，下载中心 / 关于页不需要；
+ * 弹层打开时也不接管手势。
  */
 const ptr = usePullToRefresh(refreshCurrentView, {
   enabled: () =>
-    ['home', 'stories', 'months', 'month'].includes(transitionView.value) &&
+    ['home', 'stories', 'gallery', 'months', 'month'].includes(transitionView.value) &&
     !viewerVisible.value &&
     !moreMenuOpen.value
 })
@@ -953,6 +1123,16 @@ const themeButtonLabel = computed(() => {
   if (themeMode.value === 'light') return '切换主题：当前浅色，点击切换为跟随系统'
   return '切换主题：当前跟随系统，点击切换为深色'
 })
+
+const themeModeLabel = computed(() => {
+  if (themeMode.value === 'dark') return '深色'
+  if (themeMode.value === 'light') return '浅色'
+  return '跟随系统'
+})
+
+const chromeMenuLabel = computed(() =>
+  chromeHidden.value ? '显示导航栏' : '隐藏导航栏'
+)
 
 const {
   items,
@@ -1571,6 +1751,9 @@ async function refreshCurrentView() {
     case 'stories':
       await storyGalleryRef.value?.refresh()
       break
+    case 'gallery':
+      await galleryPanelRef.value?.refresh()
+      break
     case 'months':
       await historyIndex.refresh()
       break
@@ -2092,7 +2275,7 @@ function dismissMoreMenu() {
  */
 function handleMoreMenuClick(event) {
   if (!moreMenuOpen.value) return
-  if (!event.target.closest('.month-trigger, .bulk-download-trigger, .gallery-trigger, .gallery-entry')) return
+  if (!event.target.closest('.month-trigger, .bulk-download-trigger, .gallery-trigger, .gallery-entry, .chrome-hide-item')) return
 
   dismissMoreMenu()
 }
@@ -2590,12 +2773,7 @@ function updateScrollState(force = true){
   const doc=document.documentElement
   const scrollTop=window.scrollY||window.pageYOffset||0
 
-  // 大标题随滚动收缩：写成全局变量，所有页面标题共用同一套节奏
-  doc.style.setProperty(
-    '--title-shrink',
-    Math.min(1, scrollTop / 240).toFixed(3)
-  )
-
+  // 大标题不再随滚动缩放：滚动路径只保留进度与月份高亮，避免标题尺寸抖动
   const maxScroll=Math.max(0,doc.scrollHeight-window.innerHeight)
   scrollProgress.value=maxScroll===0?0:Math.min(100,Math.max(0,(scrollTop/maxScroll)*100))
   atTop.value=scrollTop<=8
@@ -2956,8 +3134,6 @@ onBeforeUnmount(()=>{
   if (mouseEnergyTimer !== null) {
     clearTimeout(mouseEnergyTimer)
   }
-  document.documentElement.style.removeProperty('--title-shrink')
-
   cleanupBackground()
   document.body.style.overflow=''
 })

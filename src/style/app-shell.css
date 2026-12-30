@@ -84,18 +84,33 @@ html.native-app .app-tabbar.is-hidden {
   pointer-events: none;
 }
 
-/* 悬浮按钮上移到 tabbar 之上，不挡底部导航 */
-html.native-app .floating-controls {
-  right: 12px;
-  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+/*
+ * App 顶栏不渲染「更多」面板，但保留外观主题与（横屏下）导航显隐
+ * 两个轻量图标按钮直接排在搜索框右侧；竖屏沿用原策略隐藏导航显隐，
+ * 避免用户找不到底部入口。不做模糊与过渡，避免 WebView 闪屏。
+ */
+html.native-app .header-more {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
 }
 
-html.native-app .floating-controls.is-viewer {
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+html.native-app .header-more > :not(.chrome-menu-item) {
+  display: none !important;
 }
 
-/* App 的导航显隐按钮会让人找不到底部入口，只保留主题切换 */
-html.native-app .floating-controls .chrome-toggle:not(.theme-toggle) {
+html.native-app .chrome-menu-item {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, 0.08);
+  border-color: rgba(128, 128, 128, 0.14);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: none;
+}
+
+html.native-app .chrome-hide-item {
   display: none;
 }
 
@@ -182,12 +197,8 @@ html.native-app .about-page > header {
     display: none;
   }
 
-  html.native-app .floating-controls {
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  }
-
   /* 横屏下开放导航显隐按钮，一键进入全沉浸 */
-  html.native-app .floating-controls .chrome-toggle:not(.theme-toggle) {
+  html.native-app .chrome-hide-item {
     display: inline-flex;
   }
 }

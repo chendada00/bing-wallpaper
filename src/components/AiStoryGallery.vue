@@ -141,6 +141,20 @@
           <div v-if="moodEntries.length" class="gallery-section mood-map">
             <div class="gallery-section-head">
               <h3>情绪地图</h3>
+              <!--
+                一句话内核作为浮层固定在「情绪地图」标题右侧的空白区域：
+                桌面鼠标指向卡片时显示、移开隐藏；App / 触屏点选时显示、取消筛选后隐藏。
+                绝对定位不占布局，显隐不推动下方卡片，也不会撑宽布局视口。
+              -->
+              <Transition name="mood-desc">
+                <span
+                  v-if="activeMoodKernel"
+                  class="mood-head-desc"
+                  role="status"
+                >
+                  <span class="mood-head-desc-copy">{{ activeMoodKernel }}</span>
+                </span>
+              </Transition>
             </div>
 
             <!-- 一级分类：8 种固定心境，按提示词的情绪坐标顺序排列 -->
@@ -155,6 +169,9 @@
                   :style="primaryCardStyle(cat)"
                   :aria-pressed="selectedPrimaryMoods.includes(cat.name)"
                   :aria-label="`${cat.name} · ${cat.kernel} · ${cat.count} 篇`"
+                  @mouseenter="showMoodKernel(cat)"
+                  @mouseleave="hideMoodKernel"
+                  @focus="showMoodKernel(cat)"
                   @click="togglePrimaryMood(cat.name)"
                 >
                   <span class="mood-primary-dot" aria-hidden="true" />
@@ -163,7 +180,6 @@
                     <small>{{ cat.kernel }}</small>
                   </span>
                   <span class="mood-primary-count">{{ cat.count }}</span>
-                  <span class="mood-primary-tooltip" role="tooltip">{{ cat.kernel }}</span>
                 </button>
               </div>
             </div>
@@ -590,6 +606,29 @@ const primaryMoodEntries = computed(() => {
 const moodEntries = primaryMoodEntries
 
 /*
+ * 一句话内核固定展示在「情绪地图」标题右侧的空白区域：
+ * 桌面鼠标指向即显示、移开隐藏；触屏 / App 点选后显示、取消筛选后隐藏。
+ * 不使用跟随卡片的浮层，避免长文案撑宽 WebView 布局视口。
+ */
+const activeMoodKernel = ref('')
+
+function showMoodKernel(cat) {
+  activeMoodKernel.value = cat?.kernel || ''
+}
+
+function hideMoodKernel() {
+  // 只有真正以鼠标为主输入的设备才在移开时隐藏；触屏点选后的描述保持可见
+  if (!window.matchMedia?.('(hover: hover)').matches) return
+  activeMoodKernel.value = ''
+}
+
+// 点选 / 切月份 / 清除筛选 / 多选切单选时同步：有选中心境才显示，未筛选则隐藏
+watch(selectedPrimaryMoods, list => {
+  const cat = primaryMoodEntries.value.find(entry => entry.name === list[list.length - 1])
+  activeMoodKernel.value = cat?.kernel || ''
+})
+
+/*
  * 二级心情词：AI 自由生成的细粒度情绪词，按所属一级心境着色。
  * 选中一级心境时只统计这些心境下的细分词；未选时统计全部 8 类。
  * 关键词自身的热度决定 chip 的浓度与字号，颜色继承其一级心境。
@@ -984,10 +1023,78 @@ onBeforeUnmount(() => {
 .gallery-section-head span { font-size: 11px; color: var(--gallery-muted); }
 
 /* 一级心境卡片：8 种固定分类，横向滚动承载 */
-.mood-map .gallery-section-head { margin-bottom: 8px; }
+.mood-map .gallery-section-head {
+  position: relative;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
 /*
- * 一级心境卡片：自适应网格，宽屏自动排满 8 列一行、窄屏自动减少列数换行，
- * 描述过长用省略号，悬停显示完整句子，始终不出现横向滚动条。
+ * 心境描述：作为浮层固定在「情绪地图」标题右侧的空白区域居中，
+ * 绝对定位不占布局空间，出现 / 隐藏不会把下方卡片顶上顶下（页面不抖）。
+ * 限定在容器内换行，不产生横向溢出，也不会撑宽 App 布局视口。
+ */
+.mood-head-desc {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 0;
+  right: 0;
+  /* 左右 auto 让浮层在标题行里水平居中，且不占据文档流高度 */
+  margin-inline: auto;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 0;
+  max-width: min(420px, 100%);
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  /* 与 .mood-primary-card 的圆角一致 */
+  border-radius: 13px;
+  /* 淡黑底 + 浅色字，深浅主题一致，不跟随心境色 */
+  background: rgba(20, 23, 30, 0.82);
+  color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+.mood-head-desc .mood-head-desc-copy {
+  min-width: 0;
+  /* 特异性高于 .gallery-section-head span 的 muted 灰字，淡黑底上必须用浅色 */
+  color: rgba(255, 255, 255, 0.92);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 描述浮层显隐：只在以鼠标为主输入的设备做轻微淡入 + 上浮，柔和但不动布局。
+ * 触屏 / App 不声明任何过渡，沿用零动画策略避免 WebView 闪屏。
+ */
+@media (hover: hover) {
+  .mood-desc-enter-active,
+  .mood-desc-leave-active {
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .mood-desc-enter-from,
+  .mood-desc-leave-to {
+    opacity: 0;
+    transform: translateY(calc(-50% + 4px)) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mood-desc-enter-active,
+  .mood-desc-leave-active {
+    transition: none;
+  }
+}
+/*
+ * 一级心境卡片：自适应网格，宽屏自动排满 8 列一行、窄屏自动减少列数换行。
+ * 所有端卡片默认都只显示一行省略号，保持紧凑；
+ * 完整句子统一展示在「情绪地图」标题右侧的空白区域，
+ * 桌面鼠标指向卡片时更新，App / 触屏点选卡片时更新。
  */
 .mood-primary-scroll {
   margin-top: 10px;
@@ -1015,98 +1122,10 @@ onBeforeUnmount(() => {
   transition: all 0.18s ease;
 }
 
-/* 悬停气泡：替代原生 title，完整呈现一句话内核 */
-.mood-primary-tooltip {
-  position: absolute;
-  bottom: calc(100% + 9px);
-  left: 50%;
-  z-index: 5;
-
-  padding: 6px 10px;
-  border-radius: 8px;
-
-  color: #fff;
-  background: rgba(20, 23, 30, 0.92);
-  border: 1px solid color-mix(in srgb, var(--mood-color) 45%, rgba(255, 255, 255, 0.14));
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
-
-  font-size: 11px;
-  line-height: 1.4;
-  white-space: nowrap;
-  pointer-events: none;
-
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, 4px);
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
-}
-.mood-primary-tooltip::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  background: rgba(20, 23, 30, 0.92);
-  border-right: 1px solid color-mix(in srgb, var(--mood-color) 45%, rgba(255, 255, 255, 0.14));
-  border-bottom: 1px solid color-mix(in srgb, var(--mood-color) 45%, rgba(255, 255, 255, 0.14));
-  transform: translate(-50%, -4px) rotate(45deg);
-}
-@media (hover: hover) {
-  .mood-primary-card:hover .mood-primary-tooltip {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(-50%, 0);
-  }
-}
-
 /*
- * 触屏 / App 没有 hover，气泡永远不会显示；但绝对定位的长文案仍会撑宽
- * 布局视口，导致展开筛选时整页被缩小。直接在无 hover 设备上移除。
+ * 不再使用跟随卡片的绝对定位气泡：长文案会被 App WebView 算进布局视口宽度，
+ * 也会压住相邻卡片。完整句子统一由标题右侧的 .mood-head-desc 承接。
  */
-@media (hover: none), (pointer: coarse) {
-  .mood-primary-tooltip {
-    display: none;
-  }
-}
-
-/* 与项目触屏判定保持一致（main.js 挂载前设置的 html.is-touch-device） */
-html.is-touch-device .mood-primary-tooltip {
-  display: none;
-}
-.mood-primary-card:focus-visible .mood-primary-tooltip {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-}
-/* 首尾卡片气泡改为向内侧对齐，避免贴容器边缘被裁切 */
-.mood-primary-card:first-child .mood-primary-tooltip {
-  left: 0;
-  transform: translate(0, 4px);
-}
-.mood-primary-card:first-child .mood-primary-tooltip::after {
-  left: 24px;
-}
-.mood-primary-card:last-child .mood-primary-tooltip {
-  left: auto;
-  right: 0;
-  transform: translate(0, 4px);
-}
-.mood-primary-card:last-child .mood-primary-tooltip::after {
-  left: auto;
-  right: 24px;
-  transform: translate(50%, -4px) rotate(45deg);
-}
-@media (hover: hover) {
-  .mood-primary-card:first-child:hover .mood-primary-tooltip,
-  .mood-primary-card:last-child:hover .mood-primary-tooltip {
-    transform: translate(0, 0);
-  }
-}
-.mood-primary-card:first-child:focus-visible .mood-primary-tooltip,
-.mood-primary-card:last-child:focus-visible .mood-primary-tooltip {
-  transform: translate(0, 0);
-}
 .mood-primary-card:hover {
   border-color: color-mix(in srgb, var(--mood-color) 55%, transparent);
   background: color-mix(in srgb, var(--mood-color) 15%, var(--gallery-surface));
@@ -1143,7 +1162,7 @@ html.is-touch-device .mood-primary-tooltip {
   color: var(--gallery-muted);
   font-size: 10px;
   line-height: 1.3;
-  /* 一行展示不下用省略号，完整句子由 title 悬停呈现 */
+  /* 卡片内只留一行省略，完整句子由标题右侧的描述条呈现 */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

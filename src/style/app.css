@@ -2216,7 +2216,8 @@ html[data-theme="dark"] .history-result-more span {
   .header-more.is-open :deep(.month-trigger),
   .header-more.is-open :deep(.bulk-download-trigger),
   .header-more.is-open :deep(.github-menu-trigger),
-  .header-more.is-open .gallery-trigger {
+  .header-more.is-open .gallery-trigger,
+  .header-more.is-open .chrome-menu-item {
     position: relative;
     box-sizing: border-box;
     display: flex !important;
@@ -2252,11 +2253,44 @@ html[data-theme="dark"] .history-result-more span {
       box-shadow 160ms ease;
   }
 
+  /* 主题 / 导航显隐两项的菜单主题色 */
+  .header-more.is-open .theme-menu-item {
+    --item: #a463d8;
+    --item-soft: rgba(164, 99, 216, 0.15);
+    --item-strong: rgba(164, 99, 216, 0.30);
+    --item-border: rgba(164, 99, 216, 0.34);
+  }
+  .header-more.is-open .chrome-hide-item {
+    --item: #5b8ec9;
+    --item-soft: rgba(91, 142, 201, 0.15);
+    --item-strong: rgba(91, 142, 201, 0.30);
+    --item-border: rgba(91, 142, 201, 0.34);
+  }
+  .header-more.is-open .chrome-menu-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    text-align: left;
+  }
+  .header-more.is-open .chrome-menu-copy strong {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .header-more.is-open .chrome-menu-copy small {
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 1.3;
+    opacity: 0.62;
+  }
+
   /* 左侧一条主题色小竖线，与月份卡片一致 */
   .header-more.is-open :deep(.month-trigger)::before,
   .header-more.is-open :deep(.bulk-download-trigger)::before,
   .header-more.is-open :deep(.github-menu-trigger)::before,
-  .header-more.is-open .gallery-trigger::before {
+  .header-more.is-open .gallery-trigger::before,
+  .header-more.is-open .chrome-menu-item::before {
     content: '';
     position: absolute;
     top: 11px;
@@ -2273,7 +2307,8 @@ html[data-theme="dark"] .history-result-more span {
   .header-more.is-open :deep(.month-trigger svg),
   .header-more.is-open :deep(.bulk-download-trigger svg),
   .header-more.is-open :deep(.github-menu-trigger svg),
-  .header-more.is-open .gallery-trigger svg {
+  .header-more.is-open .gallery-trigger svg,
+  .header-more.is-open .chrome-menu-item svg {
     box-sizing: border-box;
     width: 30px !important;
     height: 30px !important;
@@ -2323,7 +2358,8 @@ html[data-theme="dark"] .history-result-more span {
   .header-more.is-open :deep(.github-menu-trigger:hover),
   .header-more.is-open :deep(.github-menu-trigger[aria-expanded="true"]),
   .header-more.is-open .gallery-trigger:hover,
-  .header-more.is-open .gallery-trigger[aria-expanded="true"] {
+  .header-more.is-open .gallery-trigger[aria-expanded="true"],
+  .header-more.is-open .chrome-menu-item:hover {
     background: linear-gradient(135deg, var(--item-strong), var(--item-surface)) !important;
     border-color: var(--item) !important;
     box-shadow:
@@ -2599,7 +2635,8 @@ html[data-theme="dark"] .header-more.is-open :deep(.month-trigger svg),
 html[data-theme="dark"] .header-more.is-open :deep(.bulk-download-trigger svg),
 html[data-theme="dark"] .header-more.is-open :deep(.github-menu-trigger svg),
 html[data-theme="dark"] .header-more.is-open :deep(.github-menu-item-mark),
-html[data-theme="dark"] .header-more.is-open .gallery-trigger svg {
+html[data-theme="dark"] .header-more.is-open .gallery-trigger svg,
+html[data-theme="dark"] .header-more.is-open .chrome-menu-item svg {
   color: var(--item);
   background: var(--item-strong) !important;
 }
@@ -2915,231 +2952,132 @@ html[data-theme="dark"] .header-more.is-open .gallery-trigger[aria-expanded="tru
   pointer-events: none;
 }
 
-/* 悬浮控件组：主题切换 + 导航显隐，垂直排列在右下角 */
-.floating-controls {
-  position: fixed;
-  z-index: 10010;
-
-  right: 16px;
-  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-
-  pointer-events: none;
-}
-
-/* 查看大图时，按钮组单独上移一点，避开底部的图片信息 */
-.floating-controls.is-viewer {
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-}
-
-.chrome-toggle {
-  pointer-events: auto;
-
+/*
+ * 主题切换 / 导航显隐：不再右下角悬浮。
+ * 桌面端 .header-more 是 display:contents，两个按钮直接排在顶栏右侧；
+ * 手机与 App 端随其它入口收进「更多」面板。
+ */
+.chrome-menu-item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-
-  width: 44px;
-  height: 44px;
+  gap: 6px;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
   padding: 0;
 
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--text-color, #333);
 
-  background: rgba(18, 22, 30, 0.76);
-  color: #fff;
-
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-
+  font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 
   transition:
-    background 0.2s ease,
     border-color 0.2s ease,
-    transform 0.2s ease;
+    background-color 0.2s ease;
 }
 
-.chrome-toggle:hover {
-  background: rgba(35, 42, 54, 0.92);
-  transform: scale(1.05);
+.chrome-menu-item:hover {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(149, 136, 223, 0.42);
 }
 
-.chrome-toggle:active {
-  transform: scale(0.96);
+.chrome-menu-item:focus-visible {
+  outline: 2px solid #9588df;
+  outline-offset: 2px;
 }
 
-.chrome-toggle:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.65);
-  outline-offset: 3px;
+.chrome-menu-item svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
 }
 
-/* 自定义玻璃提示：替代浏览器原生 title 的白底黑框 */
-.chrome-toggle {
-  position: relative;
+.chrome-menu-copy {
+  display: none;
 }
 
-/* 按钮内圈高光：让圆形按钮有一点玻璃厚度，而不是一个纯色圆饼 */
-.chrome-toggle::before {
-  content: '';
-
-  position: absolute;
-
-  inset: 0;
-
-  border-radius: inherit;
-
-  border: 1px solid rgba(255, 255, 255, 0.1);
-
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-
-  pointer-events: none;
-}
-
-.chrome-toggle::after {
-  content: attr(data-tip);
-
-  position: absolute;
-
-  top: 50%;
-  right: calc(100% + 12px);
-
-  z-index: 2;
-
-  transform: translate(6px, -50%);
-
-  padding: 9px 14px;
-
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-
-  background:
-    radial-gradient(
-      120% 90% at 0% 0%,
-      rgba(255, 255, 255, 0.1),
-      transparent 60%
-    ),
-    linear-gradient(
-      135deg,
-      rgba(30, 34, 42, 0.95),
-      rgba(18, 21, 27, 0.96)
-    );
-
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-
-  color: rgba(255, 255, 255, 0.92);
-
-  font-size: 12px;
-  line-height: 1.5;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-
-  pointer-events: none;
-
-  opacity: 0;
-  visibility: hidden;
-
-  transition:
-    opacity 0.22s ease,
-    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
-    visibility 0.22s;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .chrome-toggle:hover::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(0, -50%);
-  }
-}
-
-.chrome-toggle:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(0, -50%);
-}
-
-.chrome-toggle.is-collapsed {
-  background: rgba(59, 130, 246, 0.86);
-}
-
-/* 主题按钮：不做高亮色块，只靠图标区分状态，避免抢视线 */
-.theme-toggle svg {
-  display: block;
-}
-
-/* 跟随系统：图标略淡，表示「由系统决定」 */
-.theme-toggle.is-system {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-/* 手动浅色：按钮沿用深色玻璃底（liquid-glass.css 统一定义），
-   图标必须用浅色，否则在深色底上会看不见。 */
-.theme-toggle.is-light {
-  color: rgba(255, 255, 255, 0.94);
-}
-
-.theme-toggle.is-light:hover {
-  color: #fff;
-}
-
-/* 深色模式：按钮自身也压暗，避免深色页面上出现一块亮斑 */
-html[data-theme="dark"] .chrome-toggle {
-  background: rgba(28, 31, 36, 0.86);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-html[data-theme="dark"] .chrome-toggle:hover {
-  background: rgba(44, 49, 57, 0.94);
-}
-
-html[data-theme="dark"] .chrome-toggle.is-collapsed {
-  background: rgba(59, 130, 246, 0.72);
-}
-
-html[data-theme="dark"] .theme-toggle.is-light {
-  color: #d8dbe0;
-  background: rgba(30, 33, 38, 0.88);
+html[data-theme="dark"] .chrome-menu-item {
+  background: rgba(38, 40, 48, 0.66);
   border-color: rgba(255, 255, 255, 0.14);
+  color: #e4e5ea;
 }
 
-html[data-theme="dark"] .theme-toggle.is-light:hover {
-  background: rgba(46, 51, 58, 0.94);
+html[data-theme="dark"] .chrome-menu-item:hover {
+  background: rgba(52, 55, 66, 0.86);
+  border-color: rgba(192, 160, 255, 0.5);
 }
 
-@media (max-width: 700px) {
-  .floating-controls {
-    right: 12px;
-    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
-    gap: 8px;
-  }
+/*
+ * 沉浸模式恢复把手：贴屏幕右缘的极淡细竖条，不悬浮、不遮内容。
+ * App 端不做过渡与模糊合成层，沿用零动画策略避免 WebView 闪屏。
+ */
+.chrome-restore-handle {
+  position: fixed;
+  z-index: 10010;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
 
-  .floating-controls.is-viewer {
-    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  }
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 18px;
+  height: 64px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
 
-  .chrome-toggle {
-    width: 42px;
-    height: 42px;
-  }
+.chrome-restore-handle::before {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 40px;
+  border-radius: 3px 0 0 3px;
+  background: rgba(24, 28, 36, 0.32);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.18);
+  transition: background-color 0.2s ease, width 0.2s ease;
+}
+
+.chrome-restore-handle:hover::before,
+.chrome-restore-handle:active::before {
+  width: 4px;
+  background: rgba(24, 28, 36, 0.58);
+}
+
+.chrome-restore-handle:focus-visible {
+  outline: none;
+}
+
+.chrome-restore-handle:focus-visible::before {
+  background: #9588df;
+}
+
+html[data-theme="dark"] .chrome-restore-handle::before {
+  background: rgba(235, 238, 245, 0.34);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="dark"] .chrome-restore-handle:hover::before,
+html[data-theme="dark"] .chrome-restore-handle:active::before {
+  background: rgba(235, 238, 245, 0.6);
+}
+
+html.is-touch-device .chrome-restore-handle::before,
+html.is-touch-device .chrome-menu-item {
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-header,
-  .header-inner,
-  .app :deep(.site-footer),
-  .chrome-toggle,
-  .hero-section,
-  .main-content {
+  .chrome-menu-item,
+  .chrome-restore-handle::before {
     transition: none !important;
   }
 }

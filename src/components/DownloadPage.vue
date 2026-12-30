@@ -3,7 +3,13 @@
     <header class="dl-page-head">
       <span class="dl-eyebrow">DOWNLOAD CENTER</span>
       <h1>下载中心</h1>
-      <p>把喜欢的风景带走：单张收藏、批量打包，或安装壁纸助手自动换桌面。</p>
+      <p>
+        {{
+          isApp
+            ? '把喜欢的风景带走：单张收藏、批量打包，或在这里检查 App 版本与更新。'
+            : '把喜欢的风景带走：单张收藏、批量打包，或安装壁纸助手自动换桌面。'
+        }}
+      </p>
     </header>
 
     <div class="dl-cards">
@@ -27,6 +33,7 @@
       </button>
 
       <button
+        v-if="!isApp"
         type="button"
         class="dl-card dl-card-helper"
         @click="emit('open-guide')"
@@ -48,6 +55,7 @@
       <button
         type="button"
         class="dl-card dl-card-single"
+        :class="{ 'dl-card-wide': isApp }"
         @click="emit('navigate', 'home')"
       >
         <span class="dl-card-icon" aria-hidden="true">
@@ -58,11 +66,116 @@
         </span>
         <span class="dl-card-copy">
           <strong>单张壁纸</strong>
-          <span>在首页点开任意一张壁纸，进入大图后即可下载预览图或高清原图。</span>
+          <span>
+            {{
+              isApp
+                ? '在首页、月份或画廊点开任意壁纸，进入大图后即可把高清原图保存到设备。'
+                : '在首页点开任意一张壁纸，进入大图后即可下载预览图或高清原图。'
+            }}
+          </span>
           <span class="dl-card-action">回到首页挑一张 <span aria-hidden="true">↗</span></span>
         </span>
       </button>
     </div>
+
+    <!-- App 版本与 APK 更新（仅 Android 原生 App） -->
+    <section
+      v-if="isApp"
+      class="dl-helper dl-app"
+      aria-label="App 版本与更新"
+    >
+      <div class="dl-helper-main">
+        <span class="dl-helper-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2.5" width="12" height="19" rx="2.6" />
+            <path d="M10 5.5h4M11 18.5h2" />
+          </svg>
+        </span>
+
+        <div class="dl-helper-copy">
+          <div class="dl-helper-title">
+            <strong>伴随·光影 App</strong>
+            <span class="dl-helper-pill">Android</span>
+            <span
+              v-if="appInstalledVersion"
+              class="dl-helper-version"
+            >v{{ appInstalledVersion }}</span>
+          </div>
+          <p class="dl-helper-sub">
+            <template v-if="appLatestVersion">
+              最新版本 v{{ appLatestVersion }}
+              <template v-if="appPublishedLabel"> · 发布于 {{ appPublishedLabel }}</template>
+            </template>
+            <template v-else>
+              查看当前版本与最新发布版本，可直接下载 APK 更新包
+            </template>
+          </p>
+        </div>
+      </div>
+
+      <div class="dl-helper-actions">
+        <button
+          v-if="canUpdateApp"
+          type="button"
+          class="dl-helper-btn dl-helper-btn-ghost"
+          :disabled="appChecking"
+          @click="refreshAppRelease(true)"
+        >
+          <svg
+            class="dl-helper-refresh"
+            :class="{ 'is-spinning': appChecking }"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+            <path d="M20 4v7h-7" />
+          </svg>
+          <span>{{ appChecking ? '检测中' : '检测更新' }}</span>
+        </button>
+
+        <button
+          v-if="canUpdateApp && appApkUrl && appHasUpdate"
+          type="button"
+          class="dl-helper-btn dl-helper-btn-primary"
+          :disabled="appDownloading"
+          @click="downloadAppUpdate"
+        >
+          <span>{{ appDownloading ? '正在开始下载…' : '下载新版 APK' }}</span>
+          <span aria-hidden="true">↗</span>
+        </button>
+
+        <button
+          v-if="canUpdateApp && !appHasUpdate && appDownloaded"
+          type="button"
+          class="dl-helper-btn dl-helper-btn-ghost"
+          @click="openAppDownloads"
+        >
+          <span>打开下载目录</span>
+        </button>
+      </div>
+
+      <p
+        v-if="appStatusText"
+        class="dl-helper-status"
+        :class="appStatusTone"
+        role="status"
+      >
+        {{ appStatusText }}
+      </p>
+
+      <button
+        type="button"
+        class="dl-app-guide"
+        @click="emit('open-guide')"
+      >
+        查看安装与更新说明 <span aria-hidden="true">↗</span>
+      </button>
+    </section>
 
     <!-- 壁纸助手版本与更新检测（仅 Windows 桌面端支持） -->
     <section
@@ -161,11 +274,23 @@ import {
 } from '../utils/helperUpdate'
 import { getCachedMonitors } from '../utils/monitors'
 import { getDesktopPlatform } from '../utils/wallpaper'
+import { isAppEnvironment } from '../utils/platform'
+import {
+  checkAndroidAppUpdate,
+  isAndroidNativeApp
+} from '../utils/appUpdate'
+import {
+  downloadUrlToSystem,
+  openSystemDownloads
+} from '../utils/deviceDownload'
 
 const emit = defineEmits(['open-bulk', 'open-guide', 'navigate'])
 
+const isApp = isAppEnvironment()
+const canUpdateApp = isApp && isAndroidNativeApp()
+
 const platform = getDesktopPlatform()
-const helperUpdateSupported = platform === 'windows'
+const helperUpdateSupported = !isApp && platform === 'windows'
 
 const latestVersion = ref('')
 const latestDownloadUrl = ref('')
@@ -237,9 +362,112 @@ function downloadLatest() {
   window.open(latestDownloadUrl.value, '_blank', 'noopener,noreferrer')
 }
 
+/* ================================
+ * App 版本与 APK 更新
+ * ================================ */
+
+const appInstalledVersion = ref('')
+const appLatestVersion = ref('')
+const appPublishedAt = ref('')
+const appApkUrl = ref('')
+const appHasUpdate = ref(false)
+const appChecking = ref(false)
+const appDownloading = ref(false)
+const appDownloaded = ref(false)
+const appStatusText = ref('')
+const appStatusTone = ref('')
+
+const appPublishedLabel = computed(() => {
+  if (!appPublishedAt.value) return ''
+  const d = new Date(appPublishedAt.value)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+})
+
+/** 与顶栏自动检测同源，这里允许用户在下载页主动核对版本 */
+async function refreshAppRelease(showFeedback = true) {
+  if (!canUpdateApp || appChecking.value) return
+
+  appChecking.value = true
+  appStatusText.value = ''
+  appStatusTone.value = ''
+
+  try {
+    const result = await checkAndroidAppUpdate(true)
+
+    appInstalledVersion.value = result.currentVersion || ''
+    appLatestVersion.value = result.latestVersion || ''
+    appPublishedAt.value = result.publishedAt || ''
+    appApkUrl.value = result.apkUrl || ''
+    appHasUpdate.value = result.hasUpdate === true
+
+    if (showFeedback) {
+      if (appHasUpdate.value) {
+        appStatusText.value =
+          `发现新版本 v${appLatestVersion.value}，当前为 v${appInstalledVersion.value}`
+        appStatusTone.value = 'warn'
+      } else {
+        appStatusText.value = '当前已是最新版本'
+        appStatusTone.value = 'ok'
+      }
+    }
+  } catch {
+    if (showFeedback) {
+      appStatusText.value = '暂时无法获取版本信息，请稍后重试'
+      appStatusTone.value = 'muted'
+    }
+  } finally {
+    appChecking.value = false
+  }
+}
+
+async function downloadAppUpdate() {
+  if (!appApkUrl.value || appDownloading.value) return
+
+  appDownloading.value = true
+  appStatusText.value = ''
+  appStatusTone.value = ''
+
+  try {
+    const version = appLatestVersion.value
+
+    await downloadUrlToSystem(
+      appApkUrl.value,
+      `BingWallpaper-Android-v${version}.apk`,
+      {
+        mimeType: 'application/vnd.android.package-archive',
+        title: `伴随·光影 v${version} 更新包`,
+        description: '下载完成后点击通知即可安装'
+      }
+    )
+
+    appDownloaded.value = true
+    appStatusText.value =
+      '已开始下载更新包，完成后点击通知安装；文件在「下载 / BingWallpaper」'
+    appStatusTone.value = 'ok'
+  } catch {
+    appStatusText.value = '下载失败，请稍后重试，或查看安装与更新说明'
+    appStatusTone.value = 'warn'
+  } finally {
+    appDownloading.value = false
+  }
+}
+
+async function openAppDownloads() {
+  const opened = await openSystemDownloads()
+  if (!opened) {
+    appStatusText.value = '文件保存在「下载 / BingWallpaper」目录'
+    appStatusTone.value = 'muted'
+  }
+}
+
 onMounted(() => {
   if (helperUpdateSupported) {
     refreshRelease(false)
+  }
+  if (canUpdateApp) {
+    refreshAppRelease(false)
   }
 })
 </script>
@@ -332,6 +560,10 @@ onMounted(() => {
 .dl-card-single {
   grid-column: 1 / -1;
   min-height: 130px;
+}
+
+.dl-card-wide {
+  grid-column: auto;
 }
 
 .dl-card-icon {
@@ -561,6 +793,34 @@ onMounted(() => {
 
 .dl-helper-status.muted {
   color: #6e7177;
+}
+
+/* App 版本卡片里的次要入口 */
+.dl-app-guide {
+  flex: 1 0 100%;
+  align-self: flex-start;
+  padding: 8px 0 0;
+
+  border: 0;
+  background: transparent;
+
+  color: #5479a5;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.dl-app-guide:hover {
+  color: #3f6299;
+}
+
+html[data-theme="dark"] .dl-app-guide {
+  color: #a9cbf0;
+}
+
+html[data-theme="dark"] .dl-app-guide:hover {
+  color: #c9e2fa;
 }
 
 .dl-note {

@@ -18,6 +18,9 @@ const NO_PULL_SELECTOR = [
   '.mood-primary-scroll',
   '.filter-tags-scroll',
   '.month-select-scroll',
+  '.tag-row',
+  '.gal-viewer',
+  '.chrome-restore-handle',
   '[data-no-pull]'
 ].join(',')
 

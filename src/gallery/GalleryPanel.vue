@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+
 import GalleryDevice from './views/GalleryDevice.vue'
 import GalleryViewer from './components/GalleryViewer.vue'
 import { useGalleryData } from './composables/useGalleryData'
@@ -17,12 +18,25 @@ const { loadOverview } = useGalleryData()
 const { state: viewer, close: closeViewer } = useViewer()
 
 const device = ref('phone')
+const deviceRef = ref(null)
 
 function switchDevice(next) {
   if (next === device.value) return
   device.value = next
   window.scrollTo({ top: 0, behavior: 'instant' })
 }
+
+/* 供主站下拉刷新调用：清缓存重取画廊数据，查看器打开时不接管 */
+async function refresh() {
+  if (viewer.open) return
+  if (deviceRef.value) {
+    await deviceRef.value.refresh()
+  } else {
+    await loadOverview(true)
+  }
+}
+
+defineExpose({ refresh })
 
 onMounted(() => {
   loadOverview().catch(() => {})
@@ -37,8 +51,9 @@ onUnmounted(() => {
 <template>
   <div class="gallery-app gallery-panel">
     <div class="gallery-main">
+      <!-- 不按 device 设 key：切换手机/电脑时复用同一实例，保留标签面板的开合状态 -->
       <GalleryDevice
-        :key="device"
+        ref="deviceRef"
         :device="device"
         @switch-device="switchDevice"
       />

@@ -3769,11 +3769,18 @@ html:not(.is-touch-device) .viewer-transition-leave-from .viewer-nav {
  * ========================================================= */
 
 .viewer-scroll::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 
-.viewer-scroll::-webkit-scrollbar-track {
+.viewer-scroll::-webkit-scrollbar-track,
+.viewer-scroll::-webkit-scrollbar-track-piece,
+.viewer-scroll::-webkit-scrollbar-button {
   background: transparent;
+  border: 0;
+}
+
+.viewer-scroll::-webkit-scrollbar-button {
+  display: none;
 }
 
 .viewer-scroll::-webkit-scrollbar-thumb {

@@ -13,24 +13,33 @@
 
 
 /* =========================================================
-   1. 首页 / 月份归档视图切换
+   1. 视图切换（首页 / AI 视界 / 画廊 / 月份 / 下载 / 关于）
+
+   正向限定桌面：触屏 WebView 不声明任何视图过渡，瞬时完成切换，
+   彻底避免半透明中间帧透出底层造成的闪屏（与弹层 / 查看器同源策略）。
+   桌面端退场更轻快、入场带轻微上浮，切换页感觉连贯而不拖沓。
    ========================================================= */
 
-.view-switch-enter-active,
-.view-switch-leave-active {
+html:not(.is-touch-device) .view-switch-enter-active {
   transition:
-    opacity 0.22s var(--motion-smooth),
-    transform 0.26s var(--motion-spring) !important;
+    opacity 0.26s var(--motion-smooth),
+    transform 0.34s var(--motion-spring) !important;
 }
 
-.view-switch-enter-from {
-  opacity: 0 !important;
-  transform: translateY(8px) !important;
+html:not(.is-touch-device) .view-switch-leave-active {
+  transition:
+    opacity 0.14s ease,
+    transform 0.16s ease !important;
 }
 
-.view-switch-leave-to {
+html:not(.is-touch-device) .view-switch-enter-from {
   opacity: 0 !important;
-  transform: translateY(-6px) !important;
+  transform: translate3d(0, 12px, 0) !important;
+}
+
+html:not(.is-touch-device) .view-switch-leave-to {
+  opacity: 0 !important;
+  transform: translate3d(0, -6px, 0) !important;
 }
 
 
@@ -145,7 +154,6 @@
   .archive-nav-back,
   .history-result-more button,
   .error-retry-button,
-  .chrome-toggle,
   .floating-trigger,
   .floating-action,
   .bulk-calendar-nav,
@@ -178,7 +186,6 @@
   .archive-nav-back,
   .history-result-more button,
   .error-retry-button,
-  .chrome-toggle,
   .floating-action,
   .bulk-calendar-nav,
   .bulk-date-presets button,
@@ -203,7 +210,7 @@
   .month-close,
   .month-option,
   .month-cancel,
-  .chrome-toggle,
+  .chrome-menu-item,
   .floating-action,
   .bulk-calendar-nav,
   .bulk-primary,
@@ -267,16 +274,12 @@
 
 
 /* =========================================================
-   7. 大标题滚动收缩 / 渐显
+   7. 大标题渐显（不做滚动收缩）
    ========================================================= */
 
-:root {
-  --title-shrink: 0;
-}
-
 /*
- * 大标题：进入视图时渐显（只动透明度和滤镜），
- * 滚动时由 App.vue 写入的 --title-shrink 统一收缩，两者互不覆盖。
+ * 大标题只在进入视图时渐显（只动透明度和滤镜），尺寸始终固定。
+ * 原先的 --title-shrink 滚动缩放会让上下滑动时标题忽大忽小，已移除。
  */
 :is(
   .brand-title,
@@ -286,9 +289,6 @@
   .dl-page-head h1,
   .ab-page-head h1
 ) {
-  transform-origin: left center;
-  transform: scale(calc(1 - var(--title-shrink, 0) * 0.1));
-  transition: transform 0.18s var(--motion-smooth);
   animation: motion-title-reveal 0.55s var(--motion-spring) both;
 }
 
@@ -314,8 +314,8 @@
     --motion-smooth: linear;
   }
 
-  .view-switch-enter-active,
-  .view-switch-leave-active,
+  html:not(.is-touch-device) .view-switch-enter-active,
+  html:not(.is-touch-device) .view-switch-leave-active,
   .wallpaper-list-enter-active,
   .wallpaper-list-leave-active,
   .github-menu-enter-active,
@@ -329,8 +329,8 @@
     transition: none !important;
   }
 
-  .view-switch-enter-from,
-  .view-switch-leave-to,
+  html:not(.is-touch-device) .view-switch-enter-from,
+  html:not(.is-touch-device) .view-switch-leave-to,
   .wallpaper-list-enter-from,
   .wallpaper-list-leave-to,
   .github-menu-enter-from,
@@ -367,7 +367,7 @@
     .archive-nav-back,
     .history-result-more button,
     .error-retry-button,
-    .chrome-toggle,
+    .chrome-menu-item,
     .floating-trigger,
     .floating-action,
     .bulk-calendar-nav,
@@ -476,8 +476,8 @@ html.is-touch-device .bulk-dialog-leave-to .bulk-dialog {
 
 /*
  * 大标题渐显：motion-title-reveal 是 opacity 0→1 + blur(6px)→blur(0)，
- * 逐帧重算滤镜层。触屏端禁用这个关键帧（元素回到默认 opacity:1 /
- * filter:none），滚动收缩仍由 --title-shrink 的 transform 过渡负责。
+ * 逐帧重算滤镜层。触屏端禁用这个关键帧（元素回到默认 opacity:1 / filter:none）；
+ * 大标题已不做任何滚动缩放，触屏滑动时尺寸恒定。
  */
 html.is-touch-device :is(
   .brand-title,

@@ -46,7 +46,6 @@ onUnmounted(() => {
 })
 
 const gap = computed(() => (isCompact.value ? 12 : 18))
-const maxHeight = computed(() => (isCompact.value ? 380 : 520))
 
 const columnWidth = computed(() => {
   const n = count.value
@@ -54,16 +53,12 @@ const columnWidth = computed(() => {
   return Math.max(0, (containerWidth.value - gap.value * (n - 1)) / n)
 })
 
-/** 与卡片 max-height / margin-bottom 对应的视觉高度估算（以列宽为单位） */
+/** 与卡片原图比例 / margin-bottom 对应的视觉高度估算（以列宽为单位） */
 function estimateHeight(item) {
   const ratio = item.width > 0 && item.height > 0 ? item.height / item.width : 1.3
   const natural = Math.min(Math.max(ratio, 0.45), 3)
-  const capped =
-    columnWidth.value > 0
-      ? Math.min(natural, maxHeight.value / columnWidth.value)
-      : Math.min(natural, 1.75)
   const cardGap = columnWidth.value > 0 ? 18 / columnWidth.value : 0.08
-  return capped + cardGap
+  return natural + cardGap
 }
 
 const columns = computed(() => {
